@@ -1,3 +1,5 @@
+import { ReadingScope } from "./ReadingScope";
+import { readingKey } from "@/lib/reading";
 import React from "react";
 import { ExternalLink, PlayCircle } from "lucide-react";
 import { resolveLessonVideoSource } from "@/lib/videoPlayer";
@@ -13,7 +15,8 @@ export function LessonVideoPlayer({ url, title, channel, note }: Props) {
   const source = resolveLessonVideoSource(url);
   const video = React.useRef<HTMLVideoElement>(null);
   const [rate, setRate] = React.useState(1);
-  const key = "nucleo:video:" + encodeURIComponent(title);
+  const scope = React.useContext(ReadingScope);
+  const key = scope && readingKey(scope + ":video",url);
   const last = React.useRef(0);
 
   return (
@@ -53,6 +56,7 @@ export function LessonVideoPlayer({ url, title, channel, note }: Props) {
               const player=e.currentTarget;
               player.playbackRate=rate;
               try {
+                if (!key) return;
                 const seconds=Number(sessionStorage.getItem(key));
                 if(seconds>0 && seconds<player.duration-3) player.currentTime=seconds;
               } catch { /* Sem armazenamento no navegador. */ }
@@ -61,9 +65,9 @@ export function LessonVideoPlayer({ url, title, channel, note }: Props) {
               const seconds = Math.floor(e.currentTarget.currentTime);
               if(Math.abs(last.current-seconds)<3) return;
               last.current=seconds;
-              try { sessionStorage.setItem(key,String(seconds)); } catch { /* Reprodução continua. */ }
+              try { if(key) sessionStorage.setItem(key,String(seconds)); } catch { /* Reprodução continua. */ }
             }}
-            onEnded={()=>{try {sessionStorage.removeItem(key);} catch { /* Sem armazenamento. */ }}}
+            onEnded={()=>{try {if(key) sessionStorage.removeItem(key);} catch { /* Sem armazenamento. */ }}}
             onContextMenu={(event) => event.preventDefault()}
           >
             <source src={source.url} />

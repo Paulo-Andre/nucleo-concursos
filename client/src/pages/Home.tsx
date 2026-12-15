@@ -1,3 +1,4 @@
+import { ReadingScope } from "@/components/ReadingScope";
 /* Estudos PF — Arquivo Operacional: painel assimétrico, foco em progresso mensurável e disciplina. */
 /**
  * Estilo Arquivo Operacional: dossiê institucional contemporâneo, com papel mineral,
@@ -557,8 +558,10 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
         </>}</div>
       </main>
           {view === "Painel" && !simulation && !simulationResult && quickQuestion && (manualQuickQuestion !== null || !dailyCheckQuery.data?.dismissed) && <QuickCheck question={quickQuestion} answer={quickAnswer} correct={quickCorrect} reviewSaved={((personalReviewsQuery.data ?? []) as PersonalReviewItem[]).some(item => questionKey(item.questionKey) === questionKey(quickQuestion.id))} reviewPending={addPersonalReviewMutation.isPending} onSaveForReview={() => addToPersonalReview(quickQuestion)} onAnswer={(answer) => { setQuickAnswer(answer); registerAnswer(quickQuestion, answer); }} onDismiss={() => manualQuickQuestion ? setManualQuickQuestion(null) : dismissDailyCheckMutation.mutate({ courseId: effectiveContestId })} />}
+      <ReadingScope.Provider value={scope} key={scope}>
       {openedModule && <ModulePanel module={openedModule} content={contentByModuleId.get(openedModule.id)} completed={state.completedModules.includes(openedModule.id)} onComplete={() => completeModule(openedModule)} onClose={() => setOpenedModule(null)} />}
       {openedPublishedContentId !== null && (contentProgressQuery.data?.contents ?? []).some(content => content.id === openedPublishedContentId) && <PublishedLessonPanel content={(contentProgressQuery.data!.contents as StudyProgressItem[]).find(item => item.id === openedPublishedContentId)!} completing={completeContentMutation.isPending} onComplete={() => completeContentMutation.mutate({ courseId: effectiveContestId, contentId: openedPublishedContentId })} onClose={() => setOpenedPublishedContentId(null)} />}
+      </ReadingScope.Provider>
       {accountOpen && <AccountPanel user={user} onClose={() => setAccountOpen(false)} />}
       {commerceOpen && <CommercePanel initialPlanId={commercePlanFocus} onClose={() => { setCommerceOpen(false); setCommercePlanFocus(null); }} />}
       {rootManagementOpen && user.role === "admin" && <Suspense fallback={<p role="status" className="fixed inset-0 z-50 bg-card p-8">Carregando gestão…</p>}><RootManagementPanel activeSection={rootManagementSection} onSectionChange={setRootManagementSection} onClose={() => setRootManagementOpen(false)} /></Suspense>}

@@ -1,0 +1,50 @@
+import { useContext, useRef, useState } from "react";
+import { lookupReading, readingKey, togglePage, visit, zoomLevels } from "@/lib/reading";
+import { ReadingScope } from "./ReadingScope";
+
+export function PdfReader({material,title}:{material:string;title:string}) {
+  const scope = useContext(ReadingScope);
+  const key = scope && readingKey(scope,material);
+  const reader = useRef<HTMLDivElement>(null);
+  const [data,setData] = useState(()=>{
+    try {return lookupReading(key ? localStorage.getItem(key) : null);}
+    catch {return lookupReading(null);}
+  });
+  const [warning,setWarning]=useState("");
+  const [input,setInput]=useState(String(data.page));
+  function save(next:typeof data) {
+    setData(next);
+    setInput(String(next.page));
+    if (!key) return;
+    try { localStorage.setItem(key,JSON.stringify(next)); setWarning(""); }
+    catch { setWarning("O navegador não pôde salvar a posição. Os marcadores durarão até fechar o leitor."); }
+  }
+  function open(page:number) { save(visit(data,page,data.zoom)); }
+  return <div ref={reader} className="mt-4 flex flex-col gap-3 overflow-auto rounded-xl bg-card p-3 text-foreground">
+    <div className="flex flex-wrap items-center gap-3 text-sm">
+      <form className="flex flex-wrap items-center gap-2" onSubmit={e=>{e.preventDefault();open(Number(input));}}>
+        <label>Página <input type="number" required min="1" max="9999" className="min-h-11 w-20 rounded-lg border bg-card p-2" value={input} onChange={e=>setInput(e.target.value)}/></label>
+        <button className="ghost-button" type="submit">Ir</button>
+      </form>
+      <label>Zoom <select className="min-h-11 rounded-lg border bg-card px-2" value={data.zoom} onChange={e=>save(visit(data,data.page,Number(e.target.value)))}>
+        {zoomLevels.map(n=><option key={n} value={n}>{n}%</option>)}</select></label>
+      <button type="button" className="ghost-button" aria-pressed={data.marks.includes(data.page)} onClick={()=>save(togglePage(data))}>{data.marks.includes(data.page)?"Desmarcar":"Marcar"} página {data.page}</button>
+      {typeof document !== "undefined" && document.fullscreenEnabled &&
+        <button type="button" className="ghost-button" onClick={async()=>{
+          try { if(document.fullscreenElement) await document.exitFullscreen(); else await reader.current?.requestFullscreen(); }
+          catch {setWarning("A tela cheia está indisponível no navegador.");}
+        }}>Alternar tela cheia</button>}
+    </div>
+    <details className="text-sm">
+      <summary className="cursor-pointer font-bold">Marcadores ({data.marks.length}) e páginas recentes</summary>
+      <p className="my-2">Este navegador registra as páginas selecionadas pelo controle acima. Ao rolar dentro do PDF, informe a nova página para retomar depois.</p>
+      {Object.entries({Marcadores:data.marks,Recentes:data.recent}).map(([label,pages])=>
+        <div key={label} className="flex flex-wrap items-center gap-2"><strong>{label}</strong>
+          {pages.length ? pages.map(n=><button className="ghost-button" type="button" key={n} onClick={()=>open(n)}>Página {n}</button>) : "Nenhuma página"}
+        </div>)}
+    </details>
+    {warning && <p role="status">{warning}</p>}
+    <iframe className="h-[65vh] w-full flex-auto rounded-lg border" title={"Apostila de " + title} src={material+"#page="+data.page+"&zoom="+data.zoom}/>
+    <a href={material} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">Se o navegador não exibir a apostila, abrir em nova aba</a>
+  </div>;
+}
