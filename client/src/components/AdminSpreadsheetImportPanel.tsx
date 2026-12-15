@@ -81,6 +81,10 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
    <div className="mt-3 flex flex-wrap gap-3"><button type="button" onClick={template} className="ghost-button min-h-11">Baixar modelo CSV</button><button type="button" disabled={!file||preview.isPending||confirmed} onClick={()=>{if(file)preview.mutate({kind,...file,mode:kind==="contents"?mode:"create",fallbackDisciplineId:kind==="questions"?fallbackDisciplineId:undefined,questionDuplicateMode:kind==="questions"?questionDuplicateMode:"reject"});}} className="action-button min-h-11 disabled:opacity-50"><Upload className="mr-2 inline h-4 w-4"/>Validar e visualizar</button></div>
    <p className="mt-3 text-xs leading-5 text-[#52666f]">Use `disciplina_ids` ou `disciplinas` (sigla/nome), e `conteudo_ids` ou `conteudos` (título exato). Questões sem aula podem usar a disciplina selecionada acima. Cada item precisa de vínculo para ser encontrado pelo aluno. Arquivos .xls antigos devem ser salvos como .xlsx.</p>
   </div>
+  {(preview.isPending || confirm.isPending) && <div role="status" className="my-3">
+    <p>{confirm.isPending ? "Registrando o lote…" : "Conferindo a planilha…"}</p>
+    <progress aria-label="Progresso da importação" className="w-full"/>
+  </div>}
   {error&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
   {(preview.isError||confirm.isError)&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{preview.error?.message||confirm.error?.message}</p>}
   {result&&<div className="rounded-2xl border border-[#c6ded6] bg-[#fffdf8] p-5">
@@ -92,7 +96,15 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
     {result.duplicateAudit.unpublished>0&&<p className="mt-2 font-bold text-[#965b2a]">Atenção: {result.duplicateAudit.unpublished} questão(ões) existentes ainda não estão publicadas. A opção de reutilização preserva o status atual, mesmo que a planilha indique published.</p>}
     <p>Se aparecerem questões de outras disciplinas, confirme que deseja compartilhar o mesmo cadastro antes de vinculá-las. O sistema não fará exclusão nem alterará o gabarito.</p>
    </div>}
-   {result.errors.length>0&&<div role="alert" className="mt-3 rounded-xl border border-orange-200 bg-orange-50 p-4"><p className="font-semibold text-[#895a22]"><AlertTriangle className="mr-1 inline h-4 w-4"/>Corrija os erros antes de importar</p><ul className="mt-2 max-h-60 list-inside list-disc space-y-1 overflow-y-auto text-sm text-[#895a22]">{result.errors.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
+   {result.errors.length>0&&<div role="alert" className="mt-3 rounded-xl border border-orange-200 bg-orange-50 p-4"><p className="font-semibold text-[#895a22]"><AlertTriangle className="mr-1 inline h-4 w-4"/>Corrija os erros antes de importar</p>
+    <button className="ghost-button mt-3" type="button" onClick={()=>{
+      const url=URL.createObjectURL(new Blob([result.errors.join("\n")],{type:"text/plain;charset=utf-8"}));
+      const link=document.createElement("a");
+      link.href=url;
+      link.download="erros-importacao.txt";
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }}>Baixar relatório de erros</button><ul className="mt-2 max-h-60 list-inside list-disc space-y-1 overflow-y-auto text-sm text-[#895a22]">{result.errors.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
    {result.preview.length>0&&<div className="mt-4 max-h-72 overflow-y-auto rounded-xl border border-[#dfebe6]"><table className="w-full table-auto text-left text-sm"><thead className="sticky top-0 bg-[#e5f2ed]"><tr><th className="p-2">Linha</th><th className="p-2">Título ou enunciado</th><th className="p-2">Ação</th><th className="p-2">Status</th></tr></thead><tbody>{result.preview.map(row=><tr key={row.line} className="border-t border-[#edf1ee]"><td className="p-2">{row.line}</td><td className="break-words p-2">{row.label}</td><td className="p-2">{row.action==="update"?`Atualizar ID ${row.existingId}`:row.action==="link"?<span>Reutilizar ID {row.existingId}<span className="mt-1 block text-[10px] font-normal text-[#667c7b]">{row.existingDisciplines?.length?row.existingDisciplines.join(", "):"Sem disciplina identificada"}</span></span>:"Criar"}</td><td className="p-2">{row.status}</td></tr>)}</tbody></table></div>}
    <p className="mt-2 text-xs text-[#52666f]">Exibição limitada às primeiras 30 linhas. O arquivo completo é validado na confirmação.</p>
    {result.valid&&result.count>0&&!confirmed&&<button type="button" disabled={confirm.isPending} onClick={()=>{if(file&&window.confirm(`Confirmar ${result.toUpdate} atualização(ões), ${result.toCreate} criação(ões) e reutilização de ${result.toLink} questão(ões)? As questões existentes não terão seus dados alterados.`))confirm.mutate({kind,...file,mode:kind==="contents"?mode:"create",expectedCount:result.count,expectedUpdates:result.toUpdate,expectedLinks:result.toLink,questionDuplicateMode:kind==="questions"?questionDuplicateMode:"reject",fallbackDisciplineId:kind==="questions"?fallbackDisciplineId:undefined});}} className="action-button mt-4 min-h-11 disabled:opacity-50">{confirm.isPending?"Salvando lote…":`Confirmar: ${result.toUpdate} atualizar / ${result.toCreate} criar / ${result.toLink} reaproveitar`}</button>}

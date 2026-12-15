@@ -62,6 +62,18 @@ export function CommercePanel({ onClose, initialPlanId }: { onClose: () => void;
         {notice && <p role={noticeTone === "error" ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm font-semibold leading-6 ${noticeTone === "error" ? "border-[#d7a8a0] bg-[#fff5f2] text-[#953e38]" : "border-[#b9d6cb] bg-[#edf8f4] text-[#17644e]"}`}>{notice}</p>}
         <section><div className="mb-4 flex items-center gap-2"><ShoppingBag className="h-5 w-5 text-[#0e5a70]" /><h3 className="font-display text-lg font-bold text-[#173d4a]">Catálogo disponível</h3></div>
           {!plans.isLoading && catalog.length > 0 && <div className="mb-4"><CourseFilterToolbar plans={catalog} filters={filters} onChange={setFilters} compact /></div>}
+          {filteredCatalog.length>1 && <details className="mb-6 rounded-xl border bg-card p-4 text-card-foreground">
+            <summary className="cursor-pointer font-bold">Comparar os {filteredCatalog.length} pacotes encontrados</summary>
+            <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm">
+              <caption className="pb-3 text-left">Valores antes da aplicação de cupons</caption>
+              <thead><tr><th>Plano</th><th>Cursos incluídos</th><th>Acesso</th><th>Valor</th></tr></thead>
+              <tbody>{filteredCatalog.map(plan=><tr key={plan.id} className="border-t">
+                <th scope="row" className="py-3 pr-4">{plan.title}</th>
+                <td className="pr-4">{plan.courseIds.map(id=>plan.courses?.find(course=>course.id===id)?.title??id).join(", ")}</td>
+                <td className="pr-4">{plan.accessDurationDays} dias</td>
+                <td className="whitespace-nowrap">{formatCurrency(plan.priceCents)}</td>
+              </tr>)}</tbody>
+            </table></div></details>}
           {plans.isLoading ? <div role="status" className="grid min-h-40 place-items-center text-sm text-[#52716f]"><span className="flex items-center gap-2"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Carregando pacotes...</span></div> : plans.isError ? <div role="alert" className="rounded-2xl border border-[#d7a8a0] bg-[#fff5f2] p-6 text-sm text-[#953e38]">Não foi possível carregar os pacotes. <button type="button" onClick={() => void plans.refetch()} className="ml-2 min-h-11 font-bold underline">Tentar novamente</button></div> : !catalog.length ? <div className="rounded-2xl border border-dashed border-[#b8cfc8] bg-[#fafcfb] p-6 text-sm leading-6 text-[#52716f]">Ainda não há planos publicados. Retorne em breve ou fale com a equipe responsável.</div> : !filteredCatalog.length ? <div className="rounded-2xl border border-dashed border-[#b8cfc8] bg-[#fafcfb] p-6 text-sm leading-6 text-[#52716f]">Nenhum curso corresponde aos filtros. Toque em Limpar para ver todos os cursos.</div> : <div className="grid gap-4 lg:grid-cols-2">{filteredCatalog.map(plan => <article key={plan.id} className={`relative flex min-w-0 flex-col rounded-2xl border p-5 ${plan.isHighlighted || plan.id === initialPlanId ? "border-[#0e5a70] bg-[#f0f8f6] shadow-sm" : "border-[#ddd4c6] bg-white"}`}>
             {(plan.isHighlighted || plan.id === initialPlanId) && <span className="absolute -top-3 left-5 rounded-full bg-[#0e5a70] px-3 py-1 text-[10px] font-bold tracking-wider text-white">{plan.id === initialPlanId ? "PACOTE ESCOLHIDO" : "EM DESTAQUE"}</span>}
             <PlanCoverCarousel images={plan.coverImageUrls} planTitle={plan.title} />
