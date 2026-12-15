@@ -58,7 +58,7 @@ export function analyzeTopics(questions: StudyItem[], answers: AnswerRecord[], n
       : total >= 10 && days >= 3 && score >= .9 ? "Domínio consolidado" : "Avançado";
     const priority = overdue ? 3 : !total ? 1 : 2 * (1 - score) + 1 / (1 + total);
     const reason = overdue ? "Última prática há " + age + " dias" : !total ? "Ainda sem respostas"
-      : correct + " acertos em " + total + " questões distintas";
+      : correct + (correct === 1 ? " acerto em " : " acertos em ") + total + (total === 1 ? " questão" : " questões distintas");
     return { key, subject, discipline, total, correct, level, priority, reason, items };
   }).sort((a,b) => b.priority - a.priority || a.subject.localeCompare(b.subject, "pt-BR"));
 }
@@ -72,4 +72,17 @@ export function planSession(topics: Topic[], minutes: number) {
     minutes: Math.floor(minutes / selected.length) + Number(index < minutes % selected.length),
     activity: !topic.total ? "Diagnóstico" : topic.correct < topic.total ? "Refazer erros" : "Revisão",
   }));
+}
+
+export function missionProgress(answers:AnswerRecord[],today:string) {
+  const days = new Set<string>();
+  const ids = new Set<string>();
+  for(const answer of answers){
+    if(!Number.isFinite(Date.parse(answer.answeredAt)))continue;
+    const date = brazilStudyDayKey(new Date(answer.answeredAt));
+    const delta = examDays(today,date);
+    if(delta!==null && delta>=0 && delta<7) days.add(date);
+    if(date===today) ids.add(questionKey(answer.questionId));
+  }
+  return {activeDays:days.size,count:ids.size};
 }

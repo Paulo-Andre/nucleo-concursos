@@ -35,6 +35,7 @@ describe("contrato de layout móvel", () => {
     expect(homeSource).toContain('w-[min(20rem,86vw)]');
     expect(homeSource).toContain('overflow-y-auto overscroll-contain');
     expect(homeSource).toContain('aria-controls="study-navigation"');
-    expect(homeSource).toContain('{ label: "Roteiro", icon: CalendarClock }');
+    expect(homeSource).toMatch(/label:\s*"Roteiro",\s*title:\s*"Plano de estudos",\s*icon:\s*CalendarClock/);
+    expect(homeSource).toContain('view === "Roteiro" && <WeeklyStudyPlanner');
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeTopics, examDays, matchQuestions, questionKey, planSession } from "./learning";
+import { missionProgress, analyzeTopics, examDays, matchQuestions, questionKey, planSession } from "./learning";
 
 const now = Date.parse("2026-12-15T18:00:00Z");
 const questions = Array.from({ length: 10 }, (_, i) => ({
@@ -34,6 +34,11 @@ describe("orientação por evidências do curso ativo", () => {
     expect(matchQuestions(questions, { text: "matematica fracoes", difficulty: "Médio" })).toHaveLength(10);
     expect(matchQuestions([{ ...questions[0], passage: "Solução" }], { text: "solucao" })).toHaveLength(1);
     expect(matchQuestions(questions, { text: "fcc", difficulty: "Fácil" })).toEqual([]);
+  });
+  it("mede missões nos sete dias civis em Brasília sem duplicar respostas", () => {
+    const attempts = [answers[0],answers[0],answers[6],answers[7]];
+    expect(missionProgress(attempts,"2026-12-15")).toEqual({ activeDays:2, count:1 });
+    expect(missionProgress([], "2026-12-15")).toEqual({ activeDays:0, count:0 });
   });
   it("calcula diferença entre dias civis sem deslocamento de fuso", () => {
     expect(examDays("2027-01-01", "2026-12-31")).toBe(1);

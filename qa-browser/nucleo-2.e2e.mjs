@@ -14,6 +14,16 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await button("Entrar na plataforma").click();
   await expect(page.locator("#area-de-estudos")).toBeVisible({timeout:15000});
   await openMenu();
+  await button("Plano de estudos").click();
+  await expect(page.getByRole("heading",{name:"Organize suas disciplinas por dia."})).toBeVisible();
+  await openMenu();
+  await button("Radar de Edital Vivo").click();
+  await page.getByText("Registrar versão do edital",{exact:true}).click();
+  await page.getByLabel("Endereço público da fonte").fill("https://example.org/edital-qa");
+  await page.getByLabel(/Uma linha por tópico/).fill("Língua Portuguesa | Conectivos | 2");
+  await button("Salvar versão").click();
+  await expect(page.getByRole("link",{name:"Consultar fonte da versão 1"})).toBeVisible();
+  await openMenu();
   await button("Alternar tema").click();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await button("Mapa de domínio").click();
@@ -22,6 +32,11 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await openMenu();
   await button("Alternar tema").click();
   await button("Banco de questões").click();
+  await page.getByText(/Meus cadernos/).click();
+  const book = "Treino " + Date.now();
+  await page.getByLabel("Novo caderno").fill(book);
+  await button("Salvar seleção").click();
+  await expect(page.getByLabel("Caderno",{exact:true})).toHaveValue(book);
   await page.getByLabel("Quantidade",{exact:false}).first().selectOption("1");
   await page.getByRole("button",{name:/Modo prova · 1 /}).click();
   const answer = page.locator("fieldset button[aria-pressed]").first();

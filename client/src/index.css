@@ -375,6 +375,7 @@
 .nav-group { padding: 1.1rem .75rem .35rem; color: #a9bedb; font-size: .72rem; font-weight: 650; letter-spacing: .06em; }
 .nav-item { color:#dce7fa; font-size:.9rem; line-height:1.25; }
 .nav-item-active, .nav-item-active:hover { background: #174fbd; color:white; box-shadow: inset 3px 0 #72ebce; }
+#study-navigation > * { flex-shrink: 0; }
 #study-navigation { scrollbar-width: thin; scrollbar-color: #547099 transparent; }
 #area-de-estudos > header { min-height: 4.25rem; }
 @media (min-width: 1024px) {
@@ -396,5 +397,5 @@
 .dark :is([class*="bg-[#8ad"],[class*="bg-[#a5e"]) { color:var(--navy); }
 @media (prefers-reduced-motion: no-preference) {
   .study-view { animation: study-open .18s ease-out; }
-  @keyframes study-open { from { opacity:.55; transform:translateY(3px); } }
+  @keyframes study-open { from { transform:translateY(3px); } }
 }

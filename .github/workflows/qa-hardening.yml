@@ -3,6 +3,7 @@ name: QA segurança e regressão
 on:
   pull_request:
     branches:
+      - feat/nucleo-concursos-2
       - feat/ux-acessibilidade-jornada-aluno
       - fix/qa-seguranca-aprendizagem-20261019
   workflow_dispatch:
@@ -37,6 +38,7 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: mysql://qa_user:qa_password_only@127.0.0.1:3306/nucleo_qa
       JWT_SECRET: qa_jwt_secret_unique_for_ci_only_not_production_123
+      QA_STUDENT_PASSWORD: qa_aluno_apenas_ci_1234
       ROOT_INITIAL_PASSWORD: qa_root_password_local_ci_only
       OWNER_OPEN_ID: ""
       RESEND_API_KEY: ""
@@ -67,8 +69,10 @@ jobs:
         run: bash scripts/verify-qa-restore.sh
       - name: Compilar para produção
         run: pnpm build
+      - name: Preparar contas de teste dos alunos
+        run: pnpm exec tsx scripts/seed-browser-qa.ts
       - name: Instalar Playwright apenas neste job de QA
-        run: pnpm add -D @playwright/test@1.56.0 --ignore-scripts
+        run: pnpm add -D @playwright/test@1.56.0 @axe-core/playwright@4.10.2 --ignore-scripts
       - name: Instalar Chromium de homologação
         run: pnpm exec playwright install --with-deps chromium
       - name: Testar jornadas em navegador real (mobile e desktop)

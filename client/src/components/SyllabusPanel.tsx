@@ -1,0 +1,108 @@
+import { useMemo, useState } from "react";
+import { brazilStudyDayKey } from "@shared/brazilStudyDay";
+import { compareEditions, normalize, parseEdition, weeklyPlan } from "@/lib/syllabus";
+import { analyzeTopics, examDays } from "@/lib/learning";
+import type { SimulationQuestion } from "@/lib/attempt";
+import type { StudyState } from "@/lib/studyEngine";
+import type { EdictChecklistContent } from "@/lib/editalChecklist";
+import { StudyEditalChecklist } from "./StudyEditalChecklist";
+
+type Version = {source:string; text:string};
+function readVersions(key:string):Version[] {
+  try {
+    const rows = JSON.parse(localStorage.getItem(key) ?? "[]");
+    if (!Array.isArray(rows)) return [];
+    for(const item of rows) parseEdition(item.source,item.text);
+    return rows;
+  } catch { return []; }
+}
+
+export function SyllabusPanel({scope, lessons, questions, state, open, practice}:{
+  scope:string; lessons: EdictChecklistContent[]; questions: SimulationQuestion[]; state: StudyState;
+  open:(id:number)=>void; practice:(items:SimulationQuestion[],exam:boolean)=>void;
+}) {
+  const key = scope + ":edital";
+  const [versions,setVersions]=useState(()=>readVersions(key));
+  const [source,setSource]=useState("");
+  const [text,setText]=useState("");
+  const [error,setError]=useState("");
+  const [budget,setBudget]=useState(30);
+  const [date]=useState(()=>{try{return localStorage.getItem(scope+":exam")??"";}catch{return "";}});
+  const today=brazilStudyDayKey();
+  const days=examDays(date,today);
+  const topics=useMemo(()=>analyzeTopics(questions,state.answers),[questions,state.answers]);
+  const editions=useMemo(()=>versions.map(v=>parseEdition(v.source,v.text)),[versions]);
+  const [current,previous]=editions;
+  const changes=previous && compareEditions(previous,current);
+  function save(){
+    try {
+      const edition=parseEdition(source.trim(),text.trim());
+      const next=[{source:edition.source,text:text.trim()},...versions];
+      localStorage.setItem(key,JSON.stringify(next));
+      setVersions(next); setSource(""); setText(""); setError("");
+    } catch(err) {
+      setError(err instanceof Error ? err.message : "Não foi possível salvar esta versão.");
+    }
+  }
+  const groups=Array.from(new Set(lessons.map(l=>l.disciplineName))).map(name=>{
+    const list=lessons.filter(l=>l.disciplineName===name);
+    const matching=topics.filter(t=>normalize(t.discipline)===normalize(name));
+    const total=matching.reduce((sum,t)=>sum+t.total,0);
+    const weight=current?.items.filter(t=>normalize(t.discipline)===normalize(name)).reduce((sum,t)=>sum+t.weight,0) || 1;
+    return {name, weight, completed:list.filter(l=>l.progress?.status==="completed").length,
+      total:list.length, accuracy:total ? matching.reduce((sum,t)=>sum+t.correct,0)/total : null};
+  });
+  const schedule=weeklyPlan(groups,budget,days ?? 7);
+  return <div className="space-y-6">
+    <section className="shell-card space-y-4 p-5">
+      <h2 className="font-display text-2xl font-bold">Radar de Edital Vivo</h2>
+      <p className="text-sm">Registre os tópicos com a fonte oficial. O vínculo com aulas é sugerido pelo nome da disciplina e pelo título. Confira a correspondência no edital. As versões ficam neste navegador.</p>
+      <details className="rounded-xl border p-4">
+        <summary className="cursor-pointer font-bold">Registrar versão do edital</summary>
+        <label className="mt-4 block">Endereço público da fonte<input type="url" value={source} onChange={e=>setSource(e.target.value)} className="filter-control" placeholder="https://"/></label>
+        <label className="mt-3 block">Uma linha por tópico, no formato disciplina | assunto | peso
+          <textarea value={text} onChange={e=>setText(e.target.value)} maxLength={60000} className="mt-2 block min-h-32 w-full rounded-xl border bg-card p-3" placeholder="Língua Portuguesa | Concordância | 2"/>
+        </label>
+        <p className="my-3 text-sm">Use pesos maiores que zero e até 100. Sem peso informado, usamos 1.</p>
+        {error && <p role="alert">{error}</p>}
+        <button className="action-button" onClick={save}>Salvar versão</button>
+      </details>
+      {current && <>
+        <a className="text-primary underline" href={current.source} target="_blank" rel="noreferrer">Consultar fonte da versão {versions.length}</a>
+        {changes && <div className="rounded-xl bg-secondary p-4 text-secondary-foreground">
+          <a className="underline" href={previous.source} target="_blank" rel="noreferrer">Comparação com a versão anterior</a>
+          {Object.entries({Inclusões:changes.added,Remoções:changes.removed,"Pesos alterados":changes.changed}).map(([label,list])=>
+            <details key={label}><summary className="cursor-pointer">{label} ({list.length})</summary>
+              {list.map(t=><p key={t.key}>{t.discipline} · {t.subject} · peso {t.weight}</p>)}
+            </details>)}
+        </div>}
+        <div className="max-h-96 divide-y overflow-y-auto">{current.items.map(t=>{
+          const matches=lessons.filter(l=>normalize(l.disciplineName)===normalize(t.discipline)&&normalize(l.title).includes(normalize(t.subject)));
+          const related=questions.filter(q=>normalize(q.discipline)===normalize(t.discipline)&&normalize(q.subject).includes(normalize(t.subject)));
+          return <details key={t.key} className="py-3"><summary className="cursor-pointer break-words">{t.discipline} · {t.subject} · peso {t.weight} · {matches.length} aulas · {related.length} questões</summary>
+            {!matches.length && <p>Sem aula correspondente pelo título.</p>}
+            {matches.map(l=><button className="ghost-button" key={l.id} onClick={()=>open(l.id)}>{l.progress?.status==="completed" ? "✓ " : ""}{l.title}</button>)}
+            {!!related.length && <button className="action-button" onClick={()=>practice(related.slice(0,10),false)}>Praticar assunto</button>}
+          </details>;
+        })}</div>
+      </>}
+    </section>
+    <section className="shell-card space-y-4 p-5">
+      <h2 className="font-display text-xl font-bold">Semana sugerida</h2>
+      <p className="text-sm">O plano usa as aulas por concluir, os acertos e a soma dos pesos informados por disciplina. A sugestão muda com seu progresso e preserva sua agenda manual.</p>
+      <label>Minutos por dia <select className="min-h-11 rounded-lg border bg-card px-3" value={budget} onChange={e=>setBudget(Number(e.target.value))}>{[15,30,45,60,90,120].map(n=><option key={n}>{n}</option>)}</select></label>
+      {!schedule.length && <p>{days!==null && days<=0 ? "A data da prova já chegou. Atualize a data no painel." : "Sem disciplinas com aulas publicadas."}</p>}
+      {schedule.map(step=>{
+        const lesson=lessons.find(l=>l.disciplineName===step.name && l.progress?.status!=="completed");
+        const items=questions.filter(q=>q.discipline===step.name);
+        return <div key={step.index} className="flex flex-wrap items-center gap-3 border-t pt-3">
+          <div className="min-w-0 flex-1 basis-60"><strong>{new Date(Date.parse(today)+step.index*86400000).toLocaleDateString("pt-BR",{timeZone:"UTC",weekday:"short",day:"numeric",month:"short"})} · {step.name}</strong>
+          <p className="text-sm">Teoria {step.study} min · Revisão {step.review} min · Prática {step.practice} min</p></div>
+          {lesson && <button className="ghost-button" onClick={()=>open(lesson.id)}>Abrir aula</button>}
+          {!!items.length && <button className="action-button" onClick={()=>practice(items.slice(0,10),step.index===schedule.length-1)}>{step.index===schedule.length-1 ? "Simulado" : "Praticar"}</button>}
+        </div>;
+      })}
+    </section>
+    <StudyEditalChecklist contents={lessons} onOpen={open}/>
+  </div>;
+}

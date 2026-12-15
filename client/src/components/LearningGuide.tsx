@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
-import { BookOpen, ChevronRight, Target, Timer, Star } from "lucide-react";
+import { trpc } from "@/lib/trpc";
+import { toast } from "sonner";
+import { Award, BookOpen, ChevronRight, Target, Timer, Star } from "lucide-react";
 import { brazilStudyDayKey } from "@shared/brazilStudyDay";
-import { analyzeTopics, examDays, matchQuestions, planSession, questionKey, type Filters, type StudyItem } from "@/lib/learning";
+import { missionProgress, analyzeTopics, examDays, matchQuestions, planSession, questionKey, type Filters, type StudyItem } from "@/lib/learning";
 import type { StudyState } from "@/lib/studyEngine";
 
 type Context<T extends StudyItem> = {
@@ -47,7 +49,7 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, st
     }
     return {
       errors, week: recent(7), month: recent(30),
-      count: new Set(answers.filter(a => brazilStudyDayKey(new Date(a.answeredAt)) === today).map(a => questionKey(a.questionId))).size,
+      ...missionProgress(answers,today),
     };
   }, [questions, state.answers, today]);
   const session = planSession(topics, Number(minutes));
@@ -71,14 +73,29 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, st
     <div className="grid gap-5 text-sm sm:grid-cols-2 xl:grid-cols-4">
       <div><label>Meta diária <select className="ml-2 rounded-lg border bg-card p-1" value={goal} onChange={e=>setGoal(e.target.value)}>{[5,10,20,30,50].map(n=><option key={n}>{n}</option>)}</select></label>
         <progress className="mt-2 block h-2 w-full accent-emerald-600" aria-label="Questões de hoje" value={Math.min(stats.count, Number(goal))} max={goal}/>
-        <p className="mt-1">{stats.count} questões distintas {stats.count >= Number(goal) ? "· Meta alcançada" : ""}</p>
+        <p className="mt-1">{stats.count} {stats.count === 1 ? "questão" : "questões distintas"} {stats.count >= Number(goal) ? "· Meta alcançada" : ""}</p>
       </div>
       <div><p>Acertos em 7 e 30 dias</p><strong className="mt-2 block">{stats.week} / {stats.month}</strong></div>
-      <div><p>Tempo em simulados da conta</p><strong className="mt-2 block">{Math.floor(elapsed / 3600)}h {Math.floor(elapsed / 60) % 60}min</strong></div>
+      <div><p>Tempo em simulados da conta</p><strong className="mt-2 block">{elapsed < 60 ? elapsed + "s" : Math.floor(elapsed / 3600) + "h " + Math.floor(elapsed / 60) % 60 + "min"}</strong></div>
       <div><p>Posição geral</p><strong>{ranking ? ranking + "º" : "Sem classificação"}</strong>
-        <button type="button" className="ml-2 min-h-11 text-primary underline" onClick={review}>{due} revisões para hoje</button>
+        <button type="button" className="ml-2 min-h-11 text-primary underline" onClick={review}>{due} {due===1 ? "revisão" : "revisões"} para hoje</button>
       </div>
     </div>
+    <details className="rounded-xl border p-3 text-sm">
+      <summary className="cursor-pointer font-semibold"><Award className="mr-2 inline text-amber-600" size={18}/>Missões e conquistas · {stats.activeDays} de 7 dias com prática</summary>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {[
+          {name:"Meta de hoje", total:Number(goal), count:stats.count, unit:"questões distintas"},
+          {name:"Semana consistente", total:5, count:stats.activeDays, unit:"dias com respostas nos últimos 7 dias"},
+          {name:"Primeiro domínio", total:1, count:topics.filter(t=>t.level==="Domínio consolidado").length, unit:"assuntos consolidados"},
+        ].map(item=><div key={item.name} className="rounded-xl bg-secondary p-4 text-secondary-foreground">
+          <strong>{item.name}</strong>
+          <progress className="my-2 block h-2 w-full accent-emerald-600" aria-label={item.name} max={item.total} value={Math.min(item.total,item.count)}/>
+          <p>{item.count}/{item.total} {item.unit}</p>
+          {item.count>=item.total && <p className="mt-1 font-bold"><Award size={16} className="mr-1 inline text-amber-600"/>Conquista alcançada</p>}
+        </div>)}
+      </div>
+    </details>
     {expanded && <label className="block text-sm font-bold"><Timer className="mr-2 inline h-4 w-4"/>Tempo disponível
       <select className="ml-2 min-h-11 rounded-lg border bg-card px-3" value={minutes} onChange={e=>setMinutes(e.target.value)}>
         {[15,30,45,60,90].map(n=><option key={n} value={n}>{n} min</option>)}
@@ -105,15 +122,28 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, st
 }
 
 const fieldLabels = { discipline: "Disciplina", subject: "Assunto", difficulty: "Dificuldade", questionType: "Tipo", banca: "Banca", year: "Ano" };
-export function PracticeBank<T extends StudyItem>({ questions, scope, state, start }: Context<T>) {
+export function PracticeBank<T extends StudyItem>({ questions, scope, state, start, courseId }: Context<T> & {courseId:string}) {
   const [filters, set] = useState<Filters>({});
   const [onlySaved, toggle] = useState(false);
   const [onlyErrors, setErrors] = useState(false);
   const [saved, save] = usePreference(scope + ":favorites");
   const [count, setCount] = useState(10);
+  const [title,setTitle]=useState("");
+  const [book,setBook]=useState("");
+  const books=trpc.study.notebooks.list.useQuery({courseId},{refetchOnWindowFocus:false});
+  const notebooks=books.data??[];
+  const selectedBook=new Set(notebooks.find(n=>n.name===book)?.questionIds.map(id=>"central-"+id));
+  const create=trpc.study.notebooks.create.useMutation({
+    onSuccess:async ({name})=>{
+      await books.refetch();
+      setBook(name); setTitle(""); set({}); toggle(false); setErrors(false); setLimit(25);
+      toast.success("Caderno salvo na sua conta.");
+    },
+    onError:()=>toast.error("Não foi possível salvar o caderno. Atualize a seleção e tente novamente."),
+  });
   const favorites = new Set(saved.split(",").filter(Boolean));
   const last = new Map(state.answers.map(a=>[questionKey(a.questionId),a.correct]));
-  const visible = matchQuestions(questions, filters).filter(q=>(!onlySaved || favorites.has(q.id)) && (!onlyErrors || last.get(q.id) === false));
+  const visible = matchQuestions(questions, filters).filter(q=>(!book || selectedBook.has(q.id)) && (!onlySaved || favorites.has(q.id)) && (!onlyErrors || last.get(q.id) === false));
   const [limit, setLimit] = useState(25);
   const input = (key: keyof Filters, value: string) => { set(old=>({...old,[key]:value})); setLimit(25); };
   return <section className="shell-card space-y-5 p-5 sm:p-7">
@@ -133,9 +163,28 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
       <label><input type="checkbox" checked={onlySaved} onChange={e=>toggle(e.target.checked)}/> Favoritas neste navegador</label>
       <label><input type="checkbox" checked={onlyErrors} onChange={e=>setErrors(e.target.checked)}/> Última resposta incorreta</label>
       <label>Quantidade <select className="min-h-11 rounded-lg border bg-card px-3" value={count} onChange={e=>setCount(Number(e.target.value))}>{[1,5,10,20,30,60,120].map(n=><option key={n}>{n}</option>)}</select></label>
-      <button disabled={!visible.length} className="action-button disabled:opacity-50" onClick={()=>start(visible.slice(0,count),true)}><Target size={17}/>Modo prova · {Math.min(count,visible.length)} itens</button>
+      <button disabled={!visible.length} className="action-button disabled:opacity-50" onClick={()=>start(visible.slice(0,count),true)}><Target size={17}/>Modo prova · {Math.min(count,visible.length)} {Math.min(count,visible.length)===1?"item":"itens"}</button>
     </div>
-    <p role="status">{visible.length} questões encontradas</p>
+    <details className="rounded-xl border p-4">
+      <summary className="cursor-pointer font-semibold">Meus cadernos ({notebooks.length})</summary>
+      <p className="mt-2 text-sm">Salve a seleção de até 2.500 questões na sua conta. Só aparecem itens disponíveis no curso.</p>
+      {books.isError && <p role="alert">Não foi possível consultar os cadernos. <button onClick={()=>void books.refetch()}>Tentar novamente</button></p>}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label className="min-w-0 flex-1 basis-48">Caderno
+          <select aria-label="Caderno" className="filter-control" value={book} onChange={e=>{setBook(e.target.value); set({}); toggle(false); setErrors(false); setLimit(25);}}>
+            <option value="">Todos os itens do curso</option>
+            {notebooks.map(row=><option key={row.id} value={row.name}>{row.name}</option>)}
+          </select>
+        </label>
+        <label className="min-w-0 flex-1 basis-48">Novo caderno
+          <input className="filter-control" maxLength={60} placeholder="Nome do caderno" value={title} onChange={e=>setTitle(e.target.value)}/>
+        </label>
+        <button className="ghost-button disabled:opacity-50" disabled={!title.trim()||!visible.length||visible.length>2500||create.isPending||!books.isSuccess||notebooks.some(n=>n.name===title.trim())} onClick={()=>{
+          create.mutate({courseId,name:title.trim(),questionIds:visible.map(q=>Number(q.id.replace(/^central-/,"")))});
+        }}>{create.isPending?"Salvando…":"Salvar seleção"}</button>
+      </div>
+    </details>
+    <p role="status">{visible.length} questões encontradas {book && "· "+book}</p>
     <div className="divide-y">{visible.slice(0,limit).map(q=><article key={q.id} className="flex flex-wrap items-center gap-3 py-4">
       <button type="button" className="ghost-button" aria-pressed={favorites.has(q.id)} aria-label="Favoritar questão" onClick={()=>{
         if(favorites.has(q.id)) favorites.delete(q.id); else favorites.add(q.id);

@@ -1,3 +1,4 @@
+import { createNotebook, listNotebooks, notebookSchema } from "./notebooks";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { COOKIE_NAME } from "@shared/const";
@@ -419,6 +420,12 @@ export const appRouter = router({
       list: enrollmentRequiredProcedure.input(z.object({ courseId: courseIdSchema })).query(({ input, ctx }) => listStudyRoadmap(ctx.user.id, input.courseId, ctx.user.role === "admin")),
       save: enrollmentRequiredProcedure.input(z.object({ courseId: courseIdSchema, disciplineId: entityIdSchema, weekday: z.number().int().min(0).max(6), isActive: z.boolean().default(true) })).mutation(({ input, ctx }) => saveStudyRoadmapItem(ctx.user.id, input, ctx.user.role === "admin")),
       remove: enrollmentRequiredProcedure.input(z.object({ id: entityIdSchema })).mutation(({ input, ctx }) => removeStudyRoadmapItem(ctx.user.id, input.id)),
+    }),
+    notebooks: router({
+      list: contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema}))
+        .query(({ctx,input})=>listNotebooks(ctx.user.id,input.courseId,ctx.user.role==="admin")),
+      create: contestEnrollmentRequiredProcedure.input(notebookSchema)
+        .mutation(({ctx,input})=>createNotebook(ctx.user.id,input,ctx.user.role==="admin")),
     }),
     submitSimulation: contestEnrollmentRequiredProcedure.input(z.object({
       id: z.string().min(1).max(64), total: z.number().int().positive(), correct: z.number().int().nonnegative(), errors: z.number().int().nonnegative(), elapsedSeconds: z.number().int().nonnegative(),

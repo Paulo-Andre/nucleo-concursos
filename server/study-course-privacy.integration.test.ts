@@ -93,6 +93,18 @@ describe("matrícula, publicação e isolamento da biblioteca", () => {
       const available = await caller.study.questions.list();
       expect(available.questions.map(item => item.id)).toContain(qa);
       expect(available.questions.map(item => item.id)).not.toContain(qb);
+      const notebook = { courseId: courseA, name: "Erros de hoje", questionIds: [qa, qa] };
+      await expect(caller.study.notebooks.create({ ...notebook, questionIds: [qb] })).rejects.toThrow();
+      await expect(caller.study.notebooks.list({ courseId: courseB })).rejects.toThrow();
+      await caller.study.notebooks.create(notebook);
+      const books = await caller.study.notebooks.list({ courseId: courseA });
+      expect(books).toMatchObject([{ name: notebook.name, questionIds: [qa] }]);
+      const other = appRouter.createCaller({
+        user: root, req: {} as TrpcContext["req"], res: {} as TrpcContext["res"],
+      });
+      expect(await other.study.notebooks.list({ courseId: courseA })).toEqual([]);
+      await db.update(questions).set({status:"inactive"}).where(eq(questions.id,qa));
+      expect(await caller.study.notebooks.list({courseId:courseA})).toMatchObject([{questionIds:[]}]);
     } finally {
       await db.delete(questionContentLinks).where(inArray(questionContentLinks.questionId, questionIds.length ? questionIds : [-1]));
       await db.delete(questions).where(inArray(questions.id, questionIds.length ? questionIds : [-1]));

@@ -3,8 +3,8 @@ import { canOpenTutorialView, isTutorialCourseExperience, tutorialRestrictedView
 
 describe("experiência de curso Tutorial", () => {
   it("oculta práticas, avaliações e mapa de questões para aluno de Tutorial", () => {
-    const visible = ["Painel", "Conteúdo", "Roteiro", "Simulados", "Competição", "Revisar", "Histórico", "Questões", "Domínio"].filter(view => canOpenTutorialView(view, true));
-    expect(tutorialRestrictedViews).toEqual(["Questões", "Domínio", "Competição", "Revisar", "Simulados"]);
+    const visible = ["Painel", "Conteúdo", "Roteiro", "Simulados", "Competição", "Revisar", "Histórico", "Edital", "Questões", "Domínio"].filter(view => canOpenTutorialView(view, true));
+    expect(tutorialRestrictedViews).toEqual(["Edital", "Questões", "Domínio", "Competição", "Revisar", "Simulados"]);
     expect(visible).toEqual(["Painel", "Conteúdo", "Roteiro", "Histórico"]);
   });
 
