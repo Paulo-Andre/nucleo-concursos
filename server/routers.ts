@@ -135,13 +135,16 @@ const profileSchema = z.object({
 const cpfSchema = z.string().trim().transform(normalizeCpf).refine(isValidCpf, "Informe um CPF válido.");
 const metricSchema = z.record(z.string(), z.object({ correct: z.number().int().nonnegative(), total: z.number().int().nonnegative() }));
 const studyReviewSnapshotSchema = z.object({
-  statement: z.string().trim().min(1).max(12000),
+  statement: z.string().trim().min(1).max(20000),
+  passage: z.string().trim().max(12000).nullish(),
   answer: z.union([z.boolean(), z.string().trim().min(1).max(1000)]),
   options: z.array(z.string().trim().min(1).max(1000)).max(10).optional(),
-  explanation: z.string().trim().min(1).max(12000),
+  explanation: z.string().trim().max(12000).nullish().transform(value => value || "Sem comentário cadastrado."),
   discipline: z.string().trim().min(1).max(160),
-  subject: z.string().trim().min(1).max(240),
-  source: z.string().trim().max(400).optional(),
+  subject: z.string().trim().min(1).max(24000),
+  source: z.string().trim().max(600).optional(),
+}).refine(snapshot => Buffer.byteLength(JSON.stringify(snapshot)) <= 64000, {
+  message: "A questão excede o espaço disponível para revisão.",
 });
 const enrollmentSchema = z.object({
   userId: z.number().int().positive(),

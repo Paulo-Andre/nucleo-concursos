@@ -95,6 +95,7 @@ type SimulationInput = {
 };
 
 export type StudyReviewSnapshot = {
+  passage?: string | null;
   statement: string;
   answer: boolean | string;
   options?: string[];
@@ -152,7 +153,7 @@ function parseStudyReviewSnapshot(raw: string): StudyReviewSnapshot | null {
   try {
     const parsed = JSON.parse(raw) as Partial<StudyReviewSnapshot>;
     if (!parsed || typeof parsed !== "object" || typeof parsed.statement !== "string" || (typeof parsed.answer !== "boolean" && typeof parsed.answer !== "string") || typeof parsed.explanation !== "string" || typeof parsed.discipline !== "string" || typeof parsed.subject !== "string") return null;
-    return { statement: parsed.statement, answer: parsed.answer, ...(Array.isArray(parsed.options) && parsed.options.every(option => typeof option === "string") ? { options: parsed.options } : {}), explanation: parsed.explanation, discipline: parsed.discipline, subject: parsed.subject, ...(typeof parsed.source === "string" ? { source: parsed.source } : {}) };
+    return { statement: parsed.statement, ...(typeof parsed.passage === "string" ? { passage: parsed.passage } : {}), answer: parsed.answer, ...(Array.isArray(parsed.options) && parsed.options.every(option => typeof option === "string") ? { options: parsed.options } : {}), explanation: parsed.explanation, discipline: parsed.discipline, subject: parsed.subject, ...(typeof parsed.source === "string" ? { source: parsed.source } : {}) };
   } catch {
     return null;
   }

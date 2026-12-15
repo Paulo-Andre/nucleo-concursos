@@ -34,6 +34,19 @@ describe("rotas reais da revisão pessoal", () => {
       expect(saved).toMatchObject({ questionKey: testQuestionKey, status: "pending", snapshot: { discipline: "QA" } });
       if (!saved) return;
 
+      const snapshot = {
+        ...saved.snapshot,
+        passage: "Texto-base que dá contexto ao item.",
+        subject: "Assunto em outra aula · ".repeat(15).trim(),
+        source: "Origem ".repeat(65).trim(),
+        explanation: "",
+      };
+      const updated = await caller.study.review.add({ questionKey: testQuestionKey, snapshot });
+      expect(updated.find(row => row.id === saved.id)?.snapshot).toMatchObject({
+        passage: snapshot.passage, subject: snapshot.subject, source: snapshot.source,
+        explanation: "Sem comentário cadastrado.",
+      });
+
       await caller.study.review.complete({ id: saved.id });
       expect(await caller.study.review.list()).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: saved.id })]));
       expect(await listStudyReviewItems(root.id, "mastered")).toEqual(expect.arrayContaining([expect.objectContaining({ id: saved.id, status: "mastered" })]));
