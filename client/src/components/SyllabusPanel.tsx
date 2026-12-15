@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { brazilStudyDayKey } from "@shared/brazilStudyDay";
 import { compareEditions, normalize, parseEdition, weeklyPlan } from "@/lib/syllabus";
-import { analyzeTopics, examDays } from "@/lib/learning";
+import { analyzeTopics, examDays, questionKey } from "@/lib/learning";
 import type { SimulationQuestion } from "@/lib/attempt";
 import type { StudyState } from "@/lib/studyEngine";
 import type { EdictChecklistContent } from "@/lib/editalChecklist";
@@ -17,7 +17,8 @@ function readVersions(key:string):Version[] {
   } catch { return []; }
 }
 
-export function SyllabusPanel({scope, lessons, questions, state, open, practice}:{
+export function SyllabusPanel({scope, lessons, questions, state, open, practice, reviews, review}:{
+  reviews:{questionKey:string;due:boolean;reviewedAt:string|null}[]; review:()=>void;
   scope:string; lessons: EdictChecklistContent[]; questions: SimulationQuestion[]; state: StudyState;
   open:(id:number)=>void; practice:(items:SimulationQuestion[],exam:boolean)=>void;
 }) {
@@ -26,7 +27,14 @@ export function SyllabusPanel({scope, lessons, questions, state, open, practice}
   const [source,setSource]=useState("");
   const [text,setText]=useState("");
   const [error,setError]=useState("");
-  const [budget,setBudget]=useState(30);
+  const [budget,setBudget]=useState(()=>{
+    try {
+      const n=Number(localStorage.getItem(scope+":dailyMinutes"));
+      return [15,30,45,60,90,120].includes(n)?n:30;
+    } catch {return 30;}
+  });
+  const reviewByKey=new Map(reviews.map(item=>[questionKey(item.questionKey),item]));
+  const pending=(items:{id:string}[])=>items.filter(item=>reviewByKey.get(questionKey(item.id))?.due).length;
   const [date]=useState(()=>{try{return localStorage.getItem(scope+":exam")??"";}catch{return "";}});
   const today=brazilStudyDayKey();
   const days=examDays(date,today);
@@ -49,7 +57,7 @@ export function SyllabusPanel({scope, lessons, questions, state, open, practice}
     const matching=topics.filter(t=>normalize(t.discipline)===normalize(name));
     const total=matching.reduce((sum,t)=>sum+t.total,0);
     const weight=current?.items.filter(t=>normalize(t.discipline)===normalize(name)).reduce((sum,t)=>sum+t.weight,0) || 1;
-    return {name, weight, completed:list.filter(l=>l.progress?.status==="completed").length,
+    return {name, weight, due:pending(matching.flatMap(topic=>topic.items)), completed:list.filter(l=>l.progress?.status==="completed").length,
       total:list.length, accuracy:total ? matching.reduce((sum,t)=>sum+t.correct,0)/total : null};
   });
   const schedule=weeklyPlan(groups,budget,days ?? 7);
@@ -79,7 +87,13 @@ export function SyllabusPanel({scope, lessons, questions, state, open, practice}
         <div className="max-h-96 divide-y overflow-y-auto">{current.items.map(t=>{
           const matches=lessons.filter(l=>normalize(l.disciplineName)===normalize(t.discipline)&&normalize(l.title).includes(normalize(t.subject)));
           const related=questions.filter(q=>normalize(q.discipline)===normalize(t.discipline)&&normalize(q.subject).includes(normalize(t.subject)));
+          const evidence=topics.filter(topic=>normalize(topic.discipline)===normalize(t.discipline)&&normalize(topic.subject).includes(normalize(t.subject)));
+          const due=pending(related);
+          const lastReview=related.flatMap(item=>reviewByKey.get(questionKey(item.id))?.reviewedAt??[]).sort().at(-1);
           return <details key={t.key} className="py-3"><summary className="cursor-pointer break-words">{t.discipline} · {t.subject} · peso {t.weight} · {matches.length} aulas · {related.length} questões</summary>
+            <p className="my-2 text-sm">{matches.filter(l=>l.progress?.status==="completed").length} aulas concluídas · {due} revisões pendentes{lastReview && " · Última revisão em "+new Date(lastReview).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})}</p>
+            {evidence.map(topic=><p className="text-sm" key={topic.key}>{topic.subject} · {topic.level} · {topic.reason}</p>)}
+            {due>0 && <button className="ghost-button" onClick={review}>Abrir revisões</button>}
             {!matches.length && <p>Sem aula correspondente pelo título.</p>}
             {matches.map(l=><button className="ghost-button" key={l.id} onClick={()=>open(l.id)}>{l.progress?.status==="completed" ? "✓ " : ""}{l.title}</button>)}
             {!!related.length && <button className="action-button" onClick={()=>practice(related.slice(0,10),false)}>Praticar assunto</button>}
@@ -89,8 +103,11 @@ export function SyllabusPanel({scope, lessons, questions, state, open, practice}
     </section>
     <section className="shell-card space-y-4 p-5">
       <h2 className="font-display text-xl font-bold">Semana sugerida</h2>
-      <p className="text-sm">O plano usa as aulas por concluir, os acertos e a soma dos pesos informados por disciplina. A sugestão muda com seu progresso e preserva sua agenda manual.</p>
-      <label>Minutos por dia <select className="min-h-11 rounded-lg border bg-card px-3" value={budget} onChange={e=>setBudget(Number(e.target.value))}>{[15,30,45,60,90,120].map(n=><option key={n}>{n}</option>)}</select></label>
+      <p className="text-sm">O plano usa as aulas por concluir, os acertos, as revisões pendentes e a soma dos pesos informados por disciplina. A sugestão muda com seu progresso e preserva sua agenda manual.</p>
+      <label>Minutos por dia <select className="min-h-11 rounded-lg border bg-card px-3" value={budget} onChange={e=>{
+        setBudget(Number(e.target.value));
+        try {localStorage.setItem(scope+":dailyMinutes",e.target.value);} catch { /* Mantém a seleção nesta sessão. */ }
+      }}>{[15,30,45,60,90,120].map(n=><option key={n}>{n}</option>)}</select></label>
       {!schedule.length && <p>{days!==null && days<=0 ? "A data da prova já chegou. Atualize a data no painel." : "Sem disciplinas com aulas publicadas."}</p>}
       {schedule.map(step=>{
         const lesson=lessons.find(l=>l.disciplineName===step.name && l.progress?.status!=="completed");
@@ -98,6 +115,7 @@ export function SyllabusPanel({scope, lessons, questions, state, open, practice}
         return <div key={step.index} className="flex flex-wrap items-center gap-3 border-t pt-3">
           <div className="min-w-0 flex-1 basis-60"><strong>{new Date(Date.parse(today)+step.index*86400000).toLocaleDateString("pt-BR",{timeZone:"UTC",weekday:"short",day:"numeric",month:"short"})} · {step.name}</strong>
           <p className="text-sm">Teoria {step.study} min · Revisão {step.review} min · Prática {step.practice} min</p></div>
+          {pending(items)>0 && <button className="ghost-button" onClick={review}>Revisar agora</button>}
           {lesson && <button className="ghost-button" onClick={()=>open(lesson.id)}>Abrir aula</button>}
           {!!items.length && <button className="action-button" onClick={()=>practice(items.slice(0,10),step.index===schedule.length-1)}>{step.index===schedule.length-1 ? "Simulado" : "Praticar"}</button>}
         </div>;

@@ -29,7 +29,7 @@ export function compareEditions(previous:Edition, current:Edition) {
   };
 }
 
-type Subject = { name:string; weight:number; completed:number; total:number; accuracy:number|null };
+type Subject = { name:string; weight:number; completed:number; total:number; accuracy:number|null; due?:number };
 
 export function weeklyPlan(subjects:Subject[], minutes:number, days:number) {
   const queue = subjects.filter(s=>s.total>0).map(s=>({
@@ -37,10 +37,11 @@ export function weeklyPlan(subjects:Subject[], minutes:number, days:number) {
   }));
   if (!queue.length || minutes < 10) return [];
   return Array.from({length:Math.min(days,7)},(_,index)=>{
-    queue.sort((a,b)=>b.priority/(1+b.visits)-a.priority/(1+a.visits));
+    const priority=(s:typeof queue[number])=>s.priority/(1+s.visits)+(s.visits===0?Math.min(1,(s.due??0)/3):0);
+    queue.sort((a,b)=>priority(b)-priority(a));
     const first=queue[0];
     first.visits++;
-    const review = Math.floor(minutes * .2);
+    const review = Math.floor(minutes * (first.visits===1 && first.due ? .35 : .2));
     const study = first.completed===first.total ? 0 : Math.floor(minutes * (days<=3 ? .25 : .5));
     return {name:first.name, study, review, practice:minutes-study-review, index};
   });

@@ -24,3 +24,12 @@ it("prioriza lacunas e distribui os minutos disponíveis até a data da prova",(
   expect(plan[0].study + plan[0].review + plan[0].practice).toBe(45);
   expect(weeklyPlan([],45,5)).toEqual([]);
 });
+it("reserva mais tempo para revisões pendentes e redistribui o saldo",()=>{
+  const first={name:"A",weight:1,completed:0,total:2,accuracy:.6};
+  const second={...first,name:"B",due:3};
+  const plan=weeklyPlan([first,second],60,5);
+  expect(plan[0].name).toBe("B");
+  expect(plan[0].review).toBeGreaterThan(12);
+  expect(plan[1].name).toBe("A");
+  for(const row of plan) expect(row.review+row.study+row.practice).toBe(60);
+});
