@@ -442,22 +442,22 @@ export const defaultPlatformGeneralSettings = {
   finalCtaDescription: "Conheça os pacotes ativos, escolha uma trilha e registre seu acesso para começar.",
   finalCtaButtonText: "Conhecer pacotes",
   footerPaymentText: "Acesso individual · Pagamento processado pelo Mercado Pago.",
-  primaryColor: "#102F3A",
-  backgroundColor: "#F6F1E7",
-  textColor: "#173D4A",
+  primaryColor: "#0C2142",
+  backgroundColor: "#F3F6FB",
+  textColor: "#142948",
   heroTextColor: "#FFFDF7",
   heroMutedTextColor: "#E4F0EE",
-  accentColor: "#8AD2C3",
+  accentColor: "#72E2C0",
   accentTextColor: "#15353E",
-  surfaceColor: "#FFFDF8",
+  surfaceColor: "#FFFFFF",
   cardColor: "#FFFFFF",
-  surfaceAccentColor: "#DCEEE8",
-  borderColor: "#D9D0C1",
-  mutedTextColor: "#52716F",
+  surfaceAccentColor: "#EAF1FF",
+  borderColor: "#D7E1EE",
+  mutedTextColor: "#49607C",
   iconBackgroundColor: "#E9F3F0",
-  iconColor: "#0E5A70",
-  buttonColor: "#0E5A70",
-  buttonHoverColor: "#09495B",
+  iconColor: "#1554DC",
+  buttonColor: "#1554DC",
+  buttonHoverColor: "#103EA8",
 } as const;
 
 export type PlatformGeneralSettingsInput = {
@@ -819,15 +819,14 @@ export async function listCompetitionCourses() {
   return db.select({ id: courses.id, title: courses.title, track: courses.track }).from(courses).where(and(eq(courses.isActive, true), eq(courses.courseType, "concurso"))).orderBy(courses.title);
 }
 
-async function getCompetitionQuestionsForCourse(courseId?: string) {
+async function getCompetitionQuestionsForCourse(courseIds: string[] | null) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  if (!courseId) return db.select().from(questions).where(eq(questions.status, "published"));
+  if (courseIds === null) return db.select().from(questions).where(eq(questions.status, "published"));
+  const contentIds = await getEligibleContentIdsForCourses(courseIds);
+  if (!contentIds.length) return [];
   const links = await db.select({ questionId: questionContentLinks.questionId })
-    .from(questionContentLinks)
-    .innerJoin(disciplineContents, eq(questionContentLinks.contentId, disciplineContents.contentId))
-    .innerJoin(courseDisciplines, eq(disciplineContents.disciplineId, courseDisciplines.disciplineId))
-    .where(eq(courseDisciplines.courseId, courseId));
+    .from(questionContentLinks).where(inArray(questionContentLinks.contentId, contentIds));
   const ids = Array.from(new Set(links.map(link => link.questionId)));
   if (!ids.length) return [];
   return db.select().from(questions).where(and(eq(questions.status, "published"), inArray(questions.id, ids)));
@@ -896,7 +895,8 @@ export async function createCompetitionRound(userId: number, courseId: string | 
   const settings = await getCompetitionSettings();
   if (!settings.isActive) throw new Error("A competição está temporariamente pausada pela administração.");
   if (courseId && !isAdmin && !allowedCourseIds.includes(courseId)) throw new Error("Você não possui acesso ativo a este concurso.");
-  const candidates = await getCompetitionQuestionsForCourse(courseId);
+  if (!isAdmin && !allowedCourseIds.length) throw new Error("Você não possui acesso ativo a um concurso.");
+  const candidates = await getCompetitionQuestionsForCourse(courseId ? [courseId] : isAdmin ? null : allowedCourseIds);
   const previousAnswers = await db.select({ questionId: competitionAnswers.questionId }).from(competitionAnswers).where(eq(competitionAnswers.userId, userId));
   const selected = selectBalancedCompetitionQuestions(candidates, new Set(previousAnswers.map(answer => answer.questionId)), settings.questionsPerRound);
   if (!selected.length) throw new Error("Ainda não há questões publicadas para iniciar esta competição.");
@@ -1055,10 +1055,11 @@ async function ensureStudyProfile(userId: number) {
   return created[0]!;
 }
 
-async function registerStudyActivity(userId: number, xpDelta: number, questionIds: string[] = []) {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível");
-  const profile = await ensureStudyProfile(userId);
+type StudyWriter = Pick<NonNullable<Awaited<ReturnType<typeof getDb>>>, "select" | "update">;
+
+async function applyStudyActivity(db: StudyWriter, userId: number, xpDelta: number, questionIds: string[]) {
+  const [profile] = await db.select().from(studyProfiles).where(eq(studyProfiles.userId, userId)).for("update");
+  if (!profile) throw new Error("Perfil de estudo indisponível.");
   const day = currentStudyDay();
   const studyDates = Array.from(new Set([...parseStringArray(profile.studyDatesJson), day]));
   const usedQuestionIds = Array.from(new Set([...parseStringArray(profile.usedQuestionIdsJson), ...questionIds]));
@@ -1068,6 +1069,13 @@ async function registerStudyActivity(userId: number, xpDelta: number, questionId
     studyDatesJson: JSON.stringify(studyDates),
     usedQuestionIdsJson: JSON.stringify(usedQuestionIds),
   }).where(eq(studyProfiles.userId, userId));
+}
+
+async function registerStudyActivity(userId: number, xpDelta: number, questionIds: string[] = []) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  await ensureStudyProfile(userId);
+  await db.transaction(tx => applyStudyActivity(tx, userId, xpDelta, questionIds));
 }
 
 export async function getStudyState(userId: number) {
@@ -1419,7 +1427,8 @@ export async function recordAnswer(userId: number, questionId: string, submitted
   const correct = submittedAnswer === expected;
   // Registrar tentativas para revisão; recompensa de XP somente na primeira resposta à questão.
   const previous = await db.select({ id: studyAnswers.id }).from(studyAnswers)
-    .where(and(eq(studyAnswers.userId, userId), eq(studyAnswers.questionId, questionId))).limit(1);
+    .where(and(eq(studyAnswers.userId, userId), inArray(studyAnswers.questionId,
+      legacy ? [questionId] : [questionId.replace(/^central-/, ""), "central-" + questionId.replace(/^central-/, "")]))).limit(1);
   await db.insert(studyAnswers).values({ userId, questionId, correct });
   if (!previous.length) await registerStudyActivity(userId, correct ? 8 : 2);
   return getStudyState(userId);
@@ -1524,22 +1533,35 @@ export async function recordSimulation(userId: number, input: SimulationInput, i
   });
   const scored = scoreSimulation(input.answers, [...legacyBank, ...canonical]);
   // Nota, acertos e XP são calculados com o gabarito canônico, nunca com os totais enviados pelo navegador.
-  await db.insert(simulationRecords).values({
-    id: input.id,
-    userId,
-    total: scored.total,
-    correct: scored.correct,
-    errors: scored.errors,
-    elapsedSeconds: input.elapsedSeconds,
-    byDisciplineJson: JSON.stringify(scored.byDiscipline),
-    byBlockJson: JSON.stringify(scored.byBlock),
+  await ensureStudyProfile(userId);
+  await db.transaction(async tx => {
+    // A linha do perfil serializa reenvios concorrentes da mesma conta.
+    await tx.select({id:studyProfiles.userId}).from(studyProfiles)
+      .where(eq(studyProfiles.userId, userId)).for("update");
+    const [existing] = await tx.select().from(simulationRecords)
+      .where(and(eq(simulationRecords.id,input.id), eq(simulationRecords.userId,userId))).limit(1);
+    if (existing) {
+      if (existing.total !== scored.total || existing.correct !== scored.correct)
+        throw new Error("Já existe uma tentativa diferente com este identificador.");
+      return;
+    }
+    await tx.insert(simulationRecords).values({
+      id: input.id,
+      userId,
+      total: scored.total,
+      correct: scored.correct,
+      errors: scored.errors,
+      elapsedSeconds: input.elapsedSeconds,
+      byDisciplineJson: JSON.stringify(scored.byDiscipline),
+      byBlockJson: JSON.stringify(scored.byBlock),
+    });
+    if (scored.answers.length) await tx.insert(studyAnswers).values(scored.answers.map(answer => ({ ...answer, userId })));
+    if (scored.persistent.length) await tx.insert(simulationQuestions).values(scored.persistent.map((answer, position) => ({
+      simulationId: input.id, questionId: answer.questionId, position: position + 1,
+      answeredCorrectly: answer.correct, snapshotJson: JSON.stringify(answer.snapshot),
+    })));
+    await applyStudyActivity(tx, userId, scored.correct * 8 + 15, submittedIds);
   });
-  if (scored.answers.length) await db.insert(studyAnswers).values(scored.answers.map(answer => ({ ...answer, userId })));
-  if (scored.persistent.length) await db.insert(simulationQuestions).values(scored.persistent.map((answer, position) => ({
-    simulationId: input.id, questionId: answer.questionId, position: position + 1,
-    answeredCorrectly: answer.correct, snapshotJson: JSON.stringify(answer.snapshot),
-  })));
-  await registerStudyActivity(userId, scored.correct * 8 + 15, submittedIds);
   return getStudyState(userId);
 }
 

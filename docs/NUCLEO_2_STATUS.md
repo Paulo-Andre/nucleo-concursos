@@ -11,3 +11,21 @@ Backup privado no diretório Git local, prefixo nucleo-backup-20261215, com dump
 Inventário do snapshot com 39 tabelas InnoDB. Uma conta administrativa, zero contas de aluno, uma matrícula, um curso, duas disciplinas, 328 conteúdos publicados com 59 URLs distintas de material, nenhum vídeo vinculado, 394 questões publicadas, 456 vínculos de questões, 30 respostas de estudo, três simulados, duas rodadas e sete respostas competitivas. As demais contagens estão no prod.tsv privado. Não inferir quantidade de PDFs físicos a partir das URLs.
 
 Próximo passo inicial é separar falhas da suíte por ausência de ambiente de teste e por defeitos de produto. Usar somente bases descartáveis. Não usar o .env do projeto para testes.
+
+## Fase 2 • correções verificadas
+
+Commit 870c8ad. O schema declarava questions.passage, ausente nas 30 migrações do repositório. A migração 0030 adiciona a coluna se necessário. A revisão agora preserva o texto-base, aceita assuntos de várias aulas, trata comentários vazios e notifica falhas. Corrigida a numeração das primeiras tentativas no gráfico. Produção permaneceu intacta. Validar o histórico de migrações da instalação existente antes de qualquer deploy.
+
+Próxima etapa em andamento inclui navegação, diagnóstico e continuidade. Para repetir os testes usar migrações e scripts/seed-qa.ts em base sintética, com apenas credenciais de teste. A varredura local limitada de nomes de arquivos e padrões de chaves no histórico não indicou segredos nesses padrões. Ainda falta auditoria abrangente.
+
+## Fases 3 a 6 • entregas parciais
+
+- Menu em cinco grupos, recolhimento no desktop, tema persistente, atualização da paleta e do acesso. O código da gestão ROOT é carregado sob demanda. Preservar as cores cadastradas pelo administrador.
+- Indicadores do curso, progresso do catálogo publicado, meta de questões, prova, classificação, tempo de simulados e revisões. Preferências de prova e metas limitadas ao navegador. Leitor interno para PDFs locais autorizados e retomada de arquivos de vídeo diretos na sessão.
+- Mapa de domínio por assunto e recomendações baseadas em respostas distintas, erros e tempo. Blocos de estudo de 15 a 90 minutos. O motor não mede probabilidade de aprovação.
+- Banco com busca, filtros e favoritos locais. Modo prova com marcação, folha de respostas, cronômetro, eliminação visual, retomada na aba e gabarito ao final. O rascunho usa referências aos itens e exige disponibilidade no curso. Em QA, a API confirmou a prova mas a tela acessava blocos inexistentes. A correção omite blocos vazios.
+- Pendentes a comparação de versões de edital com fontes, planejamento ponderado por edital, calendário adaptativo persistente, sincronização de preferências e cadernos, marcações nos PDFs, novas missões e validação abrangente dos fluxos.
+
+## Fases 7 e 8 • em validação
+
+Painel de gestão com busca de áreas e contagens reais. Novos controles de acesso na competição, gravação transacional de simulados, revisão da contagem de tentativas, redução de informações em logs de pagamento e armazenamento, rotas de saúde e prontidão. Ainda não publicar.

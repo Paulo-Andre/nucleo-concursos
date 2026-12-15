@@ -20,8 +20,8 @@ export function scoreSimulation(
   const seen = new Set<string>();
   const answers: { questionId: string; correct: boolean }[] = [];
   const persistent: { questionId: number; correct: boolean; snapshot: Record<string, unknown> }[] = [];
-  const byDiscipline: Record<string, { correct: number; total: number }> = {};
-  const byBlock: Record<string, { correct: number; total: number }> = {};
+  const byDiscipline: Record<string, { correct: number; total: number }> = Object.create(null);
+  const byBlock: Record<string, { correct: number; total: number }> = Object.create(null);
   let correct = 0;
 
   for (const submission of submissions) {

@@ -93,6 +93,10 @@ export async function rateQuestionReview(userId: number, id: number, rating: Rev
   }).where(and(eq(studyReviewItems.id, id), eq(studyReviewItems.userId, userId)));
   return reviewSchedule;
 }
+function canonicalAnswerId(id: string) {
+  return /^\d+$/.test(id) ? "central-" + id : id;
+}
+
 export async function getLearningDiagnostic(userId: number, courseId: string, isAdmin = false, minutes = 40) {
   const contents = await scopedContents(userId, courseId, isAdmin);
   const cards = await listFlashcards(userId, courseId, isAdmin);
@@ -109,7 +113,10 @@ export async function getLearningDiagnostic(userId: number, courseId: string, is
   if (courseId === "pf-agente") questionBank.forEach(question => questionMap.set(question.id, { discipline: question.discipline }));
   const answers = await db.select().from(studyAnswers).where(eq(studyAnswers.userId, userId)).orderBy(desc(studyAnswers.answeredAt)).limit(2000);
   const latest = new Map<string, typeof answers[number]>();
-  for (const answer of answers) if (!latest.has(answer.questionId) && questionMap.has(answer.questionId)) latest.set(answer.questionId, answer);
+  for (const answer of answers) {
+    const key = canonicalAnswerId(answer.questionId);
+    if (!latest.has(key) && questionMap.has(key)) latest.set(key, answer);
+  }
   const stats = new Map<string, {correct: number; total: number}>();
   for (const answer of Array.from(latest.values())) {
     const discipline = questionMap.get(answer.questionId)!.discipline;
@@ -157,10 +164,13 @@ export async function listErrorNotebook(userId: number, courseId: string, isAdmi
   if (!db) throw new Error("Banco indisponível");
   const answers = await db.select().from(studyAnswers).where(eq(studyAnswers.userId,userId)).orderBy(desc(studyAnswers.answeredAt)).limit(2000);
   const latest = new Map<string, boolean>();
-  answers.forEach(answer => { if (!latest.has(answer.questionId)) latest.set(answer.questionId, answer.correct); });
+  answers.forEach(answer => {
+    const key = canonicalAnswerId(answer.questionId);
+    if (!latest.has(key)) latest.set(key, answer.correct);
+  });
   const notes = await db.select().from(studyNotes).where(and(eq(studyNotes.userId,userId),like(studyNotes.moduleId, "error:%")));
   const noteMap = new Map(notes.map(note=>[note.moduleId.slice(ERROR_PREFIX.length),safeJson(note.content)]));
-  const persistedErrors = valid.filter(item => latest.get(String(item.id)) === false || latest.get(`central-${item.id}`) === false).map(item=>{
+  const persistedErrors = valid.filter(item => latest.get(`central-${item.id}`) === false).map(item=>{
     const note = noteMap.get(`central-${item.id}`);
     return { questionId: `central-${item.id}`, statement: item.statement, discipline: item.discipline,
       explanation: item.explanation, reason: isRecord(note) && typeof note.reason === "string" ? note.reason : "nao_classificado",
