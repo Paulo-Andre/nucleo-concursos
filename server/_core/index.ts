@@ -1,5 +1,7 @@
 import "dotenv/config";
 import express from "express";
+import { sql } from "drizzle-orm";
+import { getDb } from "../db";
 import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
@@ -49,6 +51,20 @@ async function startServer() {
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     next();
   });
+  app.get("/api/health", (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ status: "ok" });
+  });
+  app.get("/api/ready", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const db = await getDb();
+      if (!db) throw new Error();
+      await db.execute(sql`SELECT 1`);
+      res.json({ status: "ready" });
+    } catch {
+      res.status(503).json({ status: "unavailable" });
+    }
+  });
   // Arquivos PDF de até 10 MB são codificados em base64 (~13,4 MB).
   // Endpoints administrativos validam autorização, tipo e tamanho real antes de armazenar.
   app.use(express.json({ limit: "16mb" }));
@@ -85,7 +101,7 @@ async function startServer() {
       });
       res.status(200).json({ received: true, result: result.action });
     } catch (error) {
-      console.error("[Mercado Pago webhook] rejeitado:", error instanceof Error ? error.message : error);
+      console.error("[Mercado Pago webhook] evento rejeitado");
       res.status(400).json({ received: false });
     }
   });

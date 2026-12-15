@@ -8,7 +8,7 @@ import { resolveSessionUser } from "./context";
 export function registerStorageProxy(app: Express) {
   app.get("/manus-storage/*", async (req, res) => {
     const key = (req.params as Record<string, string>)[0];
-    if (!key) {
+    if (!key || key.includes("\\") || key.split("/").some(segment => !segment || segment === "." || segment === "..")) {
       res.status(400).send("Missing storage key");
       return;
     }
@@ -31,6 +31,10 @@ export function registerStorageProxy(app: Express) {
         const filePath = resolveLocalStoragePath(key);
         await access(filePath);
         if (!isPrivatePdf) res.set("Cache-Control", "public, max-age=31536000, immutable");
+        if (isPrivatePdf && key.toLowerCase().endsWith(".pdf")) {
+          res.set("X-Frame-Options", "SAMEORIGIN");
+          res.set("Content-Security-Policy", "frame-ancestors 'self'");
+        }
         res.sendFile(filePath);
         return;
       }
@@ -45,8 +49,7 @@ export function registerStorageProxy(app: Express) {
       });
 
       if (!forgeResp.ok) {
-        const body = await forgeResp.text().catch(() => "");
-        console.error(`[StorageProxy] forge error: ${forgeResp.status} ${body}`);
+        console.error("[StorageProxy] Resposta inválida do provedor", forgeResp.status);
         res.status(502).send("Storage backend error");
         return;
       }
@@ -59,8 +62,8 @@ export function registerStorageProxy(app: Express) {
 
       res.set("Cache-Control", isPrivatePdf ? "private, no-store" : "no-store");
       res.redirect(307, url);
-    } catch (err) {
-      console.error("[StorageProxy] failed:", err);
+    } catch {
+      console.error("[StorageProxy] Falha ao carregar arquivo");
       res.status(502).send("Storage proxy error");
     }
   });

@@ -71,9 +71,9 @@ export default function AccessGate({ onAuthenticated, initialMode = "login", onB
     }
   }
 
-  return <main className="min-h-screen bg-[#f5f1e8] px-3 py-0 text-[#152d38] sm:grid sm:place-items-center sm:px-4 sm:py-8">
-    <section className="grid w-full max-w-5xl overflow-hidden border border-[#cfc8b8] bg-[#fffdf7] shadow-[0_22px_70px_rgba(21,45,56,0.16)] md:grid-cols-[0.92fr_1.08fr]">
-      <div className="min-w-0 bg-[#152d38] p-6 text-[#fffdf7] sm:p-12">
+  return <main className="min-h-screen bg-background px-3 py-0 text-foreground sm:grid sm:place-items-center sm:px-4 sm:py-8">
+    <section className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-card shadow-[0_22px_70px_rgba(21,45,56,0.16)] md:grid-cols-[0.92fr_1.08fr]">
+      <div className="min-w-0 bg-[#0c2142] p-6 text-[#fffdf7] sm:p-12">
         <div className="mb-10 flex min-w-0 items-center gap-3 sm:mb-16"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e8e4d9] text-[#0e5a70]"><ShieldCheck className="h-6 w-6" /></div><div className="min-w-0"><p className="font-display text-lg font-extrabold">NÚCLEO <span className="text-[#82cfbf]">CONCURSOS</span></p><p className="text-[9px] font-bold tracking-[0.15em] text-[#8fa7ae] sm:tracking-[0.22em]">PREPARO MULTIDISCIPLINAR</p></div></div>
         <p className="text-[10px] font-bold tracking-[0.2em] text-[#8ad2c3]">ACESSO INDIVIDUAL · PRIVADO</p>
         <h1 className="font-display mt-4 break-words text-[clamp(2rem,9vw,2.5rem)] font-extrabold leading-[1.08] sm:text-5xl">Seu estudo começa aqui.</h1>
@@ -96,7 +96,7 @@ export default function AccessGate({ onAuthenticated, initialMode = "login", onB
           {mode === "forgot" && <label className="block text-sm font-bold">E-mail cadastrado<Input type="email" value={form.email} onChange={event => update("email", event.target.value)} autoComplete="email" className="mt-1.5 h-11 border-[#cfc8b8] bg-white" required /></label>}
           {mode === "reset" && <><p className="rounded-xl border border-[#b9d6cb] bg-[#edf8f4] px-3 py-2 text-xs leading-5 text-[#17644e]"><KeyRound className="mr-1 inline h-4 w-4" />Use uma senha de pelo menos 8 caracteres. Ao confirmar, seus acessos ativos serão encerrados por segurança.</p><label className="block text-sm font-bold">Nova senha<Input type="password" value={form.resetPassword} onChange={event => update("resetPassword", event.target.value)} autoComplete="new-password" className="mt-1.5 h-11 border-[#cfc8b8] bg-white" required /></label><label className="block text-sm font-bold">Confirme a nova senha<Input type="password" value={form.resetConfirmation} onChange={event => update("resetConfirmation", event.target.value)} autoComplete="new-password" className="mt-1.5 h-11 border-[#cfc8b8] bg-white" required /></label></>}
           {message && <p role={messageTone === "error" ? "alert" : "status"} aria-live="polite" className={`rounded-lg border px-4 py-3 text-sm font-medium leading-6 ${messageTone === "error" ? "border-[#b7503a]/40 bg-[#fff2ee] text-[#8f311f]" : "border-[#a8d8c0] bg-[#e7f6ed] text-[#17644e]"}`}>{message}</p>}
-          <Button type="submit" disabled={pending} className="mt-2 h-11 w-full bg-[#0e5a70] font-bold text-white hover:bg-[#09495b]">{pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{mode === "login" ? "Entrar na plataforma" : mode === "register" ? "Criar conta e entrar" : mode === "forgot" ? <><Mail className="mr-2 h-4 w-4" />Enviar link de recuperação</> : "Salvar nova senha"}</Button>
+          <Button type="submit" disabled={pending} className="mt-2 h-12 w-full rounded-xl bg-[#1554dc] font-bold text-white hover:bg-[#103ea8]">{pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{mode === "login" ? "Entrar na plataforma" : mode === "register" ? "Criar conta e entrar" : mode === "forgot" ? <><Mail className="mr-2 h-4 w-4" />Enviar link de recuperação</> : "Salvar nova senha"}</Button>
         </form>
         <p className="mt-6 text-xs leading-5 text-[#6f7775]">Para proteger sua conta, os links de recuperação são individuais, expiram em uma hora e não revelam se um e-mail está cadastrado.</p>
       </div>

@@ -23,6 +23,7 @@ describe("interface do reprodutor para os alunos", () => {
     }));
     expect(html).toContain("<video");
     expect(html).toContain("nodownload");
+    expect(html).toContain("Velocidade de reprodução");
     expect(html).not.toContain("O player evita link de download direto");
   });
 });

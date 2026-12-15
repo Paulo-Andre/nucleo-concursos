@@ -16,6 +16,7 @@ describe("recursos de aulas publicados", () => {
     }));
     expect(html).toContain("Reproduzir vídeo");
     expect(html).toContain("Visualizar PDF");
+    expect(html).toContain("Ler nesta página");
     expect(html).toContain("Baixar PDF");
     expect(html).toContain("download=");
     expect(html).toContain("youtube-nocookie.com/embed/");

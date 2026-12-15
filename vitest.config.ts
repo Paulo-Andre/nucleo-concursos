@@ -18,6 +18,6 @@ export default defineConfig({
     // Vite evita que o Node tente importar diretamente arquivos .css em testes SSR.
     css: true,
     server: { deps: { inline: ["streamdown", "katex"] } },
-    include: ["server/**/*.test.ts", "server/**/*.spec.ts", "client/src/**/*.test.ts"],
+    include: ["server/**/*.test.ts", "server/**/*.spec.ts", "client/src/**/*.test.ts", "client/src/**/*.test.tsx"],
   },
 });

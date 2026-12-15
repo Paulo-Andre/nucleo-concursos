@@ -11,6 +11,10 @@ type Props = {
 
 export function LessonVideoPlayer({ url, title, channel, note }: Props) {
   const source = resolveLessonVideoSource(url);
+  const video = React.useRef<HTMLVideoElement>(null);
+  const [rate, setRate] = React.useState(1);
+  const key = "nucleo:video:" + encodeURIComponent(title);
+  const last = React.useRef(0);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-[#c8d9e4] bg-[#f4f9fd]">
@@ -38,18 +42,40 @@ export function LessonVideoPlayer({ url, title, channel, note }: Props) {
             />
           </div>
         ) : source.kind === "direct" ? (
-          <video
+          <div><video key={url} ref={video}
             className="aspect-video w-full rounded-xl bg-black object-contain"
             controls
             controlsList="nodownload noremoteplayback"
             disablePictureInPicture
             playsInline
             preload="metadata"
+            onLoadedMetadata={e=>{
+              const player=e.currentTarget;
+              player.playbackRate=rate;
+              try {
+                const seconds=Number(sessionStorage.getItem(key));
+                if(seconds>0 && seconds<player.duration-3) player.currentTime=seconds;
+              } catch { /* Sem armazenamento no navegador. */ }
+            }}
+            onTimeUpdate={e=>{
+              const seconds = Math.floor(e.currentTarget.currentTime);
+              if(Math.abs(last.current-seconds)<3) return;
+              last.current=seconds;
+              try { sessionStorage.setItem(key,String(seconds)); } catch { /* Reprodução continua. */ }
+            }}
+            onEnded={()=>{try {sessionStorage.removeItem(key);} catch { /* Sem armazenamento. */ }}}
             onContextMenu={(event) => event.preventDefault()}
           >
             <source src={source.url} />
             Seu navegador não conseguiu reproduzir este vídeo.
           </video>
+          <label className="mt-3 flex items-center justify-end gap-3 text-sm text-white">Velocidade de reprodução
+            <select value={rate} className="min-h-11 rounded-lg bg-card px-3 text-foreground" onChange={e=>{
+              const speed=Number(e.target.value);
+              setRate(speed);
+              if(video.current) video.current.playbackRate=speed;
+            }}>{[0.5,0.75,1,1.25,1.5,1.75,2].map(n=><option key={n} value={n}>{n}×</option>)}</select>
+          </label></div>
         ) : (
           <div className="flex aspect-video flex-col items-center justify-center rounded-xl bg-[#102b35] p-5 text-center text-[#dbe8ea]">
             <PlayCircle className="h-8 w-8 text-[#93d6c6]" />
