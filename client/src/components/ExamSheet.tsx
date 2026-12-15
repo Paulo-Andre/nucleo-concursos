@@ -1,3 +1,4 @@
+import { ScoreCalculator } from "./ScoreCalculator";
 import { useEffect, useState } from "react";
 import { QuestionStatement } from "./QuestionStatement";
 import type { SimulationQuestion, Attempt } from "@/lib/attempt";
@@ -60,9 +61,10 @@ export function ExamSheet({ attempt, change, finish, cancel, saving }: {
 }
 
 const display = (answer: SimulationQuestion["answer"]) => typeof answer === "string" ? answer : answer ? "Certo" : "Errado";
-export function AnswerKey({attempt}: {attempt: Attempt}) {
+export function AnswerKey({attempt,scope}: {attempt: Attempt;scope:string}) {
   return <section className="shell-card mx-auto mt-5 max-w-5xl p-5">
     <h2 className="font-display text-xl font-bold">Gabarito comentado</h2>
+    <ScoreCalculator attempt={attempt} scope={scope}/>
     {attempt.questions.map((q,i)=><details key={q.id} className="border-b py-3">
       <summary className="cursor-pointer font-semibold">Questão {i+1} · {attempt.answers[q.id]===q.answer ? "Acerto" : "Erro"} · {q.discipline}</summary>
       <QuestionStatement statement={q.statement} passage={q.passage} questionType={q.questionType}/>

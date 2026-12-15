@@ -17,6 +17,11 @@ describe.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("integridade 
     expect(first.xp).toBe(initial.xp + 23);
     expect(retry.xp).toBe(first.xp);
     expect(retry.answers).toHaveLength(initial.answers.length + 1);
+    const other = (await listStudyQuestions(root.id, true)).questions.find(q=>q.id!==item.id)!;
+    const otherKey="central-"+other.id;
+    await expect(recordSimulation(root.id,{
+      ...data,questionIds:[otherKey],answers:[{questionId:otherKey,submittedAnswer:other.answer}]
+    },true)).rejects.toThrow(/tentativa diferente/);
   });
   it("não abre rodada geral para aluno sem nenhum curso elegível", async () => {
     const root = (await getUserByUsername("paulo"))!;

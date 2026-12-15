@@ -48,6 +48,11 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await expect(button("Desmarcar revisão")).toBeVisible();
   await button("Finalizar prova").click();
   await expect(page.getByRole("heading",{name:"Gabarito comentado"})).toBeVisible({timeout:10000});
+  await page.getByText("Calcular nota por banca",{exact:true}).click();
+  await page.getByLabel("Pontos por acerto").fill("2");
+  await page.getByLabel("Desconto por erro").fill("1");
+  await button("Salvar pesos").click();
+  await expect(page.getByText("Pesos salvos neste navegador.")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(2);
   await openMenu();
   await button("Gestão ROOT").click();

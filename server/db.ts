@@ -1541,7 +1541,14 @@ export async function recordSimulation(userId: number, input: SimulationInput, i
     const [existing] = await tx.select().from(simulationRecords)
       .where(and(eq(simulationRecords.id,input.id), eq(simulationRecords.userId,userId))).limit(1);
     if (existing) {
-      if (existing.total !== scored.total || existing.correct !== scored.correct)
+      const recorded = await tx.select({
+        questionId: simulationQuestions.questionId, correct: simulationQuestions.answeredCorrectly,
+      }).from(simulationQuestions).where(eq(simulationQuestions.simulationId,input.id))
+        .orderBy(simulationQuestions.position);
+      if (existing.total !== scored.total || existing.correct !== scored.correct ||
+          recorded.length !== scored.persistent.length ||
+          recorded.some((row,i)=>row.questionId !== scored.persistent[i].questionId ||
+            row.correct !== scored.persistent[i].correct))
         throw new Error("Já existe uma tentativa diferente com este identificador.");
       return;
     }

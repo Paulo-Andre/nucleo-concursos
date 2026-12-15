@@ -534,8 +534,8 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
           {view === "Painel" && user.role !== "admin" && <StudentAlerts />}{simulation?.exam ?
             <ExamSheet attempt={simulation} change={changeAttempt} finish={finishAttempt} saving={simulationMutation.isPending}
               cancel={()=>{if(window.confirm("Descartar as respostas desta tentativa?")) clearAttempt();}}/>
-            : simulation ? <SimulationScreen simulation={simulation} onAnswer={submitSimulationAnswer} onExit={() => { if (!simulationMutation.isPending && window.confirm("Abandonar este simulado? Suas respostas desta tentativa ainda não serão registradas.")) clearAttempt(); }} /> : simulationResult ? <><SimulationResult result={simulationResult} onAgain={() => startSimulation(simulationResult.total)} onClose={() => { setSimulationResult(null); setSubmitted(null); setView("Histórico"); }} />
-          {submitted && <AnswerKey attempt={submitted}/>}</> : <>
+            : simulation ? <SimulationScreen simulation={simulation} onAnswer={submitSimulationAnswer} onExit={() => { if (!simulationMutation.isPending && window.confirm("Abandonar este simulado? Suas respostas desta tentativa ainda não serão registradas.")) clearAttempt(); }} /> : simulationResult ? <><SimulationResult result={simulationResult} onAgain={() => submitted ? beginAttempt(submitted.questions, !!submitted.exam) : startSimulation(simulationResult.total)} onClose={() => { setSimulationResult(null); setSubmitted(null); setView("Histórico"); }} />
+          {submitted && <AnswerKey attempt={submitted} scope={scope}/>}</> : <>
           {!tutorialCourse && view === "Edital" && <SyllabusPanel key={scope} scope={scope} lessons={lessons} questions={activeCourseSearchQuestions} state={state} open={openScheduledContent} practice={beginAttempt}/>}
           {!tutorialCourse && view === "Questões" && <PracticeBank courseId={effectiveContestId} key={scope} questions={activeCourseSearchQuestions} start={beginAttempt} state={state} scope={scope}/>}
           {!tutorialCourse && (view === "Painel" || view === "Domínio") &&
