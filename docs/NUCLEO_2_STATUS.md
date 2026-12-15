@@ -29,3 +29,11 @@ Próxima etapa em andamento inclui navegação, diagnóstico e continuidade. Par
 ## Fases 7 e 8 • em validação
 
 Painel de gestão com busca de áreas e contagens reais. Novos controles de acesso na competição, gravação transacional de simulados, revisão da contagem de tentativas, redução de informações em logs de pagamento e armazenamento, rotas de saúde e prontidão. Ainda não publicar.
+
+## Retomada em 15/12 • fases 3 a 9
+
+As pendências acima são históricas. Os commits d5a8839 e 9e04b71 acrescentaram comparação de planos, progresso e arquivo de erros do importador, comparação de editais com fonte HTTPS informada pelo estudante, semana ponderada por progresso e peso, missões, próxima aula real e cadernos gravados por conta. A API confere curso e questões disponíveis tanto na criação quanto na abertura. A agenda sugerida não sobrescreve atividades manuais. O Radar compara dados informados pelo aluno e não certifica autenticidade da fonte.
+
+O banco novo tem 31 migrações, a instalação existente registra 15. As diferenças no DDL normalizado são de posição de colunas. Não executar db:push no banco instalado. Ensaiada em cópia descartável a reconciliação do histórico, sem alterar dados de negócio. A instalação real permanece com os 15 registros. Não liberar publicação automática.
+
+Em andamento a validação das dependências corrigidas, dos marcadores de leitura, da compatibilidade da implantação e dos critérios de publicação. A homologação nesta rodada é local, isolada, distinta da instância antiga.

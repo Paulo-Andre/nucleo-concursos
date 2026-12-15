@@ -3,11 +3,19 @@ import type { StudyQuestion } from "@/data/pfStudyData";
 export type SimulationQuestion = Omit<StudyQuestion, "answer"> & { answer: boolean | string; questionType: "certo_errado" | "multipla_escolha"; options: string[]; passage?: string | null; banca?: string | null; year?: number | null; persistentQuestionId?: number };
 export type Attempt = { questions: SimulationQuestion[]; index: number; answers: Record<string, boolean | string>; startedAt: number; exam?: boolean; marks?: string[] };
 
+// Detecta edições entre sessões. A autorização e a correção continuam no servidor.
+function revision(q: SimulationQuestion) {
+  const text = JSON.stringify([q.questionType,q.passage,q.statement,q.options]);
+  let hash = 2166136261;
+  for (let i=0;i<text.length;i++) hash = Math.imul(hash ^ text.charCodeAt(i),16777619);
+  return hash >>> 0;
+}
+
 // Salvar só referências e índices de alternativas. O conteúdo depende da matrícula atual.
 export function serializeAttempt(attempt: Attempt) {
   const {questions, answers, ...state} = attempt;
   return JSON.stringify({...state, entries: questions.map(q=>({
-    id:q.id, option: typeof answers[q.id] === "string" ? q.options.indexOf(answers[q.id] as string) : answers[q.id],
+    id:q.id, version:revision(q), option: typeof answers[q.id] === "string" ? q.options.indexOf(answers[q.id] as string) : answers[q.id],
   }))});
 }
 
@@ -20,9 +28,9 @@ export function restoreAttempt(raw: string, bank: SimulationQuestion[]): Attempt
     const byId = new Map(bank.map(q=>[q.id,q]));
     const questions: SimulationQuestion[] = [];
     const answers: Attempt["answers"] = {};
-    for (const {id,option} of entries) {
+    for (const {id,option,version} of entries) {
       const question = byId.get(id);
-      if (!question) return null;
+      if (!question || version !== revision(question)) return null;
       byId.delete(id);
       questions.push(question);
       if (option === undefined) continue;

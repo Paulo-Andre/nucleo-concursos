@@ -16,3 +16,8 @@ it("recusa questões fora do curso, duplicadas, índice inválido e rascunho cor
   expect(restoreAttempt(serializeAttempt({...attempt,questions:[bank[0],bank[0]]}),bank)).toBeNull();
   expect(restoreAttempt("?",bank)).toBeNull();
 });
+it("recusa retomada após alteração das alternativas ou do enunciado", () => {
+  const raw = serializeAttempt(attempt);
+  expect(restoreAttempt(raw, [{...bank[0], options: [...bank[0].options].reverse()}, bank[1]])).toBeNull();
+  expect(restoreAttempt(raw, [bank[0], {...bank[1], statement:"Outro enunciado"}])).toBeNull();
+});

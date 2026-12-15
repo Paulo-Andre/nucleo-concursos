@@ -22,3 +22,11 @@
 ## Fases 7 e 8
 
 Reprodução inicial em ambiente sintético mostrou dois testes vermelhos, reenvio com violação de unicidade e abertura indevida de rodada geral sem acesso elegível. Acompanhar a suíte serial.
+
+## Retomada • fases 3 a 9
+
+- A suíte serial com banco sintético passou em 306 casos, com dois ignorados por credenciais externas. As regressões de competição e reenvio estão verdes. Os sete testes focados posteriores passaram com as missões e os cadernos, incluindo isolamento entre usuários e ocultação de questões desativadas.
+- Chromium 141 com Playwright, 14 jornadas aprovadas em perfis móvel e desktop. Axe sem violações detectadas nas seis verificações de página pública, painel claro e painel escuro. As correções incluem contraste e o fluxo de checagem diária já respondida. Isso não comprova acessibilidade de todas as páginas.
+- Rascunho de simulado aceitava alternativas reordenadas. Regressão reproduzida e corrigida com verificação do enunciado, texto-base e ordem. Três testes de rascunho passaram.
+- Em cópia isolada com pnpm 10.34.10, Vitest 4 e Vite 7.3.8, TypeScript aprovado e 308 testes aprovados, dois ignorados. Drizzle generate sem mudanças. A auditoria de dependências de produção inicial reportou 86 avisos. Após a atualização, pnpm audit --prod e pnpm audit reportaram zero nos arquivos de resolução testados. Permanece aviso de compatibilidade declarada do plugin de localização JSX.
+- Ensaio de migrações com snapshot restaurado em MySQL 8.4 sem rede. As 39 definições têm as mesmas colunas, tipos, índices e opções após remover os contadores e normalizar a ordem. Conferidos os hashes completos dos 15 registros existentes com os arquivos SQL. Nenhum vínculo de roteiro recuperável sem disciplina e nenhuma duplicata de sessão ou roteiro nos critérios das migrações. Inseridos apenas na cópia os 16 registros ausentes do histórico. Os 31 registros bateram com o manifesto e as contagens das outras 38 tabelas ficaram idênticas. Cópia descartada.
