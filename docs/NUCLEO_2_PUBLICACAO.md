@@ -1,0 +1,37 @@
+# Núcleo Concursos 2.0 • publicação e retorno
+
+## Decisão atual
+
+Manter o serviço atual. A branch de trabalho está apenas no Mini PC. O banco instalado não passou na conferência do histórico. O serviço Render aponta para outra branch. Não iniciar o serviço de migração do Compose, rodar db:push, restaurar o dump sobre a base ativa ou mudar DNS durante a validação.
+
+## Pré-requisitos da publicação
+
+1. Revisar as pendências funcionais no arquivo de status. Verificar se a origem do domínio e do endereço com www realmente corresponde ao Mini PC. Confirmar a branch e a política de publicação automática no Render antes de qualquer envio ao GitHub público. Conferir o diff e excluir dados e configurações locais.
+2. Homologar o mesmo SHA em ambiente separado com MySQL 8.4, Node 24 e pnpm travado. Instalar com --frozen-lockfile. Usar somente segredos de teste e uma base nova de QA. Executar migrações, seed, TypeScript, Vitest serial, backup e restauração, build e Playwright conforme qa-hardening.yml. Guardar evidências. Validar integração de pagamento no sandbox e entrega de e-mail de teste quando autorizadas.
+3. Garantir cópia externa protegida, com verificação SHA-256 e restauração ensaiada. Atualizar o backup imediatamente antes da janela autorizada. Conferir a imagem em execução pelo ID do contêiner e manter uma referência local de retorno.
+4. Repetir na cópia isolada do dump atual a comparação do DDL, tipos, índices, opções, vínculos e contagens das 39 tabelas. Conferir os 15 registros do histórico pelo SHA-256 completo dos respectivos arquivos e datas do manifesto. Verificar duplicações de sessão por conta, de roteiro por aluno, curso e disciplina, e vínculos com disciplina recuperável. Há DELETE nas migrações antigas, portanto o número de registros ausentes não indica quais comandos executar.
+5. Somente com evidência de equivalência, revisão técnica e autorização específica, reconciliar os registros ausentes do histórico numa transação com escrita da aplicação suspensa. Validar hashes e contagens antes de confirmar. Qualquer divergência exige interromper e reavaliar a alteração. Não registrar como aplicada uma mudança ainda ausente do banco. O ensaio local inseriu os metadados apenas na cópia.
+6. Executar bash scripts/deploy-once-selfhost.sh --check. O comando é somente de leitura e rejeita histórico divergente. A conferência dos hashes não garante equivalência do DDL. O modo de aplicação depende da autorização da janela, árvore versionada limpa, branch local e remota de mesma revisão homologada e variáveis explícitas de confirmação e SHA. O código não altera DNS nem aciona o serviço de migração.
+
+## Retorno por imagem
+
+- Antes da troca, guardar o ID de origem no arquivo imagem-anterior.sha do backup privado e a etiqueta em imagem-rollback. Comparar a imagem etiquetada com esse ID. O backup de implantação também guarda o SQL e o tar local. Não disponibilizar esses arquivos na web ou no Git.
+- Em falha de inicialização, prontidão ou carregamento inicial, o script tenta recolocar a etiqueta da imagem anterior e recriar exclusivamente o serviço app. Conferir o ID resultante, a página inicial e a rota /api/trpc/platform.settings. A versão antiga pode não expor /api/ready.
+- Se o retorno automático falhar ou ocorrer regressão depois da troca, na janela autorizada, validar a etiqueta e sua correspondência ao ID salvo e executar os comandos abaixo no diretório deste projeto, com BACKUP apontando para o diretório de implantação verificado. Não executar no diretório do snapshot inicial, que tem outro formato.
+
+```bash
+set -eu
+test "$PWD" = /srv/projetos/nucleo-concursos
+previous="$(cat "$BACKUP/imagem-anterior.sha")"
+tag="$(cat "$BACKUP/imagem-rollback")"
+test "$(docker image inspect --format '{{.Id}}' "$tag")" = "$previous"
+docker image tag "$tag" nucleo-concursos-app:latest
+docker compose up -d --no-deps --no-build --force-recreate app
+test "$(docker inspect --format '{{.Image}}' nucleo-app)" = "$previous"
+curl --fail --silent --retry 8 --retry-connrefused http://127.0.0.1:3000/ >/dev/null
+curl --fail --silent http://127.0.0.1:3000/api/trpc/platform.settings >/dev/null
+```
+
+- Conferir entrada do aluno e do ROOT, biblioteca, progresso, matrícula, vitrine e filas de pagamento. Reconciliar contagens com os eventos legítimos da janela. Não substituir banco, uploads, Git ou Compose durante o retorno por imagem. Qualquer restauração de dados requer autorização separada, nova cópia do estado atual, restauração isolada e plano de reconciliação das escritas posteriores.
+
+A reversão real do contêiner de produção não foi acionada. Não houve alteração dos outros projetos.

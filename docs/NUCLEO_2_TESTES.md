@@ -30,3 +30,28 @@ Reprodução inicial em ambiente sintético mostrou dois testes vermelhos, reenv
 - Rascunho de simulado aceitava alternativas reordenadas. Regressão reproduzida e corrigida com verificação do enunciado, texto-base e ordem. Três testes de rascunho passaram.
 - Em cópia isolada com pnpm 10.34.10, Vitest 4 e Vite 7.3.8, TypeScript aprovado e 308 testes aprovados, dois ignorados. Drizzle generate sem mudanças. A auditoria de dependências de produção inicial reportou 86 avisos. Após a atualização, pnpm audit --prod e pnpm audit reportaram zero nos arquivos de resolução testados. Permanece aviso de compatibilidade declarada do plugin de localização JSX.
 - Ensaio de migrações com snapshot restaurado em MySQL 8.4 sem rede. As 39 definições têm as mesmas colunas, tipos, índices e opções após remover os contadores e normalizar a ordem. Conferidos os hashes completos dos 15 registros existentes com os arquivos SQL. Nenhum vínculo de roteiro recuperável sem disciplina e nenhuma duplicata de sessão ou roteiro nos critérios das migrações. Inseridos apenas na cópia os 16 registros ausentes do histórico. Os 31 registros bateram com o manifesto e as contagens das outras 38 tabelas ficaram idênticas. Cópia descartada.
+
+## Verificação da versão 76d96d2 • fases 4 a 10
+
+| Fase | Caso | Resultado |
+| --- | --- | --- |
+| 4 | Posição, marcadores, histórico, zoom e chaves separadas por conta, curso e URL | Novo módulo ausente no teste inicial. Oito casos de leitura, material e vídeo aprovados após o ajuste |
+| 5 | Simulado adaptativo e agenda com revisões pendentes | Inicialmente não havia função para o treino. A agenda escolhia A quando B tinha três revisões. Depois passaram sete testes de orientação e quatro do Radar |
+| 6 | Duas provas com mesmo ID e mesmo total, mas questões distintas | A API aceitava a segunda prova como repetição da primeira. Depois passou a conferir sequência e acerto das questões persistentes. Três casos de reenvio, competição e pontuação passaram |
+| 7 | Mapeamento de colunas, validação duplicada e reprocessamento de arquivo corrigido | Dois testes reproduziram ausência de mapeamento e aceitação de destinos incorretos. Os 32 casos de planilhas passaram. O ensaio adicional de alteração da linha entre prévia e confirmação recusou a gravação e aceitou o arquivo correto |
+| 8 | Dependências, TypeScript, prontidão e backup | Instalação offline com lockfile congelado passou. O pnpm ignora scripts de pós-instalação de esbuild e oxide por padrão. Binários e build funcionaram. Seis hashes do backup, 39 contagens, comparação tar e ID da imagem de produção conferidos novamente |
+| 9 | Regressão e build | Node 24.22.2, pnpm 10.34.10, Vitest 4.1.12 serial em MySQL 8.4 isolado. TypeScript sem erros, 316 testes passaram em 119 arquivos e dois testes de credenciais foram ignorados. Build de produção aprovado |
+| 10 | Verificação do histórico de migrações e recuperação | Histórico completo aceito, hash adulterado rejeitado, prévia da instalação bloqueada com 15 de 31 registros. Simulação de falha HTTP com Git, Docker e HTTP substituídos por comandos de teste confirmou o retorno à imagem anterior. Nenhum deploy real |
+
+### Reprodução em QA descartável
+
+- Replicar as etapas de .github/workflows/qa-hardening.yml com segredos sintéticos e sem .env da instalação. Banco vazio exclusivo nucleo_qa no loopback do ambiente isolado. Testes de integração criam e removem dados. O seed inicial não deve ser apontado para desenvolvimento compartilhado ou produção.
+- Executar TypeScript sem cache incremental e Vitest com um trabalhador e sem paralelismo de arquivos. A execução limpa do Drizzle confirmou ausência de novas mudanças e instalou as 31 migrações. Na restauração de CI a primeira versão do laço perdeu a entrada após uma tabela porque o Docker consumiu stdin. A versão corrigida usa uma lista em memória. Novo ensaio restaurou e conferiu 39 de 39 tabelas.
+- Na primeira compilação após a atualização, o V8 atingiu o limite automático perto de 1,1 GB ao gerar os pacotes. Em QA foi usado NODE_OPTIONS=--max-old-space-size=1680 dentro do limite de 2250 MiB e 1,6 CPU. Compilação em 26,33 s. O JS de entrada passou de 3.074,29 para 2.769,59 kB, ou de 865,68 para 815,95 kB gzip. Ainda há pacotes acima de 500 kB.
+- A verificação de espaços do diff desde a base sinaliza uma linha vazia ao fim de 0030_question_passage.sql. A migração ensaiada foi mantida byte a byte para conservar o SHA-256. Demais arquivos passaram em git diff --check.
+
+### Última execução de navegador e medições
+
+As 14 jornadas de Chromium passaram em 1,5 minuto, incluindo o mapeamento pelo ROOT, a invalidação da prévia e o bloqueio da planilha com vínculo inexistente nos dois perfis. As seis inspeções axe em página pública, painel e mapa escuro voltaram a passar. Guardadas capturas, registros da suíte e auditorias no diretório privado de QA da revisão 76d96d2. O banco sintético foi encerrado.
+
+Medição com o servidor de produção em QA sem rede externa, 30 requisições sequenciais por rota, após uma de aquecimento. Página inicial com mediana de 3,2 ms e p95 de 8,4 ms. Prontidão com mediana de 1,2 ms e p95 de 1,7 ms. Configurações públicas com mediana de 3,2 ms e p95 de 17,3 ms. Memória residente do processo ao final de 390.964 KiB, pico de 475.448 KiB. Os tempos medem HTTP local sem renderização, acesso externo ou concorrência.

@@ -1,6 +1,6 @@
 # Núcleo Concursos 2.0 • continuidade
 
-## 15/12/2026 • fase 1 em andamento
+## 15/12/2026 • inventário inicial da fase 1
 
 Base local e origem de integração em cc8041c. O GitHub indica repositório público, main em 23e1843 e 22 branches. A branch local feat/nucleo-concursos-2 ainda não está no remoto. A diferença para main abrange 161 arquivos. Preservar o importador universal, a reconciliação dos vínculos e os cinco itens locais não rastreados.
 
@@ -37,3 +37,16 @@ As pendências acima são históricas. Os commits d5a8839 e 9e04b71 acrescentara
 O banco novo tem 31 migrações, a instalação existente registra 15. As diferenças no DDL normalizado são de posição de colunas. Não executar db:push no banco instalado. Ensaiada em cópia descartável a reconciliação do histórico, sem alterar dados de negócio. A instalação real permanece com os 15 registros. Não liberar publicação automática.
 
 Em andamento a validação das dependências corrigidas, dos marcadores de leitura, da compatibilidade da implantação e dos critérios de publicação. A homologação nesta rodada é local, isolada, distinta da instância antiga.
+
+## Ponto de retomada • versão de aplicação 76d96d2
+
+As dez fases tiveram execução local. A aprovação final permanece em aberto. A tabela de NUCLEO_2_PLANO.md separa o que foi implementado e as pendências de cada uma das 23 seções. Consultar NUCLEO_2_TESTES.md para evidências e NUCLEO_2_PUBLICACAO.md para a janela autorizada e o retorno por imagem.
+
+- Leitor com histórico e marcadores por conta, curso e arquivo. O leitor nativo não informa a posição da rolagem interna ao aplicativo. O vídeo direto usa a sessão da aba. Nenhum arquivo de aluno foi enviado para terceiros.
+- O simulado adaptativo alterna assuntos, ajusta dificuldade e favorece erros. A retomada rejeita conteúdo ou alternativas editados. O resultado permite repetir a prova e testar pesos de acerto e erro por banca. A pontuação de referência do servidor, XP e classificação continuam independentes dessa calculadora.
+- O Radar mostra tópicos, evidências e revisões. O orçamento diário é salvo no navegador e as revisões pendentes influenciam a próxima distribuição. Cadernos no servidor continuam separados por titular.
+- O importador permite mapear cabeçalhos de Excel e CSV após a leitura inicial. Modificar o mapeamento invalida a prévia. A interface envia um resumo SHA-256 dos dados preparados para detectar mudanças na confirmação. A API ainda aceita clientes legados sem esse campo. A operação permanece transacional por arquivo. Um arquivo inválido exige correção e nova validação.
+- A prévia de publicação detecta o histórico incompleto. A rotina de implantação usa uma imagem candidata do SHA homologado, preserva a imagem antiga e não executa reset do Git. A verificação de restauração de QA usa o ID explícito do serviço isolado.
+- O GitHub público e as hospedagens permaneceram sem alterações. A homologação antiga do Mini PC continua com outra revisão. Nenhuma operação de cobrança ou envio de e-mail foi realizada.
+
+Na próxima sessão conferir branch e estado do Git, preservar os cinco itens locais fora do controle de versão e usar a matriz de pendências. Priorizar a cobertura da biblioteca com arquivos autorizados, histórico e sincronização do estudo, testes completos da gestão e validação independente das integrações. Manter a reconciliação do histórico real separada do desenvolvimento.
