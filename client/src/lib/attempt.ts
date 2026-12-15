@@ -1,0 +1,37 @@
+import type { StudyQuestion } from "@/data/pfStudyData";
+
+export type SimulationQuestion = Omit<StudyQuestion, "answer"> & { answer: boolean | string; questionType: "certo_errado" | "multipla_escolha"; options: string[]; passage?: string | null; banca?: string | null; year?: number | null; persistentQuestionId?: number };
+export type Attempt = { questions: SimulationQuestion[]; index: number; answers: Record<string, boolean | string>; startedAt: number; exam?: boolean; marks?: string[] };
+
+// Salvar só referências e índices de alternativas. O conteúdo depende da matrícula atual.
+export function serializeAttempt(attempt: Attempt) {
+  const {questions, answers, ...state} = attempt;
+  return JSON.stringify({...state, entries: questions.map(q=>({
+    id:q.id, option: typeof answers[q.id] === "string" ? q.options.indexOf(answers[q.id] as string) : answers[q.id],
+  }))});
+}
+
+export function restoreAttempt(raw: string, bank: SimulationQuestion[]): Attempt | null {
+  try {
+    const {entries,startedAt,index,exam,marks} = JSON.parse(raw);
+    if (!Array.isArray(entries) || !entries.length || entries.length > 250 ||
+        !Number.isInteger(index) || index < 0 || index >= entries.length ||
+        !Number.isSafeInteger(startedAt) || startedAt > Date.now() || startedAt < Date.now() - 7*86400000) return null;
+    const byId = new Map(bank.map(q=>[q.id,q]));
+    const questions: SimulationQuestion[] = [];
+    const answers: Attempt["answers"] = {};
+    for (const {id,option} of entries) {
+      const question = byId.get(id);
+      if (!question) return null;
+      byId.delete(id);
+      questions.push(question);
+      if (option === undefined) continue;
+      if (question.questionType === "multipla_escolha") {
+        if (!Number.isInteger(option) || !question.options[option]) return null;
+        answers[id] = question.options[option];
+      } else if (typeof option === "boolean") answers[id] = option;
+      else return null;
+    }
+    return {questions,answers,index,startedAt,exam:exam===true,marks:questions.filter(q=>Array.isArray(marks)&&marks.includes(q.id)).map(q=>q.id)};
+  } catch { return null; }
+}

@@ -4,10 +4,10 @@
  * filetes, códigos e progresso apresentado como registro de treinamento — não como dashboard SaaS.
  */
 import { toast } from "sonner";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { brazilStudyDayKey } from "@shared/brazilStudyDay";
 import {
-  Award, BarChart3, BookOpen, Brain, CalendarClock, Check, ChevronRight, CircleHelp, Clock3, CreditCard, Flame, Gauge,
+  Settings, PanelLeft, Moon, Sun, Award, BarChart3, BookOpen, Brain, CalendarClock, Check, ChevronRight, CircleHelp, Clock3, CreditCard, Flame, Gauge,
   GraduationCap, History, LayoutDashboard, Menu, MessageSquareText, Play, RotateCcw, ShieldCheck, Trash2,
   Search, Sparkles, Target, Trophy, X, Zap,
 } from "lucide-react";
@@ -28,7 +28,11 @@ import { CommercePanel } from "@/components/CommercePanel";
 import { MyAccessesArea } from "@/components/MyAccessesArea";
 import { PublicStorefront } from "@/components/PublicStorefront";
 import { CourseMarketplace } from "@/components/CourseMarketplace";
-import { RootManagementPanel, RootManagementSection } from "@/components/RootManagementPanel";
+import type { RootManagementSection } from "@/components/RootManagementPanel";
+import { LearningGuide, PracticeBank } from "@/components/LearningGuide";
+import { useTheme } from "@/contexts/ThemeContext";
+import { questionKey } from "@/lib/learning";
+const RootManagementPanel = lazy(() => import("@/components/RootManagementPanel").then(m => ({ default: m.RootManagementPanel })));
 import { GlobalContactLinks } from "@/components/GlobalContactLinks";
 import { CourseAccessRequired } from "@/components/CourseAccessRequired";
 import { StudentAlerts } from "@/components/StudentAlerts";
@@ -48,17 +52,29 @@ import { resolveVisibleStudyCourseId, visibleStudyCourses } from "@/lib/studyCou
 import { resolveStudyWorkspaceAccessState } from "@/lib/studyWorkspaceAccess";
 
 
-type View = "Painel" | "Conteúdo" | "Treinador" | "Roteiro" | "Simulados" | "Competição" | "Revisar" | "Histórico" | "Cursos" | "Acessos";
+type View = "Questões" | "Domínio" | "Painel" | "Conteúdo" | "Treinador" | "Roteiro" | "Simulados" | "Competição" | "Revisar" | "Histórico" | "Cursos" | "Acessos";
 type QuickCheckQuestion = StudyQuestion & { passage?: string | null };
-type SimulationQuestion = Omit<StudyQuestion, "answer"> & { answer: boolean | string; questionType: "certo_errado" | "multipla_escolha"; options: string[]; passage?: string | null; persistentQuestionId?: number };
-type ActiveSimulation = { questions: SimulationQuestion[]; index: number; answers: Record<string, boolean | string>; startedAt: number } | null;
+import { restoreAttempt, serializeAttempt, type Attempt, type SimulationQuestion } from "@/lib/attempt";
+import { AnswerKey, ExamSheet } from "@/components/ExamSheet";
+type ActiveSimulation = Attempt | null;
 type PersonalReviewItem = { dueAt?: string; due?: boolean; id: number; questionKey: string; snapshot: { statement: string; passage?: string | null; answer: boolean | string; options?: string[]; explanation: string; discipline: string; subject: string; source?: string }; status: "pending" | "mastered"; createdAt: string; reviewedAt: string | null };
 type StudyProgressItem = { id: number; disciplineId: number; disciplineName: string; title: string; description: string | null; objective: string | null; cardText: string | null; body: string | null; coverImageUrl: string | null; videoUrl: string | null; videoLabel: string | null; materialUrl: string | null; materialLabel: string | null; notice: { kind: "new" | "updated"; label: string; activatedAt: string } | null; progress: { status: "started" | "completed"; startedAt: string; lastOpenedAt: string; completedAt: string | null } | null };
 type RoadmapItem = { id: number; contentId: number; disciplineId: number; disciplineName: string; weekday: number; startTime: string; isActive: boolean; content: Omit<StudyProgressItem, "progress" | "notice"> };
 type StudyCourseOption = { id: string; title: string; track: string; courseType: "concurso" | "tutorial"; description: string | null; coverImageUrl: string | null; panelLabel: string | null; panelBadge: string | null; panelTitle: string | null; panelDescription: string | null; panelCtaText: string | null; isActive: boolean };
 
-const navigation: { label: View; icon: typeof LayoutDashboard }[] = [
-  { label: "Painel", icon: LayoutDashboard }, { label: "Conteúdo", icon: BookOpen }, { label: "Treinador", icon: Brain }, { label: "Roteiro", icon: CalendarClock }, { label: "Simulados", icon: Play }, { label: "Competição", icon: Trophy }, { label: "Revisar", icon: RotateCcw }, { label: "Histórico", icon: History },
+const navigation: { group: string; label: View; title: string; icon: typeof LayoutDashboard }[] = [
+  {group:"Meu estudo",label:"Painel", title:"Painel",icon:LayoutDashboard},
+  {group:"Meu estudo",label:"Roteiro",title:"Plano de estudos",icon:CalendarClock},
+  {group:"Meu estudo",label:"Conteúdo",title:"Biblioteca",icon:BookOpen},
+  {group:"Praticar",label:"Questões",title:"Banco de questões",icon:Search},
+  {group:"Praticar",label:"Treinador",title:"Treinador de erros",icon:Brain},
+  {group:"Praticar",label:"Revisar",title:"Revisão inteligente",icon:RotateCcw},
+  {group:"Avaliações",label:"Simulados",title:"Simulados",icon:Play},
+  {group:"Avaliações",label:"Competição",title:"Competição e ranking",icon:Trophy},
+  {group:"Avaliações",label:"Histórico",title:"Histórico",icon:History},
+  {group:"Inteligência",label:"Domínio",title:"Mapa de domínio",icon:Target},
+  {group:"Minha conta",label:"Acessos",title:"Meus acessos",icon:CreditCard},
+  {group:"Minha conta",label:"Cursos",title:"Cursos para comprar",icon:GraduationCap},
 ];
 
 const studyModules: StudyModule[] = [...baseStudyModules, ...specialLegislationModules];
@@ -72,11 +88,12 @@ function formatTime(seconds: number) {
 
 function percentage(numerator: number, denominator: number) { return denominator ? Math.round((numerator / denominator) * 100) : 0; }
 
-function getDisciplinePerformance(state: StudyState) {
-  const answersById = new Map(questionBank.map((question) => [question.id, question]));
+function getDisciplinePerformance(state: StudyState, central: SimulationQuestion[] = []) {
+  const answersById = new Map<string, { discipline: string }>(questionBank.map((question) => [question.id, question]));
+  for (const item of central) answersById.set(item.id, item);
   const record: Record<string, { correct: number; total: number }> = {};
   state.answers.forEach((answer) => {
-    const question = answersById.get(answer.questionId);
+    const question = answersById.get(questionKey(answer.questionId));
     if (!question) return;
     record[question.discipline] ??= { correct: 0, total: 0 };
     record[question.discipline].total += 1;
@@ -130,10 +147,12 @@ export default function Home() {
   return <StudyWorkspace user={user!} logout={logout} initialView={courseMarketplacePath ? "Cursos" : "Painel"} initialCommercePlanId={pendingPlanId} onCommercePlanConsumed={() => { window.sessionStorage.removeItem("nucleo-purchase-plan"); setPendingPlanId(null); }} />;
 }
 
-function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCommercePlanConsumed }: { user: { name: string; username: string | null; email: string | null; role: "user" | "admin" }; logout: () => Promise<void>; initialView: View; initialCommercePlanId?: string | null; onCommercePlanConsumed: () => void }) {
+function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCommercePlanConsumed }: { user: { id: number; name: string; username: string | null; email: string | null; role: "user" | "admin" }; logout: () => Promise<void>; initialView: View; initialCommercePlanId?: string | null; onCommercePlanConsumed: () => void }) {
 
   const [state, setState] = useState<StudyState>(emptyState);
   const [view, setView] = useState<View>(initialView);
+  const { theme, toggleTheme } = useTheme();
+  const [compact, setCompact] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -151,6 +170,7 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
   const [manualQuickQuestion, setManualQuickQuestion] = useState<QuickCheckQuestion | null>(null);
   const [quickAnswer, setQuickAnswer] = useState<boolean | null>(null);
   const [simulation, setSimulation] = useState<ActiveSimulation>(null);
+  const [submitted, setSubmitted] = useState<Attempt | null>(null);
   const [simulationResult, setSimulationResult] = useState<SimulationRecord | null>(null);
   const [simulationNotice, setSimulationNotice] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -178,6 +198,10 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
     iconColor: platformSettingsQuery.data?.iconColor ?? "#0e5a70",
     buttonColor: platformSettingsQuery.data?.buttonColor ?? "#0e5a70",
   };
+  if (theme === "dark") Object.assign(brand, {
+    primaryColor:"#0c2142", backgroundColor:"#09172c", textColor:"#e9f1ff",
+    mutedTextColor:"#bdcce1", cardColor:"#132641", borderColor:"#345071", iconColor:"#9cc0ff",
+  });
   const courseCatalogQuery = trpc.study.courseCatalog.useQuery(undefined, { refetchOnWindowFocus: false });
   const permittedCourses = useMemo<StudyCourseOption[]>(() => visibleStudyCourses((courseCatalogQuery.data ?? []) as StudyCourseOption[]), [courseCatalogQuery.data]);
   const workspaceAccessState = resolveStudyWorkspaceAccessState({
@@ -256,8 +280,9 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
   const totalCorrect = state.answers.filter((answer) => answer.correct).length;
   const overallScore = percentage(totalCorrect, totalAnswers);
   const streak = currentStreak(state.studyDates);
-  const disciplinePerformance = useMemo(() => getDisciplinePerformance(state), [state]);
-  const studiedPercent = percentage(state.completedModules.filter((moduleId) => availableModuleIds.has(moduleId)).length, availableModules.length);
+  const lessons = contentProgressQuery.data?.contents ?? [];
+  const finishedLessons = lessons.filter(item => item.progress?.status === "completed").length;
+  const studiedPercent = lessons.length ? percentage(finishedLessons, lessons.length) : percentage(state.completedModules.filter((moduleId) => availableModuleIds.has(moduleId)).length, availableModules.length);
   const personalCompetitionIdentity = getCompetitionIdentity({
     position: personalCompetitionScoreQuery.data?.position ?? null,
     totalPoints: personalCompetitionScoreQuery.data?.totalPoints ?? 0,
@@ -266,15 +291,9 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
   });
   const simulationCorrectAnswers = state.weeklySimulationCorrect;
   const personalSimulationSeal = getSimulationSealIdentity(simulationCorrectAnswers);
-  const focus = useMemo(() => {
-    const entries = Object.entries(disciplinePerformance).filter(([, metric]) => metric.total >= 2);
-    if (!entries.length) return { label: "Inicie um diagnóstico", detail: "Responda questões para liberar uma recomendação baseada no seu desempenho." };
-    const [label, metric] = entries.sort((a, b) => (a[1].correct / a[1].total) - (b[1].correct / b[1].total))[0];
-    return { label, detail: `Seu aproveitamento atual é ${percentage(metric.correct, metric.total)}%. Revise esse eixo antes de avançar.` };
-  }, [disciplinePerformance]);
   const historyChart = state.simulations.slice(-6).map((sim, index) => ({ label: `S${Math.max(0, state.simulations.length - 6) + index + 1}`, score: percentage(sim.correct, sim.total) }));
   const persistentSimulationQuestions = useMemo<SimulationQuestion[]>(() => (centralQuestionsQuery.data?.questions ?? []).filter(question => (question.questionType === "certo_errado" && typeof question.answer === "boolean") || (question.questionType === "multipla_escolha" && typeof question.answer === "string" && question.options.includes(question.answer))).map(question => ({
-    id: `central-${question.id}`, persistentQuestionId: question.id, block: "I", discipline: question.discipline, subject: question.subject,
+    id: `central-${question.id}`, persistentQuestionId: question.id, banca: question.banca, year: question.year, block: "I", discipline: question.discipline, subject: question.subject,
     difficulty: question.difficulty === "basic" ? "Fácil" : question.difficulty === "advanced" ? "Difícil" : "Médio",
     statement: question.statement, passage: question.passage, answer: question.answer as boolean | string, questionType: question.questionType, options: question.options, explanation: question.explanation ?? "Sem comentário cadastrado.", tip: question.subject,
     source: [question.banca, question.year, question.source].filter(Boolean).join(" · ") || "Biblioteca central",
@@ -287,10 +306,53 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
     return persistentSimulationQuestions.filter(question => question.persistentQuestionId !== undefined && availableQuestionIds.has(question.persistentQuestionId));
   }, [persistentSimulationQuestions, centralQuestionsQuery.data, contentProgressQuery.data]);
 
+  const disciplinePerformance = useMemo(() => getDisciplinePerformance(state, activeCourseSearchQuestions), [state, activeCourseSearchQuestions]);
+  const focus = useMemo(() => {
+    const entries = Object.entries(disciplinePerformance).filter(([, metric]) => metric.total >= 2);
+    if (!entries.length) return { label: "Inicie um diagnóstico", detail: "Responda questões para liberar uma recomendação baseada no seu desempenho." };
+    const [label, metric] = entries.sort((a, b) => (a[1].correct / a[1].total) - (b[1].correct / b[1].total))[0];
+    return { label, detail: `Seu aproveitamento atual é ${percentage(metric.correct, metric.total)}%. Revise esse eixo antes de avançar.` };
+  }, [disciplinePerformance]);
+  const scope = "nucleo:" + user.id + ":" + effectiveContestId;
+  const draftKey = scope + ":attempt";
+  const [draft, setDraft] = useState<Attempt | null>(null);
+  useEffect(() => {
+    setSimulation(null);
+    setSimulationResult(null);
+    setSubmitted(null);
+    setManualQuickQuestion(null);
+    setDraft(null);
+  }, [draftKey]);
+  useEffect(() => {
+    if (tutorialCourse || !canUseActiveCourse || simulation || !activeCourseSearchQuestions.length) return;
+    try {
+      const raw = sessionStorage.getItem(draftKey);
+      setDraft(raw ? restoreAttempt(raw, activeCourseSearchQuestions) : null);
+    } catch { setDraft(null); }
+  }, [draftKey, tutorialCourse, canUseActiveCourse, activeCourseSearchQuestions, simulation]);
+
+  function changeAttempt(next: Attempt) {
+    setSimulation(next);
+    try { sessionStorage.setItem(draftKey, serializeAttempt(next)); }
+    catch { toast.warning("O navegador não salvou o rascunho. Evite recarregar a página."); }
+  }
+  function clearAttempt() {
+    try { sessionStorage.removeItem(draftKey); } catch { /* Armazenamento indisponível. */ }
+    setDraft(null);
+    setSimulation(null);
+  }
+  function beginAttempt(questions: SimulationQuestion[], exam: boolean) {
+    if (!questions.length || (draft && !window.confirm("Substituir o rascunho desta tentativa?"))) return;
+    setSubmitted(null);
+    setSimulationResult(null);
+    setView("Simulados");
+    changeAttempt({ questions, index: 0, answers: {}, startedAt: Date.now(), exam });
+    window.scrollTo({top:0});
+  }
   const dailyQuickQuestion = useMemo<QuickCheckQuestion | null>(() => {
     const question = dailyCheckQuery.data?.question;
     if (!question || typeof question.answer !== "boolean") return null;
-    return { id: String(question.id), block: "I", discipline: question.discipline, subject: question.subject, difficulty: question.difficulty === "basic" ? "Fácil" : question.difficulty === "advanced" ? "Difícil" : "Médio", statement: question.statement, passage: question.passage, answer: question.answer, explanation: question.explanation ?? "Sem comentário cadastrado.", tip: question.subject, source: [question.banca, question.year, question.source].filter(Boolean).join(" · ") || "Biblioteca central" };
+    return { id: questionKey(String(question.id)), block: "I", discipline: question.discipline, subject: question.subject, difficulty: question.difficulty === "basic" ? "Fácil" : question.difficulty === "advanced" ? "Difícil" : "Médio", statement: question.statement, passage: question.passage, answer: question.answer, explanation: question.explanation ?? "Sem comentário cadastrado.", tip: question.subject, source: [question.banca, question.year, question.source].filter(Boolean).join(" · ") || "Biblioteca central" };
   }, [dailyCheckQuery.data]);
   const quickQuestion = manualQuickQuestion ?? dailyQuickQuestion;
   const contentByModuleId = useMemo(() => {
@@ -372,23 +434,30 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
       setSimulationNotice(strictReviewMode ? `Há somente ${questions.length} questão(ões) central(is) aprovada(s)/publicada(s) para revisão obrigatória. Publique ao menos ${total} para iniciar este simulado.` : `Há somente ${questions.length} questões disponíveis para este simulado.`);
       return;
     }
-    setSimulation({ questions, index: 0, answers: {}, startedAt: Date.now() });
+    beginAttempt(questions, false);
   }
 
   function submitSimulationAnswer(answer: boolean | string) {
-    if (!simulation) return;
+    if (!simulation || simulationMutation.isPending) return;
     const question = simulation.questions[simulation.index];
     const hasSelectedAnswer = Object.prototype.hasOwnProperty.call(simulation.answers, question.id);
     const nextAnswers = hasSelectedAnswer ? simulation.answers : { ...simulation.answers, [question.id]: answer };
     if (!hasSelectedAnswer) {
-      setSimulation({ ...simulation, answers: nextAnswers });
+      changeAttempt({ ...simulation, answers: nextAnswers });
       return;
     }
     if (simulation.index < simulation.questions.length - 1) {
-      setSimulation({ ...simulation, index: simulation.index + 1, answers: nextAnswers });
+      changeAttempt({ ...simulation, index: simulation.index + 1, answers: nextAnswers });
       return;
     }
-    const byDiscipline: SimulationRecord["byDiscipline"] = {};
+    finishAttempt();
+  }
+
+  function finishAttempt() {
+    if (!simulation || simulationMutation.isPending) return;
+    const nextAnswers = simulation.answers;
+    if (!simulation.questions.every(q => Object.hasOwn(nextAnswers, q.id))) return;
+    const byDiscipline: SimulationRecord["byDiscipline"] = Object.create(null);
     const byBlock: SimulationRecord["byBlock"] = { I: { correct: 0, total: 0 }, II: { correct: 0, total: 0 }, III: { correct: 0, total: 0 } };
     const answerRecords: AnswerRecord[] = [];
     let correct = 0;
@@ -402,29 +471,53 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
       if (isCorrect) byBlock[item.block].correct += 1;
       answerRecords.push({ questionId: item.id, correct: isCorrect, answeredAt: new Date().toISOString() });
     });
-    const result: SimulationRecord = { id: `sim-${Date.now()}`, date: new Date().toISOString(), total: simulation.questions.length, correct, errors: simulation.questions.length - correct, elapsedSeconds: Math.round((Date.now() - simulation.startedAt) / 1000), byDiscipline, byBlock };
-    const today = brazilStudyDayKey();
-    updateState((current) => ({ ...current, xp: current.xp + correct * 8 + 15, simulations: [...current.simulations, result], answers: [...current.answers, ...answerRecords], usedQuestionIds: Array.from(new Set([...current.usedQuestionIds, ...simulation.questions.map((item) => item.id)])), studyDates: current.studyDates.includes(today) ? current.studyDates : [...current.studyDates, today], lastStudyDate: today, weeklySimulationCorrect: current.weeklySimulationCorrect + correct }));
-    simulationMutation.mutate({ id: result.id, total: result.total, correct: result.correct, errors: result.errors, elapsedSeconds: result.elapsedSeconds, byDiscipline: result.byDiscipline, byBlock: result.byBlock, answers: answerRecords.map(answer => ({ questionId: answer.questionId, submittedAnswer: nextAnswers[answer.questionId] })), questionIds: simulation.questions.map(item => item.id), persistentAnswers: simulation.questions.filter((item): item is SimulationQuestion & { persistentQuestionId: number } => typeof item.persistentQuestionId === "number").map(item => ({ questionId: item.persistentQuestionId, correct: nextAnswers[item.id] === item.answer, snapshot: { statement: item.statement, type: item.questionType, options: item.options, answer: item.answer, explanation: item.explanation, discipline: item.discipline, subject: item.subject, difficulty: item.difficulty, source: item.source } })) }, { onSuccess: serverState => setState(serverState as StudyState) });
-    setSimulation(null);
-    setSimulationResult(result);
+    const result: SimulationRecord = { id: `sim-${user.id}-${simulation.startedAt}`, date: new Date().toISOString(), total: simulation.questions.length, correct, errors: simulation.questions.length - correct, elapsedSeconds: Math.round((Date.now() - simulation.startedAt) / 1000), byDiscipline, byBlock };
+    simulationMutation.mutate({
+      id: result.id, total: result.total, correct: result.correct, errors: result.errors,
+      elapsedSeconds: result.elapsedSeconds, byDiscipline, byBlock,
+      answers: answerRecords.map(answer => ({ questionId: answer.questionId, submittedAnswer: nextAnswers[answer.questionId] })),
+      questionIds: simulation.questions.map(item => item.id),
+    }, {
+      onSuccess: serverState => {
+        setState(serverState as StudyState);
+        setSubmitted(simulation);
+        clearAttempt();
+        const saved = serverState.simulations.find(item => item.id === result.id);
+        if (saved) setSimulationResult(saved as SimulationRecord);
+      },
+      onError: () => toast.error("A tentativa não foi confirmada. Suas respostas foram mantidas. Tente finalizar novamente."),
+    });
   }
 
-  const currentQuestion = simulation?.questions[simulation.index];
+
   const quickCorrect = !quickQuestion || quickAnswer === null ? null : quickAnswer === quickQuestion.answer;
 
   return (
     <div className="min-h-screen bg-[#f5f1e8] text-[#152d38] lg:flex" style={{ backgroundColor: brand.backgroundColor, color: brand.textColor }}>
       <a href="#area-de-estudos" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-[#0e5a70]">Pular para o conteúdo principal</a>
-      <aside id="study-navigation" aria-label="Navegação principal" style={{ backgroundColor: brand.primaryColor }} className={`fixed inset-y-0 left-0 z-40 flex w-[min(20rem,86vw)] flex-col overflow-y-auto overscroll-contain border-r border-white/10 px-4 py-5 shadow-[18px_0_42px_rgba(5,20,28,0.42)] transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-[272px] lg:translate-x-0 lg:px-4 lg:py-6 lg:shadow-none ${menuOpen ? "visible translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
-        <div className="mb-10 flex items-center gap-3 px-2">
+      <aside data-compact={compact} id="study-navigation" aria-label="Navegação principal" style={{ backgroundColor: brand.primaryColor }} className={`fixed inset-y-0 left-0 z-40 flex w-[min(20rem,86vw)] flex-col overflow-y-auto overscroll-contain border-r border-white/10 px-4 py-5 shadow-[18px_0_42px_rgba(5,20,28,0.42)] transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-[272px] lg:translate-x-0 lg:px-4 lg:py-6 lg:shadow-none ${menuOpen ? "visible translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
+        <div className="mb-4 flex items-center gap-3 px-2">
           <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/20 text-white lg:hidden" onClick={() => { setMenuOpen(false); menuTriggerRef.current?.focus(); }} aria-label="Fechar menu de navegação"><X className="h-5 w-5" aria-hidden="true" /></button>
           <div style={{ backgroundColor: brand.cardColor, color: brand.iconColor }} className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl" role="img" aria-label={`Logo ${brand.brandName}`}>{brand.logoUrl ? <img src={brand.logoUrl} alt="" className="h-full w-full object-contain" /> : <ShieldCheck className="h-6 w-6" />}</div>
           <div className="min-w-0"><p style={{ color: brand.heroTextColor }} className="font-display truncate text-lg font-extrabold tracking-tight">{brand.brandName}</p><p style={{ color: brand.heroMutedTextColor }} className="truncate text-[9px] font-bold tracking-[0.16em] sm:tracking-[0.22em]">{brand.brandTagline}</p></div>
         </div>
           <div className="mb-5 border-y border-white/10 px-3 py-3"><p className="text-[9px] font-bold tracking-[0.2em] text-[#8faeb5]">CURSO ATUAL</p><p className="font-display mt-1 text-sm font-bold text-white">{activeCourseRole}</p></div>
-        <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[#7e99a1]">Menu de estudos</p>
-        <nav aria-label="Áreas de estudo" className="space-y-1">{visibleNavigation.map(({ label, icon: Icon }) => <button type="button" key={label} aria-current={view === label ? "page" : undefined} onClick={() => { setView(label); setMenuOpen(false); }} className={`nav-item ${view === label ? "nav-item-active" : ""}`}><Icon className="h-4 w-4" />{label}</button>)}<button type="button" aria-current={view === "Cursos" ? "page" : undefined} onClick={() => { setView("Cursos"); setMenuOpen(false); }} className={`nav-item ${view === "Cursos" ? "nav-item-active" : ""}`}><BookOpen className="h-4 w-4" />Cursos para comprar</button><button type="button" aria-current={view === "Acessos" ? "page" : undefined} onClick={() => { setView("Acessos"); setMenuOpen(false); }} className={`nav-item ${view === "Acessos" ? "nav-item-active" : ""}`}><CreditCard className="h-4 w-4" />Meus acessos</button>{user.role === "admin" && <button onClick={() => { setRootManagementSection("business"); setRootManagementOpen(true); setMenuOpen(false); }} className="nav-item"><ShieldCheck className="h-4 w-4" />Gestão ROOT</button>}</nav>
+        <button className="nav-item" type="button" aria-label="Alternar tema" onClick={toggleTheme}>{theme === "dark" ? <Sun size={19}/> : <Moon size={19}/>}<span>{theme === "dark" ? "Tema claro" : "Tema escuro"}</span></button>
+        <nav aria-label="Áreas de estudo" className="space-y-1">
+          {visibleNavigation.map(({label, title, group, icon: Icon}, index) =>
+            <div key={label}>
+              {visibleNavigation[index - 1]?.group !== group && <p className="nav-group">{group}</p>}
+              <button type="button" title={title} aria-label={title} aria-current={view === label ? "page" : undefined}
+                onClick={() => { setView(label); setMenuOpen(false); }}
+                className={`nav-item ${view === label ? "nav-item-active" : ""}`}>
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true"/><span>{title}</span>
+              </button>
+            </div>)}
+          <button type="button" title="Configurações" aria-label="Configurações" className="nav-item" onClick={()=>{setAccountOpen(true);setMenuOpen(false);}}>
+            <Settings size={19}/><span>Configurações</span>
+          </button>
+          {user.role === "admin" && <button title="Gestão ROOT" aria-label="Gestão ROOT" onClick={() => { setRootManagementSection("business"); setRootManagementOpen(true); setMenuOpen(false); }} className="nav-item"><ShieldCheck className="h-5 w-5" /><span>Gestão ROOT</span></button>}
+        </nav>
         <div className="mt-auto border-t border-white/10 pt-5">
           <div className="flex gap-4 px-2"><div className="relative h-32 w-3 border border-white/15 bg-black/20"><span className="absolute inset-x-0 top-1/4 h-px bg-white/35" /><span className="absolute inset-x-0 top-1/2 h-px bg-white/35" /><span className="absolute inset-x-0 top-3/4 h-px bg-white/35" /><div className="absolute bottom-0 w-full transition-all duration-300" style={{ height: `${level.progress}%`, backgroundColor: brand.accentColor }} /></div><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><span style={{ color: brand.heroMutedTextColor }} className="text-[10px] font-bold uppercase tracking-[0.17em]">Credencial</span><span style={{ borderColor: brand.accentColor, color: brand.accentColor }} className="border px-1.5 py-0.5 text-[9px] font-bold tracking-wider">REG-01</span></div><p style={{ color: brand.heroTextColor }} className="font-display mt-2 text-sm font-bold">Nível {level.index}</p><p style={{ color: brand.heroMutedTextColor }} className="text-xs">{level.label}</p><p style={{ color: brand.heroMutedTextColor }} className="mt-2 text-[10px]">{level.current} / {level.next} XP</p><p style={{ color: brand.heroMutedTextColor }} className="mt-1 text-[9px] font-bold tracking-[0.14em]">MARCO DE TREINAMENTO</p></div><div style={{ borderColor: brand.accentColor }} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border-2 text-center"><span style={{ color: brand.heroTextColor }} className="font-display text-sm font-extrabold">{state.xp}</span><span style={{ color: brand.accentColor }} className="-mt-1 text-[7px] font-bold tracking-wider">XP</span></div></div>
           <GlobalContactLinks variant="sidebar" />
@@ -434,11 +527,27 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
       <main id="area-de-estudos" tabIndex={-1} className="min-h-screen min-w-0 flex-1">
         {sessionReplacementNotice && !menuOpen && <div role="alert" className="fixed inset-x-3 top-20 z-50 mx-auto flex max-w-xl items-start justify-between gap-3 rounded-xl border border-[#b88336]/45 bg-[#fff8e8] px-4 py-3 text-sm font-medium text-[#5e3a0b] shadow-lg sm:left-auto sm:right-6 sm:top-6 sm:mx-0"><span><strong>Acesso atualizado.</strong> Havia outra sessão ativa nesta conta; ela foi encerrada para proteger seus dados.</span><button type="button" aria-label="Fechar aviso" onClick={() => setSessionReplacementNotice(false)} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-lg leading-none focus-visible:outline-2 focus-visible:outline-[#0e5a70]" >×</button></div>}
         <header style={{ backgroundColor: brand.backgroundColor, borderColor: brand.borderColor }} className="sticky top-0 z-20 flex min-w-0 items-center justify-between gap-1 border-b px-3 backdrop-blur-md sm:gap-2 sm:px-7 lg:px-10">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3"><button style={{ borderColor: brand.borderColor, backgroundColor: brand.cardColor, color: brand.textColor }} ref={menuTriggerRef} aria-label="Abrir navegação" aria-controls="study-navigation" aria-expanded={menuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border shadow-sm lg:hidden" onClick={() => setMenuOpen(true)}><Menu className="h-5 w-5" /></button><div className="min-w-0"><p style={{ color: brand.mutedTextColor }} className="eyebrow truncate">{activeCourse?.courseType === "tutorial" ? "TUTORIAL" : "CONCURSO"} · {activeCourseTitle.toUpperCase()}</p><h1 style={{ color: brand.textColor }} className="font-display truncate text-base font-bold">{view}</h1></div></div>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <button type="button" aria-controls="study-navigation" aria-expanded={!compact} aria-label={compact ? "Expandir menu" : "Recolher menu"} className="hidden h-11 w-11 shrink-0 place-items-center rounded-xl border lg:grid" onClick={()=>setCompact(!compact)}><PanelLeft size={18}/></button>
+            <button style={{ borderColor: brand.borderColor, backgroundColor: brand.cardColor, color: brand.textColor }} ref={menuTriggerRef} aria-label="Abrir navegação" aria-controls="study-navigation" aria-expanded={menuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border shadow-sm lg:hidden" onClick={() => setMenuOpen(true)}><Menu className="h-5 w-5" /></button><div className="min-w-0"><p style={{ color: brand.mutedTextColor }} className="eyebrow truncate">{activeCourse?.courseType === "tutorial" ? "TUTORIAL" : "CONCURSO"} · {activeCourseTitle.toUpperCase()}</p><h1 style={{ color: brand.textColor }} className="font-display truncate text-base font-bold">{view}</h1></div></div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-3"><div style={{ borderColor: brand.borderColor, backgroundColor: brand.cardColor }} className="hidden items-center gap-2 rounded-xl border px-3 py-2 sm:flex"><Flame className="h-4 w-4 text-[#d2823b]" /><span className="text-xs font-bold">{streak} dia{streak === 1 ? "" : "s"}</span></div><PersonalSimulationSeal identity={personalSimulationSeal} loading={privateState.isLoading} /><button onClick={() => setAccountOpen(true)} aria-label="Abrir configurações da conta" className="hidden min-h-11 text-right sm:block"><p style={{ color: brand.textColor }} className="text-xs font-bold">{user.name}</p><p style={{ color: brand.mutedTextColor }} className="text-[9px] font-bold tracking-wider">{user.role === "admin" ? "ROOT / ADMIN" : "CONTA PRIVADA"}</p></button><button style={{ borderColor: brand.borderColor, backgroundColor: brand.cardColor, color: brand.iconColor }} onClick={() => void logout()} className="min-h-11 shrink-0 rounded-lg border px-2.5 py-2 text-xs font-bold tracking-wide">SAIR</button><button style={{ backgroundColor: brand.buttonColor, color: brand.heroTextColor }} onClick={() => setAccountOpen(true)} className="hidden h-10 w-10 items-center justify-center rounded-xl text-sm font-bold sm:flex">{level.index}</button></div>
         </header>
-        <div className="mx-auto max-w-[1540px] p-4 sm:p-7 lg:p-10"><ContestSelector contestId={effectiveContestId} courses={permittedCourses} onChange={setContestId} publishedDisciplineCount={new Set((contentProgressQuery.data?.contents ?? []).map(content => content.disciplineId)).size} />{view === "Painel" && user.role !== "admin" && <StudentAlerts />}{simulation ? <SimulationScreen simulation={simulation} onAnswer={submitSimulationAnswer} onExit={() => { if (window.confirm("Abandonar este simulado? Suas respostas desta tentativa ainda não serão registradas.")) setSimulation(null); }} /> : simulationResult ? <SimulationResult result={simulationResult} onAgain={() => startSimulation(simulationResult.total)} onClose={() => { setSimulationResult(null); setView("Histórico"); }} /> : <>
-          {view === "Painel" && <Dashboard state={state} modules={availableModules} contestName={activeCourseTitle} coverImageUrl={activeCourse?.coverImageUrl} panelLabel={activeCourse?.panelLabel} panelBadge={activeCourse?.panelBadge} panelTitle={activeCourse?.panelTitle} panelDescription={activeCourse?.panelDescription} panelCtaText={activeCourse?.panelCtaText} level={level} totalAnswers={totalAnswers} overallScore={overallScore} streak={streak} studiedPercent={studiedPercent} focus={focus} historyChart={historyChart} onStudy={() => setView("Conteúdo")} onSimulate={tutorialCourse ? undefined : () => setView("Simulados")} continueItem={(contentProgressQuery.data?.continueItem ?? null) as StudyProgressItem | null} onOpenScheduledContent={openScheduledContent} onOpenPlanner={() => setView("Roteiro")} />}
+        <div key={view} className="study-view mx-auto max-w-[1540px] p-4 sm:p-7 lg:p-9">{!simulation && <ContestSelector contestId={effectiveContestId} courses={permittedCourses} onChange={setContestId} publishedDisciplineCount={new Set((contentProgressQuery.data?.contents ?? []).map(content => content.disciplineId)).size} />}
+          {draft && !simulation && !simulationResult && <button className="action-button mb-5" onClick={()=>{ setView("Simulados"); changeAttempt(draft); }}>Retomar tentativa · {Object.keys(draft.answers).length}/{draft.questions.length}</button>}
+          {view === "Painel" && user.role !== "admin" && <StudentAlerts />}{simulation?.exam ?
+            <ExamSheet attempt={simulation} change={changeAttempt} finish={finishAttempt} saving={simulationMutation.isPending}
+              cancel={()=>{if(window.confirm("Descartar as respostas desta tentativa?")) clearAttempt();}}/>
+            : simulation ? <SimulationScreen simulation={simulation} onAnswer={submitSimulationAnswer} onExit={() => { if (!simulationMutation.isPending && window.confirm("Abandonar este simulado? Suas respostas desta tentativa ainda não serão registradas.")) clearAttempt(); }} /> : simulationResult ? <><SimulationResult result={simulationResult} onAgain={() => startSimulation(simulationResult.total)} onClose={() => { setSimulationResult(null); setSubmitted(null); setView("Histórico"); }} />
+          {submitted && <AnswerKey attempt={submitted}/>}</> : <>
+          {!tutorialCourse && view === "Questões" && <PracticeBank key={scope} questions={activeCourseSearchQuestions} start={beginAttempt} state={state} scope={scope}/>}
+          {!tutorialCourse && (view === "Painel" || view === "Domínio") &&
+            (centralQuestionsQuery.isLoading || privateState.isLoading || contentProgressQuery.isLoading ?
+            <div className="mb-5 h-44 rounded-2xl bg-secondary motion-safe:animate-pulse" role="status" aria-label="Carregando indicadores"/> :
+            centralQuestionsQuery.isError || privateState.isError || contentProgressQuery.isError ?
+            <p role="alert">Não foi possível atualizar os indicadores deste curso.</p> :
+            <LearningGuide key={scope} expanded={view === "Domínio"} questions={activeCourseSearchQuestions} start={beginAttempt} state={state} scope={scope}
+              due={personalReviewsQuery.data?.filter(item=>item.due).length ?? 0} review={()=>setView("Revisar")} ranking={personalCompetitionScoreQuery.data?.position}/>)}
+          {view === "Painel" && <Dashboard publishedCount={lessons.length} finishedCount={finishedLessons} state={state} modules={availableModules} contestName={activeCourseTitle} coverImageUrl={activeCourse?.coverImageUrl} panelLabel={activeCourse?.panelLabel} panelBadge={activeCourse?.panelBadge} panelTitle={activeCourse?.panelTitle} panelDescription={activeCourse?.panelDescription} panelCtaText={activeCourse?.panelCtaText} level={level} totalAnswers={totalAnswers} overallScore={overallScore} streak={streak} studiedPercent={studiedPercent} focus={focus} historyChart={historyChart} onStudy={() => setView("Conteúdo")} onSimulate={tutorialCourse ? undefined : () => setView("Simulados")} continueItem={(contentProgressQuery.data?.continueItem ?? null) as StudyProgressItem | null} onOpenScheduledContent={openScheduledContent} onOpenPlanner={() => setView("Roteiro")} />}
           {view === "Roteiro" && <WeeklyStudyPlanner progressItems={(contentProgressQuery.data?.contents ?? []) as StudyProgressItem[]} roadmapItems={(roadmapQuery.data ?? []) as RoadmapItem[]} onOpenScheduledContent={openScheduledContent} onSaveRoadmap={(input) => saveRoadmapMutation.mutateAsync({ courseId: effectiveContestId, ...input }).then(() => undefined)} onRemoveRoadmap={(id) => removeRoadmapMutation.mutateAsync({ id }).then(() => undefined)} saving={saveRoadmapMutation.isPending || removeRoadmapMutation.isPending} />}
           {view === "Treinador" && <StudyCoachPanel courseId={effectiveContestId} contents={(contentProgressQuery.data?.contents ?? []) as StudyProgressItem[]} questions={activeCourseSearchQuestions.filter((question): question is SimulationQuestion & { answer: boolean } => typeof question.answer === "boolean")} onOpenContent={(contentId) => { const found = (contentProgressQuery.data?.contents ?? []).find(item => item.id === contentId); if (found) openPublishedContent(found as StudyProgressItem); }} onPracticeQuestion={(question) => { setManualQuickQuestion(question); setQuickAnswer(null); setView("Painel"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
           {view === "Conteúdo" && <StudyArea state={state} modules={availableModules} contestName={activeCourseTitle} contents={(contentProgressQuery.data?.contents ?? []) as StudyProgressItem[]} loading={contentProgressQuery.isLoading} error={contentProgressQuery.isError} onOpen={openModuleWithProgress} onOpenPublished={openPublishedContent} onRetry={() => void contentProgressQuery.refetch()} />}
@@ -450,12 +559,12 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
           {view === "Acessos" && <MyAccessesArea onBuyMore={() => setView("Cursos")} />}
         </>}</div>
       </main>
-          {view === "Painel" && !simulation && !simulationResult && quickQuestion && (manualQuickQuestion !== null || !dailyCheckQuery.data?.dismissed) && <QuickCheck question={quickQuestion} answer={quickAnswer} correct={quickCorrect} reviewSaved={((personalReviewsQuery.data ?? []) as PersonalReviewItem[]).some(item => item.questionKey === quickQuestion.id)} reviewPending={addPersonalReviewMutation.isPending} onSaveForReview={() => addToPersonalReview(quickQuestion)} onAnswer={(answer) => { setQuickAnswer(answer); registerAnswer(quickQuestion, answer); }} onDismiss={() => manualQuickQuestion ? setManualQuickQuestion(null) : dismissDailyCheckMutation.mutate({ courseId: effectiveContestId })} />}
+          {view === "Painel" && !simulation && !simulationResult && quickQuestion && (manualQuickQuestion !== null || !dailyCheckQuery.data?.dismissed) && <QuickCheck question={quickQuestion} answer={quickAnswer} correct={quickCorrect} reviewSaved={((personalReviewsQuery.data ?? []) as PersonalReviewItem[]).some(item => questionKey(item.questionKey) === questionKey(quickQuestion.id))} reviewPending={addPersonalReviewMutation.isPending} onSaveForReview={() => addToPersonalReview(quickQuestion)} onAnswer={(answer) => { setQuickAnswer(answer); registerAnswer(quickQuestion, answer); }} onDismiss={() => manualQuickQuestion ? setManualQuickQuestion(null) : dismissDailyCheckMutation.mutate({ courseId: effectiveContestId })} />}
       {openedModule && <ModulePanel module={openedModule} content={contentByModuleId.get(openedModule.id)} completed={state.completedModules.includes(openedModule.id)} onComplete={() => completeModule(openedModule)} onClose={() => setOpenedModule(null)} />}
       {openedPublishedContentId !== null && (contentProgressQuery.data?.contents ?? []).some(content => content.id === openedPublishedContentId) && <PublishedLessonPanel content={(contentProgressQuery.data!.contents as StudyProgressItem[]).find(item => item.id === openedPublishedContentId)!} completing={completeContentMutation.isPending} onComplete={() => completeContentMutation.mutate({ courseId: effectiveContestId, contentId: openedPublishedContentId })} onClose={() => setOpenedPublishedContentId(null)} />}
       {accountOpen && <AccountPanel user={user} onClose={() => setAccountOpen(false)} />}
       {commerceOpen && <CommercePanel initialPlanId={commercePlanFocus} onClose={() => { setCommerceOpen(false); setCommercePlanFocus(null); }} />}
-      {rootManagementOpen && user.role === "admin" && <RootManagementPanel activeSection={rootManagementSection} onSectionChange={setRootManagementSection} onClose={() => setRootManagementOpen(false)} />}
+      {rootManagementOpen && user.role === "admin" && <Suspense fallback={<p role="status" className="fixed inset-0 z-50 bg-card p-8">Carregando gestão…</p>}><RootManagementPanel activeSection={rootManagementSection} onSectionChange={setRootManagementSection} onClose={() => setRootManagementOpen(false)} /></Suspense>}
     </div>
   );
 }
@@ -586,27 +695,27 @@ function WeeklyStudyPlanner({ progressItems, roadmapItems, onOpenScheduledConten
   </section>;
 }
 
-function Dashboard({ state, modules, contestName, coverImageUrl, panelLabel, panelBadge, panelTitle, panelDescription, panelCtaText, level, totalAnswers, overallScore, streak, studiedPercent, focus, historyChart, onStudy, onSimulate, continueItem, onOpenScheduledContent, onOpenPlanner }: { state: StudyState; modules: StudyModule[]; contestName: string; coverImageUrl?: string | null; panelLabel?: string | null; panelBadge?: string | null; panelTitle?: string | null; panelDescription?: string | null; panelCtaText?: string | null; level: ReturnType<typeof levelFromXp>; totalAnswers: number; overallScore: number; streak: number; studiedPercent: number; focus: { label: string; detail: string }; historyChart: { label: string; score: number }[]; onStudy: () => void; onSimulate?: () => void; continueItem: StudyProgressItem | null; onOpenScheduledContent: (contentId: number) => void; onOpenPlanner: () => void }) {
+function Dashboard({ publishedCount, finishedCount, state, modules, contestName, coverImageUrl, panelLabel, panelBadge, panelTitle, panelDescription, panelCtaText, level, totalAnswers, overallScore, streak, studiedPercent, focus, historyChart, onStudy, onSimulate, continueItem, onOpenScheduledContent, onOpenPlanner }: { publishedCount: number; finishedCount: number; state: StudyState; modules: StudyModule[]; contestName: string; coverImageUrl?: string | null; panelLabel?: string | null; panelBadge?: string | null; panelTitle?: string | null; panelDescription?: string | null; panelCtaText?: string | null; level: ReturnType<typeof levelFromXp>; totalAnswers: number; overallScore: number; streak: number; studiedPercent: number; focus: { label: string; detail: string }; historyChart: { label: string; score: number }[]; onStudy: () => void; onSimulate?: () => void; continueItem: StudyProgressItem | null; onOpenScheduledContent: (contentId: number) => void; onOpenPlanner: () => void }) {
   const remaining = modules.filter((module) => !state.completedModules.includes(module.id));
   const contentModules = modules.filter((module) => allApostilaByModule[module.id]);
   const contentSectionCount = contentModules.reduce((total, module) => total + (allApostilaByModule[module.id]?.secoes.length ?? 0), 0);
   const presentation = {
-    label: panelLabel?.trim() || "OPERAÇÃO DE HOJE",
-    badge: panelBadge?.trim() || "DOSSIÊ / ABERTO",
-    title: panelTitle?.trim() || "Preparação é evidência acumulada.",
+    label: panelLabel?.trim() || "SEU CURSO",
+    badge: panelBadge?.trim() || "ESTUDO",
+    title: panelTitle?.trim() || "Qual é o próximo passo?",
     description: panelDescription?.trim() || "Leia a teoria, entenda os conceitos, veja exemplos resolvidos e pratique no ritmo da sua preparação.",
     ctaText: panelCtaText?.trim() || "Abrir conteúdo",
   };
   return <div className="space-y-7">
-    <section className="relative overflow-hidden rounded-md border border-[#0c3442] bg-[#183542] px-5 py-7 text-white sm:px-9 sm:py-11" style={{ backgroundImage: coverImageUrl ? `linear-gradient(90deg, rgba(21,45,56,.98) 0%, rgba(21,45,56,.9) 45%, rgba(21,45,56,.44) 100%), url(${coverImageUrl})` : "radial-gradient(ellipse at 85% 35%, rgba(138,210,195,.3), transparent 53%), linear-gradient(115deg, #152d38, #0e5a70)", backgroundSize: "cover", backgroundPosition: "center" }}>
+    <section className="relative overflow-hidden rounded-3xl border border-[#0c3442] bg-[#0c2142] px-5 py-7 text-white sm:px-9 sm:py-11" style={{ backgroundImage: coverImageUrl ? `linear-gradient(90deg, rgba(21,45,56,.98) 0%, rgba(21,45,56,.9) 45%, rgba(21,45,56,.44) 100%), url(${coverImageUrl})` : "radial-gradient(ellipse at 85% 35%, rgba(138,210,195,.3), transparent 53%), linear-gradient(115deg, #152d38, #0e5a70)", backgroundSize: "cover", backgroundPosition: "center" }}>
       <div className="absolute left-0 top-0 h-full w-1 bg-[#82cfbf]" /><div className="relative min-w-0 max-w-2xl"><div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1"><p className="text-[10px] font-bold tracking-[0.12em] text-[#9edbcf] sm:tracking-[0.22em]">{presentation.label.toUpperCase()} · {contestName.toUpperCase()}</p><span className="hidden h-px w-12 bg-[#82cfbf]/60 sm:block" /><span className="text-[9px] font-bold tracking-[0.12em] text-[#cceae2]">{presentation.badge.toUpperCase()}</span></div><h2 className="font-display break-words text-[clamp(1.8rem,8vw,2.5rem)] font-extrabold leading-[1.12] sm:text-5xl">{presentation.title}</h2><p className="mt-4 max-w-xl text-sm leading-6 text-[#d4e0df] sm:text-base">{presentation.description}</p><div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-3"><button className="action-button w-full bg-[#8ad2c3] text-[#17343e] hover:bg-[#b3e7db] sm:w-auto" onClick={onStudy}><BookOpen className="h-4 w-4" />{presentation.ctaText}</button>{onSimulate && <button className="ghost-button w-full border-white/30 bg-white/10 text-white hover:bg-white/15 hover:text-white sm:w-auto" onClick={onSimulate}><Play className="h-4 w-4" />Iniciar simulado</button>}</div></div>
-      <div className="absolute right-5 top-5 hidden border border-white/20 bg-[#0f2a34]/80 px-3 py-2 text-[10px] font-bold tracking-wider text-[#cceae2] sm:block">BIBLIOTECA / {modules.length} AULAS</div>
+      <div className="absolute right-5 top-5 hidden border border-white/20 bg-[#0f2a34]/80 px-3 py-2 text-[10px] font-bold tracking-wider text-[#cceae2] sm:block">BIBLIOTECA / {publishedCount || modules.length} AULAS</div>
     </section>
     <section className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
-      <div className="relative overflow-hidden rounded-2xl border border-[#8abdb3] bg-[#153d43] p-5 text-white sm:p-6"><div className="absolute -right-10 -top-12 h-44 w-44 rounded-full border border-[#9cd8cb]/25" /><div className="relative"><div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold tracking-[.18em] text-[#9fdccd]">CONTINUIDADE DE ESTUDO</p><h3 className="font-display mt-2 text-xl font-bold">{continueItem ? continueItem.title.replace(/^[^—]+—\s*/, "") : "Prepare sua próxima aula"}</h3></div><BookOpen className="h-5 w-5 shrink-0 text-[#9fdccd]" /></div><p className="mt-3 max-w-xl text-sm leading-6 text-[#d7ebe6]">{continueItem?.progress?.status === "started" ? "Você já iniciou esta aula. Você já iniciou esta aula. Continue seus estudos quando estiver pronto." : continueItem ? "Esta é a próxima aula disponível. Você pode começar quando quiser." : "Não há conteúdo vinculado à trilha selecionada no momento."}</p>{continueItem && <button type="button" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#a5e0d2] px-4 text-sm font-bold text-[#17343e] transition hover:bg-[#d1f0e8] sm:w-auto" onClick={() => onOpenScheduledContent(continueItem.id)}>Continuar aula <ChevronRight className="h-4 w-4" /></button>}</div></div>
+      <div className="relative overflow-hidden rounded-2xl border border-[#8abdb3] bg-[#153d43] p-5 text-white sm:p-6"><div className="absolute -right-10 -top-12 h-44 w-44 rounded-full border border-[#9cd8cb]/25" /><div className="relative"><div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold tracking-[.18em] text-[#9fdccd]">CONTINUIDADE DE ESTUDO</p><h3 className="font-display mt-2 text-xl font-bold">{continueItem ? continueItem.title.replace(/^[^—]+—\s*/, "") : "Prepare sua próxima aula"}</h3></div><BookOpen className="h-5 w-5 shrink-0 text-[#9fdccd]" /></div><p className="mt-3 max-w-xl text-sm leading-6 text-[#d7ebe6]">{continueItem?.progress?.status === "started" ? "Retome esta aula de onde parou." : continueItem ? "Esta é a próxima aula disponível. Você pode começar quando quiser." : "Não há conteúdo vinculado à trilha selecionada no momento."}</p>{continueItem && <button type="button" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#a5e0d2] px-4 text-sm font-bold text-[#17343e] transition hover:bg-[#d1f0e8] sm:w-auto" onClick={() => onOpenScheduledContent(continueItem.id)}>Continuar aula <ChevronRight className="h-4 w-4" /></button>}</div></div>
       <div className="shell-card p-5 sm:p-6"><div className="flex flex-col gap-3 border-b border-[#e5ddd0] pb-4 sm:flex-row sm:items-start sm:justify-between"><div><p className="eyebrow">ROTEIRO SEMANAL</p><h3 className="font-display mt-1 text-xl font-bold">Organize por disciplina e dia.</h3><p className="mt-1 text-xs leading-5 text-[#60717a]">Monte sua semana sem horário fixo e inclua quantas disciplinas desejar em cada dia.</p></div><CalendarClock className="h-5 w-5 shrink-0 text-[#0e5a70]" /></div><button type="button" onClick={onOpenPlanner} className="action-button mt-5 min-h-11 w-full sm:w-auto">Organizar estudos <ChevronRight className="h-4 w-4" /></button></div>
     </section>
-    <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"><Metric icon={Zap} label="XP ACUMULADO" value={state.xp.toString()} detail={`Nível ${level.index} · ${level.label}`} color="teal" /><Metric icon={Gauge} label="ACERTOS EM QUESTÕES" value={`${overallScore}%`} detail={`${totalAnswers} questões respondidas`} color="blue" /><Metric icon={BookOpen} label="AULAS CONCLUÍDAS" value={`${studiedPercent}%`} detail={`${state.completedModules.filter((moduleId) => modules.some((module) => module.id === moduleId)).length}/${modules.length} aulas de conteúdo`} color="amber" /><Metric icon={Flame} label="SEQUÊNCIA" value={`${streak} dia${streak === 1 ? "" : "s"}`} detail="Constância registrada" color="orange" /></section>
+    <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"><Metric icon={Zap} label="XP ACUMULADO" value={state.xp.toString()} detail={`Nível ${level.index} · ${level.label}`} color="teal" /><Metric icon={Gauge} label="ACERTOS EM QUESTÕES" value={`${overallScore}%`} detail={`${totalAnswers} questões respondidas`} color="blue" /><Metric icon={BookOpen} label="AULAS CONCLUÍDAS" value={`${studiedPercent}%`} detail={publishedCount ? `${finishedCount}/${publishedCount} aulas publicadas` : `${state.completedModules.filter((moduleId) => modules.some((module) => module.id === moduleId)).length}/${modules.length} aulas de conteúdo`} color="amber" /><Metric icon={Flame} label="SEQUÊNCIA" value={`${streak} dia${streak === 1 ? "" : "s"}`} detail="Constância registrada" color="orange" /></section>
     <section className="grid gap-4 xl:grid-cols-[.78fr_1.22fr]">
       <div className="relative min-h-[230px] overflow-hidden rounded-md border border-[#c9dbd6] bg-[#e6f1ee] p-6" style={{ backgroundImage: "radial-gradient(ellipse at 95% 10%, rgba(138,210,195,.32), transparent 65%), linear-gradient(135deg, #e6f1ee, #d4e5e1)", backgroundSize: "cover", backgroundPosition: "center" }}>
         <div className="relative flex h-full flex-col justify-between"><div><p className="eyebrow text-[#19705d]">COMO ESTUDAR AQUI</p><h3 className="font-display mt-2 max-w-sm text-2xl font-extrabold text-[#173d4a]">Conteúdo que vira repertório.</h3><p className="mt-3 max-w-sm text-sm leading-6 text-[#41635f]">Você não precisa começar por uma lista de cobranças. Comece pela explicação, conecte os conceitos e só depois teste a retenção.</p></div><div className="mt-6 flex flex-wrap gap-2"><span className="rounded-full border border-[#a9d0c5] bg-white/75 px-3 py-1.5 text-[10px] font-bold text-[#176a5a]">{contentModules.length} AULAS</span><span className="rounded-full border border-[#a9d0c5] bg-white/75 px-3 py-1.5 text-[10px] font-bold text-[#176a5a]">{contentSectionCount} NÚCLEOS</span></div></div>
@@ -773,7 +882,7 @@ function StudyNotePanel({ moduleId }: { moduleId: string }) {
 
 function QuickCheck({ question, answer, correct, reviewSaved, reviewPending, onAnswer, onDismiss, onSaveForReview }: { question: QuickCheckQuestion; answer: boolean | null; correct: boolean | null; reviewSaved: boolean; reviewPending: boolean; onAnswer: (answer: boolean) => void; onDismiss: () => void; onSaveForReview: () => void }) { return <div className="fixed bottom-4 right-4 z-20 w-[calc(100%-2rem)] max-w-md rounded-[1.2rem] border border-[#d5cdbd] bg-[#fffdf8] p-4 shadow-[0_20px_45px_-25px_rgba(21,45,56,.55)] sm:bottom-7 sm:right-7"><div className="mb-3 flex items-center justify-between gap-3"><span className="eyebrow">CHECAGEM DIÁRIA · {question.discipline}</span><div className="flex items-center gap-2"><Brain className="h-4 w-4 text-[#0e5a70]" /><button type="button" aria-label="Fechar checagem diária por hoje" title="Fechar por hoje" onClick={onDismiss} className="grid h-7 w-7 place-items-center rounded-lg text-[#557078] hover:bg-[#e8f0ee] hover:text-[#0e5a70]"><X className="h-4 w-4" /></button></div></div><QuestionStatement statement={question.statement} questionType="certo_errado" passage={question.passage} compact />{answer === null ? <div className="mt-4 flex gap-2"><button className="ghost-button flex-1" onClick={() => onAnswer(true)}>CERTO</button><button className="ghost-button flex-1" onClick={() => onAnswer(false)}>ERRADO</button></div> : <div className={`mt-4 rounded-xl p-3 ${correct ? "bg-[#e2f2eb] text-[#17644e]" : "bg-[#f7e6dc] text-[#9b4b25]"}`}><div className="flex items-center gap-2 text-xs font-bold">{correct ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}{correct ? "Registro correto · +8 XP" : "Revise a evidência · +2 XP"}</div><p className="mt-1 text-xs leading-5">{question.explanation}</p><div className="mt-3 flex flex-wrap gap-3"><button disabled={reviewSaved || reviewPending} onClick={onSaveForReview} className="text-xs font-bold underline disabled:cursor-default disabled:no-underline disabled:opacity-70">{reviewSaved ? "Guardada na minha revisão" : reviewPending ? "Guardando..." : "Adicionar à minha revisão"}</button><button onClick={onDismiss} className="inline-flex items-center gap-1 text-xs font-bold underline">Fechar por hoje <X className="h-3.5 w-3.5" /></button></div></div>}</div>; }
 
-function Simulations({ onStart, state, notice, strictReviewMode, centralCount, isPfCourse }: { onStart: (size: number) => void; state: StudyState; notice: string | null; strictReviewMode: boolean; centralCount: number; isPfCourse: boolean }) { return <div className="space-y-7"><section className="rounded-[1.35rem] bg-[#183542] p-7 text-white sm:p-9"><p className="text-[10px] font-bold tracking-[0.22em] text-[#9edbcf]">SALA DE PROVA</p><h2 className="font-display mt-2 text-3xl font-extrabold">Escolha seu próximo simulado.</h2><p className="mt-3 max-w-3xl text-sm leading-6 text-[#c8d9d8]">{isPfCourse ? <>A matriz de treino do Agente PF utiliza três blocos de questões, na proporção de 50% / 30% / 20%. Selecione a quantidade de itens para começar.</> : <>Escolha a quantidade de itens e responda questões de múltipla escolha ou certo/errado. O resultado aparecerá ao final.</>}</p>{strictReviewMode && <p className="mt-4 border border-[#81b9b2] bg-[#164c59] p-3 text-xs leading-5 text-[#d9f1ed]">Revisão obrigatória ativa: esta sala usa exclusivamente as {centralCount} questão(ões) centrais aprovadas ou publicadas.</p>}{notice && <p role="status" className="mt-4 border border-[#efc76f] bg-[#fff6dc] p-3 text-xs leading-5 text-[#624813]">{notice}</p>}<div className="mt-6 flex flex-wrap gap-3">{[10, 20, 60].map((size) => <button key={size} onClick={() => onStart(size)} className="rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-left transition hover:bg-[#8ad2c3] hover:text-[#17343e]"><p className="font-display text-lg font-bold">{size} itens</p><p className="mt-1 text-[10px] font-bold tracking-wider text-inherit opacity-75">INICIAR AGORA</p></button>)}</div></section>{isPfCourse && <section aria-label="Distribuição dos blocos da matriz PF" className="grid gap-4 md:grid-cols-3">{blocks.map((block) => <div className="shell-card p-5" key={block.id}><p className="eyebrow">{block.label}</p><p className="font-display mt-2 text-2xl font-extrabold">{block.ratio * 100}%</p><p className="mt-1 text-sm text-[#65757d]">{block.items} itens na matriz de treino · {block.description}</p></div>)}</section>}<section className="shell-card p-5 sm:p-6"><div className="flex items-start justify-between"><div><p className="eyebrow">BANCO OPERACIONAL</p><h3 className="font-display mt-1 text-xl font-bold">{strictReviewMode ? "Biblioteca central revisada" : "Banco de questões para simulados"}</h3><p className="mt-2 text-sm text-[#64757e]">{strictReviewMode ? `${centralCount} questão(ões) elegível(eis) no banco central.` : `${centralCount} questão(ões) elegível(eis) de múltipla escolha ou certo/errado na biblioteca central.`}</p></div><div className="rounded-xl bg-[#e5f0ee] px-3 py-2 text-right"><p className="font-display text-lg font-bold text-[#0e5a70]">{state.simulations.length}</p><p className="text-[9px] font-bold tracking-wider text-[#56808a]">SIMULADOS</p></div></div></section></div>; }
+function Simulations({ onStart, state, notice, strictReviewMode, centralCount, isPfCourse }: { onStart: (size: number) => void; state: StudyState; notice: string | null; strictReviewMode: boolean; centralCount: number; isPfCourse: boolean }) { return <div className="space-y-7"><section className="rounded-[1.35rem] bg-[#183542] p-7 text-white sm:p-9"><p className="text-[10px] font-bold tracking-[0.22em] text-[#9edbcf]">SALA DE PROVA</p><h2 className="font-display mt-2 text-3xl font-extrabold">Escolha seu próximo simulado.</h2><p className="mt-3 max-w-3xl text-sm leading-6 text-[#c8d9d8]">{isPfCourse ? <>O treino sorteia questões do curso, priorizando as inéditas. A matriz abaixo é uma referência para os estudos.</> : <>Escolha a quantidade de itens e responda questões de múltipla escolha ou certo/errado. O resultado aparecerá ao final.</>}</p>{strictReviewMode && <p className="mt-4 border border-[#81b9b2] bg-[#164c59] p-3 text-xs leading-5 text-[#d9f1ed]">Revisão obrigatória ativa: esta sala usa exclusivamente as {centralCount} questão(ões) centrais aprovadas ou publicadas.</p>}{notice && <p role="status" className="mt-4 border border-[#efc76f] bg-[#fff6dc] p-3 text-xs leading-5 text-[#624813]">{notice}</p>}<div className="mt-6 flex flex-wrap gap-3">{[...new Set([Math.min(10, centralCount), 10, 20, 60])].filter(size => size > 0).map((size) => <button key={size} disabled={size > centralCount} onClick={() => onStart(size)} className="rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-left transition hover:bg-[#8ad2c3] hover:text-[#17343e]"><p className="font-display text-lg font-bold">{size} itens</p><p className="mt-1 text-[10px] font-bold tracking-wider text-inherit opacity-75">INICIAR AGORA</p></button>)}</div></section>{isPfCourse && <section aria-label="Distribuição dos blocos da matriz PF" className="grid gap-4 md:grid-cols-3">{blocks.map((block) => <div className="shell-card p-5" key={block.id}><p className="eyebrow">{block.label}</p><p className="font-display mt-2 text-2xl font-extrabold">{block.ratio * 100}%</p><p className="mt-1 text-sm text-[#65757d]">{block.items} itens na matriz de treino · {block.description}</p></div>)}</section>}<section className="shell-card p-5 sm:p-6"><div className="flex items-start justify-between"><div><p className="eyebrow">BANCO OPERACIONAL</p><h3 className="font-display mt-1 text-xl font-bold">{strictReviewMode ? "Biblioteca central revisada" : "Banco de questões para simulados"}</h3><p className="mt-2 text-sm text-[#64757e]">{strictReviewMode ? `${centralCount} questão(ões) elegível(eis) no banco central.` : `${centralCount} questão(ões) elegível(eis) de múltipla escolha ou certo/errado na biblioteca central.`}</p></div><div className="rounded-xl bg-[#e5f0ee] px-3 py-2 text-right"><p className="font-display text-lg font-bold text-[#0e5a70]">{state.simulations.length}</p><p className="text-[9px] font-bold tracking-wider text-[#56808a]">SIMULADOS</p></div></div></section></div>; }
 
 function SimulationScreen({ simulation, onAnswer, onExit }: { simulation: NonNullable<ActiveSimulation>; onAnswer: (answer: boolean | string) => void; onExit: () => void }) {
   const question = simulation.questions[simulation.index];
@@ -786,7 +895,7 @@ function SimulationScreen({ simulation, onAnswer, onExit }: { simulation: NonNul
     onError: () => toast.error("Não foi possível guardar esta questão. Tente novamente."),
     onSuccess: () => toast.success("Questão adicionada à sua revisão."),
   });
-  const reviewSaved = (personalReviewsQuery.data ?? []).some((item) => item.questionKey === question.id);
+  const reviewSaved = (personalReviewsQuery.data ?? []).some((item) => questionKey(item.questionKey) === questionKey(question.id));
   const saveForReview = () => addReviewMutation.mutate({ questionKey: question.id, snapshot: { passage: question.passage, statement: question.statement, answer: question.answer, options: question.questionType === "multipla_escolha" ? question.options : undefined, explanation: question.explanation, discipline: question.discipline, subject: question.subject, source: question.source } }, { onSuccess: () => void personalReviewsQuery.refetch() });
 
   return <div className="mx-auto max-w-4xl">
@@ -805,7 +914,7 @@ function SimulationScreen({ simulation, onAnswer, onExit }: { simulation: NonNul
   </div>;
 }
 
-function SimulationResult({ result, onAgain, onClose }: { result: SimulationRecord; onAgain: () => void; onClose: () => void }) { const score = percentage(result.correct, result.total); const weak = Object.entries(result.byDiscipline).sort((a, b) => percentage(a[1].correct, a[1].total) - percentage(b[1].correct, b[1].total))[0]; return <div className="mx-auto max-w-5xl space-y-6"><section className="rounded-[1.35rem] bg-[#183542] p-7 text-white sm:p-9"><p className="text-[10px] font-bold tracking-[0.22em] text-[#9edbcf]">DEBRIEFING CONCLUÍDO</p><div className="mt-4 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="font-display text-4xl font-extrabold">{score}% de aproveitamento</h2><p className="mt-2 text-sm text-[#d1dfdc]">{result.correct} acertos · {result.errors} erros · {result.total} itens · {formatTime(result.elapsedSeconds)}</p></div><div className="rounded-2xl bg-white/10 p-4"><p className="text-[10px] font-bold tracking-wider text-[#9edbcf]">REGISTRO</p><p className="font-display mt-1 text-lg font-bold">+{result.correct * 8 + 15} XP</p></div></div></section><section className="grid gap-4 md:grid-cols-3">{blocks.map((block) => { const metric = result.byBlock[block.id]; return <div className="shell-card p-5" key={block.id}><p className="eyebrow">{block.label}</p><p className="font-display mt-2 text-2xl font-extrabold">{percentage(metric.correct, metric.total)}%</p><p className="mt-1 text-sm text-[#64757e]">{metric.correct}/{metric.total} acertos</p></div>; })}</section><section className="shell-card p-6"><p className="eyebrow">PRÓXIMA AÇÃO</p><h3 className="font-display mt-2 text-xl font-bold">{weak ? `Revise ${weak[0]}` : "Mantenha o ritmo"}</h3><p className="mt-2 text-sm text-[#64757e]">{weak ? `Seu aproveitamento neste eixo foi de ${percentage(weak[1].correct, weak[1].total)}%. Retorne aos módulos e às questões erradas antes da próxima tentativa.` : "O resultado ficará registrado no seu histórico."}</p><div className="mt-6 flex flex-wrap gap-3"><button onClick={onAgain} className="action-button"><RotateCcw className="h-4 w-4" />Nova tentativa</button><button onClick={onClose} className="ghost-button">Ver histórico</button></div></section></div>; }
+function SimulationResult({ result, onAgain, onClose }: { result: SimulationRecord; onAgain: () => void; onClose: () => void }) { const score = percentage(result.correct, result.total); const weak = Object.entries(result.byDiscipline).sort((a, b) => percentage(a[1].correct, a[1].total) - percentage(b[1].correct, b[1].total))[0]; return <div className="mx-auto max-w-5xl space-y-6"><section className="rounded-[1.35rem] bg-[#183542] p-7 text-white sm:p-9"><p className="text-[10px] font-bold tracking-[0.22em] text-[#9edbcf]">SIMULADO CONCLUÍDO</p><div className="mt-4 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="font-display text-4xl font-extrabold">{score}% de aproveitamento</h2><p className="mt-2 text-sm text-[#d1dfdc]">{result.correct} acertos · {result.errors} erros · {result.total} itens · {formatTime(result.elapsedSeconds)}</p></div><div className="rounded-2xl bg-white/10 p-4"><p className="text-[10px] font-bold tracking-wider text-[#9edbcf]">REGISTRO</p><p className="font-display mt-1 text-lg font-bold">+{result.correct * 8 + 15} XP</p></div></div></section><section className="grid gap-4 md:grid-cols-3">{blocks.map((block) => { const metric = result.byBlock[block.id]; if (!metric?.total) return null; return <div className="shell-card p-5" key={block.id}><p className="eyebrow">{block.label}</p><p className="font-display mt-2 text-2xl font-extrabold">{percentage(metric.correct, metric.total)}%</p><p className="mt-1 text-sm text-[#64757e]">{metric.correct}/{metric.total} acertos</p></div>; })}</section><section className="shell-card p-6"><p className="eyebrow">PRÓXIMA AÇÃO</p><h3 className="font-display mt-2 text-xl font-bold">{weak ? `Revise ${weak[0]}` : "Mantenha o ritmo"}</h3><p className="mt-2 text-sm text-[#64757e]">{weak ? `Seu aproveitamento neste eixo foi de ${percentage(weak[1].correct, weak[1].total)}%. Retorne aos módulos e às questões erradas antes da próxima tentativa.` : "O resultado ficará registrado no seu histórico."}</p><div className="mt-6 flex flex-wrap gap-3"><button onClick={onAgain} className="action-button"><RotateCcw className="h-4 w-4" />Nova tentativa</button><button onClick={onClose} className="ghost-button">Ver histórico</button></div></section></div>; }
 
 function ReviewArea({ state, modules, personalReviews, personalReviewsLoading, onStartQuestion, onCompletePersonalReview, onRemovePersonalReview, reviewPending }: { state: StudyState; modules: StudyModule[]; personalReviews: PersonalReviewItem[]; personalReviewsLoading: boolean; onStartQuestion: (question: QuickCheckQuestion) => void; onCompletePersonalReview: (id: number) => void; onRemovePersonalReview: (id: number) => void; reviewPending: boolean }) { const utils=trpc.useUtils(); const rateReview=trpc.study.review.rate.useMutation({ onSuccess: () => void utils.study.review.list.invalidate() }); const latestRecords = new Map<string, AnswerRecord>(); state.answers.forEach((answer) => latestRecords.set(answer.questionId, answer)); const incorrect = Array.from(latestRecords.values()).filter((answer) => !answer.correct).map((answer) => questionBank.find((question) => question.id === answer.questionId)).filter(Boolean) as StudyQuestion[]; const untouchedModules = modules.filter((module) => !state.completedModules.includes(module.id)); const performance = getDisciplinePerformance(state); const weak = Object.entries(performance).filter(([, item]) => item.total > 0).sort((a, b) => percentage(a[1].correct, a[1].total) - percentage(b[1].correct, b[1].total)); return <div className="space-y-7"><section><p className="eyebrow">REVISÃO INTELIGENTE</p><h2 className="font-display mt-2 text-3xl font-extrabold">Retome o que você escolheu consolidar.</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-[#62727a]">Na checagem rápida, responda e clique em <strong>Adicionar à minha revisão</strong>. A questão fica salva somente na sua conta e volta nesta fila; isso é diferente da revisão editorial usada pelo ROOT.</p></section><section className="shell-card p-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow">MINHA FILA DE REVISÃO</p><h3 className="font-display mt-1 text-xl font-bold">Questões salvas por você</h3><p className="mt-2 text-xs leading-5 text-[#62727a]">Abra para refazer, depois marque como concluída. A conclusão preserva o registro privado sem deixá-lo pendente.</p></div><span className="rounded-xl bg-[#e4efed] px-3 py-2 text-sm font-bold text-[#0e5a70]">{personalReviews.length} pendente{personalReviews.length === 1 ? "" : "s"}</span></div>{personalReviewsLoading ? <p className="mt-5 text-sm text-[#62727a]">Carregando sua fila privada...</p> : personalReviews.length ? <div className="mt-5 divide-y divide-[#e7dfd2]">{personalReviews.map((item) => <article key={item.id} className="py-4"><p className="text-[10px] font-bold tracking-wider text-[#a06432]">{item.snapshot.discipline} · {item.snapshot.subject}</p><QuestionStatement statement={item.snapshot.statement} passage={item.snapshot.passage} compact /><div className="mt-3 flex flex-wrap gap-3">{typeof item.snapshot.answer === "boolean" ? <button onClick={() => onStartQuestion({ id: item.questionKey, passage: item.snapshot.passage, block: "I", discipline: item.snapshot.discipline, subject: item.snapshot.subject, difficulty: "Médio", statement: item.snapshot.statement, answer: item.snapshot.answer as boolean, explanation: item.snapshot.explanation, tip: item.snapshot.subject, source: item.snapshot.source ?? "Minha revisão" })} className="text-xs font-bold text-[#0e5a70] hover:underline">Refazer agora</button> : <details className="text-xs text-[#0e5a70]"><summary className="cursor-pointer font-bold">Revisar alternativas e gabarito</summary><ul className="mt-2 space-y-1">{(item.snapshot.options ?? []).map((option, index) => <li key={index}>{String.fromCharCode(65 + index)}) {option}</li>)}</ul><p className="mt-2 font-bold">Gabarito: {String.fromCharCode(65 + (item.snapshot.options ?? []).indexOf(item.snapshot.answer as string))}) {item.snapshot.answer}</p><p className="mt-1">{item.snapshot.explanation}</p></details>}<span className="rounded-md bg-[#eff6f2] px-2 py-1 text-xs text-[#17644e]">{item.dueAt ? `Próxima: ${new Date(item.dueAt).toLocaleDateString("pt-BR")}` : "Disponível agora"}</span>{(["again","hard","good","easy"] as const).map(rating=><button key={rating} type="button" disabled={rateReview.isPending} onClick={()=>rateReview.mutate({id:item.id,rating})} className="min-h-11 rounded-lg border border-[#c8dcd5] px-3 text-xs font-bold text-[#17644e] hover:bg-[#edf7f4] disabled:opacity-50">{({again:"Errei",hard:"Difícil",good:"Lembrei",easy:"Muito fácil"} as const)[rating]}</button>)}<button disabled={reviewPending} onClick={() => onCompletePersonalReview(item.id)} className="min-h-11 text-xs font-bold text-[#17644e] hover:underline disabled:opacity-50">Arquivar</button><button disabled={reviewPending} onClick={() => onRemovePersonalReview(item.id)} className="text-xs font-bold text-[#8e4f31] hover:underline disabled:opacity-50">Remover</button></div></article>)}</div> : <EmptyState icon={RotateCcw} title="Sua fila está vazia" text="Depois de responder uma checagem rápida, escolha “Adicionar à minha revisão”. A questão ficará salva aqui para você." />}</section><div className="grid gap-5 xl:grid-cols-[1.1fr_.9fr]"><section className="shell-card p-6"><div className="flex items-center justify-between"><div><p className="eyebrow">ERROS RECENTES</p><h3 className="font-display mt-1 text-xl font-bold">Questões que exigem retorno</h3></div><RotateCcw className="h-5 w-5 text-[#0e5a70]" /></div>{incorrect.length ? <div className="mt-5 divide-y divide-[#e7dfd2]">{incorrect.slice(0, 6).map((question) => <div key={question.id} className="flex items-center justify-between gap-4 py-4"><div><p className="text-[10px] font-bold tracking-wider text-[#a06432]">{question.discipline} · {question.subject}</p><QuestionStatement statement={question.statement} compact /></div><button onClick={() => onStartQuestion(question)} className="shrink-0 rounded-lg border border-[#d4cbc0] p-2 text-[#0e5a70]"><ChevronRight className="h-4 w-4" /></button></div>)}</div> : <EmptyState icon={ShieldCheck} title="Nenhum erro registrado" text="Responda uma checagem ou simulado; seus erros aparecerão aqui para revisão dirigida." />}</section><section className="shell-card p-6"><p className="eyebrow">MAPA DE FRAGILIDADES</p><h3 className="font-display mt-1 text-xl font-bold">Desempenho por disciplina</h3>{weak.length ? <div className="mt-5 space-y-4">{weak.map(([discipline, metric]) => <div key={discipline}><div className="flex justify-between gap-3 text-sm"><span className="font-medium">{discipline}</span><span className="font-bold text-[#0e5a70]">{percentage(metric.correct, metric.total)}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-[#ece5d8]"><div className="h-full rounded-full bg-[#0e5a70]" style={{ width: `${percentage(metric.correct, metric.total)}%` }} /></div></div>)}</div> : <EmptyState icon={Target} title="Diagnóstico pendente" text="São necessárias respostas registradas para calcular suas prioridades." />}</section></div><section className="shell-card p-6"><p className="eyebrow">CONTEÚDOS NÃO REGISTRADOS</p><div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{untouchedModules.map((module) => <div key={module.id} className="rounded-xl border border-[#e6ded1] bg-[#fffdf8] p-4"><p className="text-[10px] font-bold tracking-wider text-[#0e5a70]">{module.code}</p><p className="font-display mt-1 text-sm font-bold">{module.title}</p><p className="mt-1 text-xs text-[#718087]">{module.discipline}</p></div>)}{!untouchedModules.length && <p className="text-sm text-[#63747b]">Todos os módulos foram marcados como estudados.</p>}</div></section></div>; }
 

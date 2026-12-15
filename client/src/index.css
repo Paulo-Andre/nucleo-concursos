@@ -339,3 +339,62 @@
   .lesson-article :where(th, td) { padding: 0.6rem 0.7rem; }
   .lesson-article blockquote { padding: 0.85rem 1rem; }
 }
+
+:root {
+  --navy: #0c2142;
+  --electric: #1554dc;
+  --emerald: #08775d;
+  --gold: #ecb748;
+  --background: #f3f6fb;
+  --foreground: #142948;
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --primary: var(--electric);
+  --secondary: #eaf1ff;
+  --secondary-foreground: #173866;
+  --muted-foreground: #49607c;
+  --border: #d7e1ee;
+  --ring: #2563eb;
+}
+.dark {
+  color-scheme: dark;
+  --background: #09172c;
+  --foreground: #e9f1ff;
+  --card: #132641;
+  --card-foreground: var(--foreground);
+  --secondary: #1c385a;
+  --secondary-foreground: #edf5ff;
+  --muted-foreground: #bdcce1;
+  --primary: #9cc0ff;
+  --primary-foreground: #09172c;
+  --border: #345071;
+}
+.shell-card { border-color: var(--border); box-shadow: 0 6px 22px -16px #132a5166; }
+.action-button { background: var(--electric); color: #fff; box-shadow: none; }
+.action-button:hover { background: #103ea8; }
+.nav-group { padding: 1.1rem .75rem .35rem; color: #a9bedb; font-size: .72rem; font-weight: 650; letter-spacing: .06em; }
+.nav-item { color:#dce7fa; font-size:.9rem; line-height:1.25; }
+.nav-item-active, .nav-item-active:hover { background: #174fbd; color:white; box-shadow: inset 3px 0 #72ebce; }
+#study-navigation { scrollbar-width: thin; scrollbar-color: #547099 transparent; }
+#area-de-estudos > header { min-height: 4.25rem; }
+@media (min-width: 1024px) {
+  #study-navigation[data-compact="true"] { width:5.5rem; }
+  #study-navigation[data-compact="true"] > div,
+  #study-navigation[data-compact="true"] :is(.nav-group,.nav-item span) { display:none; }
+  #study-navigation[data-compact="true"] .nav-item { justify-content:center; }
+  #study-navigation[data-compact="true"] nav { margin-top:.6rem; }
+}
+.dark :is(.filter-control,.study-content-card,.ghost-button,.filter-panel,.lesson-article) {
+  background:var(--card); color:var(--foreground); border-color:var(--border);
+}
+.dark :is(.lesson-article, .shell-card) :is(h2,h3,h4,p,li,small,td,th) { color:inherit; }
+.dark .lesson-article :is(pre,code,blockquote,th,td) { background:var(--secondary); }
+.dark :is(.bg-white,[class*="bg-[#f"],[class*="bg-[#e"]) {
+  background-color:var(--card); color:var(--foreground); border-color:var(--border);
+}
+.dark :is([class*="text-[#1"],[class*="text-[#2"],[class*="text-[#3"],[class*="text-[#4"],[class*="text-[#5"],[class*="text-[#6"],[class*="text-[#7"],[class*="text-[#0"]) { color:var(--foreground); }
+.dark :is([class*="bg-[#8ad"],[class*="bg-[#a5e"]) { color:var(--navy); }
+@media (prefers-reduced-motion: no-preference) {
+  .study-view { animation: study-open .18s ease-out; }
+  @keyframes study-open { from { opacity:.55; transform:translateY(3px); } }
+}

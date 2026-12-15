@@ -1,0 +1,18 @@
+import { expect, it } from "vitest";
+import { restoreAttempt, serializeAttempt, type SimulationQuestion } from "./attempt";
+const bank = [
+  {id:"central-1", questionType:"multipla_escolha", options:["Abacate","Laranja"], answer:"Laranja"},
+  {id:"central-2", questionType:"certo_errado", options:[], answer:false},
+] as SimulationQuestion[];
+const attempt = {questions:bank, answers:{"central-1":"Laranja","central-2":false}, startedAt:Date.now(), index:1, marks:["central-1"], exam:true};
+it("retoma a folha sem guardar textos, alternativas ou gabarito na sessão",()=>{
+  const raw = serializeAttempt(attempt);
+  expect(raw).not.toContain("Laranja");
+  expect(restoreAttempt(raw,bank)).toEqual(attempt);
+});
+it("recusa questões fora do curso, duplicadas, índice inválido e rascunho corrompido",()=>{
+  expect(restoreAttempt(serializeAttempt(attempt),bank.slice(0,1))).toBeNull();
+  expect(restoreAttempt(serializeAttempt({...attempt,index:2}),bank)).toBeNull();
+  expect(restoreAttempt(serializeAttempt({...attempt,questions:[bank[0],bank[0]]}),bank)).toBeNull();
+  expect(restoreAttempt("?",bank)).toBeNull();
+});

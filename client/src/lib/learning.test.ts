@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { analyzeTopics, examDays, matchQuestions, questionKey, planSession } from "./learning";
+
+const now = Date.parse("2026-12-15T18:00:00Z");
+const questions = Array.from({ length: 10 }, (_, i) => ({
+  id: "central-" + (i + 1), subject: "Frações", discipline: "Matemática",
+  statement: "Calcule", source: "FCC · 2024", difficulty: "Médio", questionType: "certo_errado",
+}));
+const answers = questions.map(({id}, i) => ({
+  questionId: id, correct: true, answeredAt: new Date(now - i * 86400000).toISOString(),
+}));
+
+describe("orientação por evidências do curso ativo", () => {
+  it("unifica os dois formatos da chave central e mantém IDs legados", () => {
+    expect(questionKey("13")).toBe("central-13");
+    expect(questionKey("q01")).toBe("q01");
+    expect(analyzeTopics(questions, [{ ...answers[0], questionId: "1" }], now)[0].total).toBe(1);
+  });
+  it("exige questões e dias distintos, ignora tentativas de outro curso e identifica esquecimento", () => {
+    expect(analyzeTopics(questions, [], now)[0].level).toBe("Não iniciado");
+    expect(analyzeTopics([], answers, now)).toEqual([]);
+    expect(analyzeTopics(questions, Array(20).fill(answers[0]), now)[0].level).not.toBe("Domínio consolidado");
+    expect(analyzeTopics(questions, answers, now)[0].level).toBe("Domínio consolidado");
+    expect(analyzeTopics(questions, answers, now + 20 * 86400000)[0].level).toBe("Necessita revisão");
+  });
+  it("prioriza erros e respeita o orçamento de tempo", () => {
+    const topics = analyzeTopics([...questions, { ...questions[0], id: "central-11", subject: "Razão" }],
+      [...answers, { ...answers[0], questionId: "11", correct: false }], now);
+    expect(topics[0].subject).toBe("Razão");
+    expect(planSession(topics, 25).reduce((sum, step) => sum + step.minutes, 0)).toBe(25);
+    expect(planSession([], 25)).toEqual([]);
+  });
+  it("pesquisa sem acentos, inclusive no texto-base, com filtros cumulativos", () => {
+    expect(matchQuestions(questions, { text: "matematica fracoes", difficulty: "Médio" })).toHaveLength(10);
+    expect(matchQuestions([{ ...questions[0], passage: "Solução" }], { text: "solucao" })).toHaveLength(1);
+    expect(matchQuestions(questions, { text: "fcc", difficulty: "Fácil" })).toEqual([]);
+  });
+  it("calcula diferença entre dias civis sem deslocamento de fuso", () => {
+    expect(examDays("2027-01-01", "2026-12-31")).toBe(1);
+    expect(examDays("", "2026-12-31")).toBeNull();
+    expect(examDays("2026-02-31", "2026-01-31")).toBeNull();
+  });
+});

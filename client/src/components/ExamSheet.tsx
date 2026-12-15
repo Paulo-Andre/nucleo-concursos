@@ -1,0 +1,74 @@
+import { useEffect, useState } from "react";
+import { QuestionStatement } from "./QuestionStatement";
+import type { SimulationQuestion, Attempt } from "@/lib/attempt";
+
+export function ExamSheet({ attempt, change, finish, cancel, saving }: {
+  attempt: Attempt; change: (next: Attempt) => void; finish: () => void;
+  cancel: () => void; saving: boolean;
+}) {
+  const [time, setTime] = useState(Date.now);
+  const [crossed, setCrossed] = useState<string[]>([]);
+  useEffect(() => {
+    const timer = setInterval(() => setTime(Date.now()),1000);
+    return () => clearInterval(timer);
+  }, []);
+  const elapsed = Math.max(0, Math.floor((time - attempt.startedAt) / 1000));
+  const { questions, index, answers, marks = [] } = attempt;
+  const current = questions[index];
+  const marked = marks.includes(current.id);
+  const answered = Object.keys(answers).length;
+  const options = current.questionType === "multipla_escolha" ? current.options : [true,false];
+  return <section className="shell-card space-y-6 p-5 sm:p-8">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="font-display text-xl font-bold">Modo prova</h2>
+      <span role="timer" className="font-mono">{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span>
+      <button type="button" disabled={saving} className="ghost-button" onClick={cancel}>Abandonar</button>
+    </div>
+    <p className="text-sm">Questão {index+1} de {questions.length} · {answered} respondidas · {marks.length} marcadas</p>
+    <fieldset disabled={saving} className="min-w-0 space-y-4">
+      <legend className="mb-2 text-sm font-semibold">{current.discipline} · {current.source}</legend>
+      <QuestionStatement statement={current.statement} passage={current.passage} questionType={current.questionType}/>
+      {options.map((option,i)=>{
+        const key = current.id + ":" + i;
+        const disabled = crossed.includes(key);
+        const selected = answers[current.id] === option;
+        return <div className="flex flex-wrap items-center gap-2" key={key}>
+          <button type="button" aria-pressed={selected} disabled={disabled}
+            className={"min-h-12 flex-1 basis-48 rounded-xl border p-3 text-left disabled:line-through disabled:opacity-60 " + (selected ? "border-primary bg-secondary font-bold" : "")}
+            onClick={()=>change({...attempt,answers:{...answers,[current.id]:option}})}>
+            {typeof option === "string" ? String.fromCharCode(i+65) + ". " + option : option ? "Certo" : "Errado"}
+          </button>
+          <button type="button" disabled={selected} aria-pressed={disabled} className="ghost-button disabled:opacity-50"
+            onClick={()=>setCrossed(disabled ? crossed.filter(x=>x!==key) : [...crossed,key])}>{disabled ? "Restaurar" : "Riscar"}</button>
+        </div>;
+      })}
+      <button type="button" aria-pressed={marked} className="ghost-button" onClick={()=>change({...attempt,marks:marked ? marks.filter(id=>id!==current.id) : [...marks,current.id]})}>
+        {marked ? "Desmarcar revisão" : "Marcar para revisão"}
+      </button>
+      <nav aria-label="Folha de respostas" className="flex flex-wrap gap-2">
+        {questions.map((q,i)=><button type="button" key={q.id} aria-current={i===index ? "step" : undefined}
+          className={"min-h-11 min-w-11 rounded-lg border p-2 " + (index===i ? "border-primary font-bold" : "")}
+          onClick={()=>change({...attempt,index:i})}>{i+1}{Object.hasOwn(answers,q.id) ? " ✓" : ""}{marks.includes(q.id) && " ★"}</button>)}
+      </nav>
+      <div className="flex flex-wrap gap-3">
+        {index>0 && <button type="button" className="ghost-button" onClick={()=>change({...attempt,index:index-1})}>Anterior</button>}
+        {index+1<questions.length && <button type="button" className="action-button" onClick={()=>change({...attempt,index:index+1})}>Próxima</button>}
+        <button type="button" disabled={answered!==questions.length} className="action-button disabled:opacity-50" onClick={finish}>{saving ? "Salvando…" : "Finalizar prova"}</button>
+      </div>
+    </fieldset>
+  </section>;
+}
+
+const display = (answer: SimulationQuestion["answer"]) => typeof answer === "string" ? answer : answer ? "Certo" : "Errado";
+export function AnswerKey({attempt}: {attempt: Attempt}) {
+  return <section className="shell-card mx-auto mt-5 max-w-5xl p-5">
+    <h2 className="font-display text-xl font-bold">Gabarito comentado</h2>
+    {attempt.questions.map((q,i)=><details key={q.id} className="border-b py-3">
+      <summary className="cursor-pointer font-semibold">Questão {i+1} · {attempt.answers[q.id]===q.answer ? "Acerto" : "Erro"} · {q.discipline}</summary>
+      <QuestionStatement statement={q.statement} passage={q.passage} questionType={q.questionType}/>
+      <p>Sua resposta — {display(attempt.answers[q.id])}</p>
+      <p className="font-bold">Gabarito — {display(q.answer)}</p>
+      <p className="whitespace-pre-line">{q.explanation}</p>
+    </details>)}
+  </section>;
+}

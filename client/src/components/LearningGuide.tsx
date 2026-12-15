@@ -1,0 +1,150 @@
+import { useMemo, useState } from "react";
+import { BookOpen, ChevronRight, Target, Timer, Star } from "lucide-react";
+import { brazilStudyDayKey } from "@shared/brazilStudyDay";
+import { analyzeTopics, examDays, matchQuestions, planSession, questionKey, type Filters, type StudyItem } from "@/lib/learning";
+import type { StudyState } from "@/lib/studyEngine";
+
+type Context<T extends StudyItem> = {
+  questions: T[];
+  state: StudyState;
+  scope: string;
+  start: (questions: T[], exam: boolean) => void;
+};
+
+function usePreference(key: string, fallback = "") {
+  const [value, set] = useState(() => {
+    try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+  });
+  return [value, (next: string) => {
+    set(next);
+    try { localStorage.setItem(key, next); } catch { /* Mantém o valor na sessão. */ }
+  }] as const;
+}
+
+export function LearningGuide<T extends StudyItem>({ state, questions, scope, start, due, review, expanded, ranking }: Context<T> & {
+  due: number; review: () => void; expanded?: boolean; ranking?: number | null;
+}) {
+  const [exam, setExam] = usePreference(scope + ":exam");
+  const [goal, setGoal] = usePreference(scope + ":goal", "10");
+  const [minutes, setMinutes] = usePreference(scope + ":minutes", "30");
+  const [filter, setFilter] = useState("");
+  const today = brazilStudyDayKey();
+  const remaining = examDays(exam, today);
+  const topics = useMemo(() => analyzeTopics(questions, state.answers), [questions, state.answers, today]);
+  const stats = useMemo(() => {
+    const ids = new Set(questions.map(item => item.id));
+    const answers = state.answers.filter(item => ids.has(questionKey(item.questionId)));
+    const recent = (days: number) => {
+      const date = new Date(Date.parse(today) - (days - 1) * 86400000).toISOString().slice(0,10);
+      const records = answers.filter(item => brazilStudyDayKey(new Date(item.answeredAt)) >= date);
+      return records.length ? Math.round(100 * records.filter(item => item.correct).length / records.length) + "%" : "Sem dados";
+    };
+    const errors = new Set<string>();
+    for (const item of answers) {
+      const key = questionKey(item.questionId);
+      if (item.correct) errors.delete(key);
+      else errors.add(key);
+    }
+    return {
+      errors, week: recent(7), month: recent(30),
+      count: new Set(answers.filter(a => brazilStudyDayKey(new Date(a.answeredAt)) === today).map(a => questionKey(a.questionId))).size,
+    };
+  }, [questions, state.answers, today]);
+  const session = planSession(topics, Number(minutes));
+  const elapsed = state.simulations.reduce((sum, sim) => sum + sim.elapsedSeconds, 0);
+  const filtered = topics.filter(t => (t.discipline + " " + t.subject).toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
+  const practice = (key: string) => {
+    const ids = new Set(topics.find(t => t.key === key)?.items.map(q => q.id));
+    const items = questions.filter(item => ids.has(item.id));
+    items.sort((a,b) => Number(stats.errors.has(b.id)) - Number(stats.errors.has(a.id)));
+    if (items.length) start(items.slice(0,10), false);
+  };
+  return <section className="shell-card mb-6 space-y-5 p-5 sm:p-7" aria-label="Orientação de estudo">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><p className="eyebrow">Núcleo Intelligence</p>
+        <h2 className="font-display mt-1 text-xl font-bold">{expanded ? "Mapa de domínio" : "Seu estudo de hoje"}</h2>
+      </div>
+      <label className="text-sm font-medium">{remaining === null ? "Data da prova" : remaining < 0 ? "Prova encerrada" : !remaining ? "Prova hoje" : remaining + " dias até a prova"}
+        <input className="ml-2 min-h-11 rounded-lg border bg-card px-2" aria-label="Data da prova" type="date" value={exam} onChange={e=>setExam(e.target.value)} />
+      </label>
+    </div>
+    <div className="grid gap-5 text-sm sm:grid-cols-2 xl:grid-cols-4">
+      <div><label>Meta diária <select className="ml-2 rounded-lg border bg-card p-1" value={goal} onChange={e=>setGoal(e.target.value)}>{[5,10,20,30,50].map(n=><option key={n}>{n}</option>)}</select></label>
+        <progress className="mt-2 block h-2 w-full accent-emerald-600" aria-label="Questões de hoje" value={Math.min(stats.count, Number(goal))} max={goal}/>
+        <p className="mt-1">{stats.count} questões distintas {stats.count >= Number(goal) ? "· Meta alcançada" : ""}</p>
+      </div>
+      <div><p>Acertos em 7 e 30 dias</p><strong className="mt-2 block">{stats.week} / {stats.month}</strong></div>
+      <div><p>Tempo em simulados da conta</p><strong className="mt-2 block">{Math.floor(elapsed / 3600)}h {Math.floor(elapsed / 60) % 60}min</strong></div>
+      <div><p>Posição geral</p><strong>{ranking ? ranking + "º" : "Sem classificação"}</strong>
+        <button type="button" className="ml-2 min-h-11 text-primary underline" onClick={review}>{due} revisões para hoje</button>
+      </div>
+    </div>
+    {expanded && <label className="block text-sm font-bold"><Timer className="mr-2 inline h-4 w-4"/>Tempo disponível
+      <select className="ml-2 min-h-11 rounded-lg border bg-card px-3" value={minutes} onChange={e=>setMinutes(e.target.value)}>
+        {[15,30,45,60,90].map(n=><option key={n} value={n}>{n} min</option>)}
+      </select></label>}
+    {session.length ? session.slice(0,expanded ? 4 : 1).map(({topic, minutes, activity}) =>
+      <div key={topic.key} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary p-4 text-secondary-foreground">
+        <div className="min-w-0 flex-1 basis-56"><strong className="block text-sm">{topic.discipline} · {activity}{expanded && " · " + minutes + " min"}</strong>
+          <p className="line-clamp-2 break-words">{topic.subject}</p><p className="text-sm">{topic.reason}</p></div>
+        <button type="button" className="action-button" onClick={()=>practice(topic.key)}>Praticar <ChevronRight size={16}/></button>
+      </div>) : <p>Quando houver questões vinculadas ao curso, você poderá iniciar um diagnóstico.</p>}
+    {expanded && <>
+      <p className="text-sm">A prioridade considera erros e tempo desde a última prática. Para consolidar um assunto, alcance 90% em pelo menos dez questões distintas, distribuídas por três dias. Consideramos a resposta mais recente de cada questão.</p>
+      <input className="filter-control" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Filtrar disciplinas e assuntos" aria-label="Filtrar disciplinas e assuntos"/>
+      <div className="max-h-[65vh] divide-y overflow-y-auto">
+        {filtered.map(topic=><button type="button" key={topic.key} className="grid w-full items-center gap-2 rounded-lg p-3 text-left hover:bg-secondary md:grid-cols-[1fr_12rem]" onClick={()=>practice(topic.key)}>
+          <span className="min-w-0"><strong className="text-sm">{topic.discipline}</strong><span className="block break-words">{topic.subject}</span><small>{topic.reason}</small></span>
+          <span className="font-semibold text-primary">{topic.level}<progress className="mt-1 block h-2 w-full accent-emerald-600" aria-label="Acertos" value={topic.correct} max={topic.total || 1}/></span>
+        </button>)}
+        {!filtered.length && <p>Nenhum assunto encontrado.</p>}
+      </div>
+    </>}
+    <small className="block text-muted-foreground">Metas e data ficam neste navegador. O diagnóstico considera as questões disponíveis no curso atual.</small>
+  </section>;
+}
+
+const fieldLabels = { discipline: "Disciplina", subject: "Assunto", difficulty: "Dificuldade", questionType: "Tipo", banca: "Banca", year: "Ano" };
+export function PracticeBank<T extends StudyItem>({ questions, scope, state, start }: Context<T>) {
+  const [filters, set] = useState<Filters>({});
+  const [onlySaved, toggle] = useState(false);
+  const [onlyErrors, setErrors] = useState(false);
+  const [saved, save] = usePreference(scope + ":favorites");
+  const [count, setCount] = useState(10);
+  const favorites = new Set(saved.split(",").filter(Boolean));
+  const last = new Map(state.answers.map(a=>[questionKey(a.questionId),a.correct]));
+  const visible = matchQuestions(questions, filters).filter(q=>(!onlySaved || favorites.has(q.id)) && (!onlyErrors || last.get(q.id) === false));
+  const [limit, setLimit] = useState(25);
+  const input = (key: keyof Filters, value: string) => { set(old=>({...old,[key]:value})); setLimit(25); };
+  return <section className="shell-card space-y-5 p-5 sm:p-7">
+    <h2 className="font-display flex items-center gap-3 text-2xl font-bold"><BookOpen/>Banco de questões</h2>
+    <input type="search" placeholder="Pesquisar enunciado ou texto-base" aria-label="Pesquisar questões" className="filter-control" value={filters.text ?? ""} onChange={e=>input("text",e.target.value)} />
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {(Object.keys(fieldLabels) as Array<keyof typeof fieldLabels>).map(key=>
+        <label key={key} className="min-w-0 text-sm">{fieldLabels[key]}
+          <select className="filter-control" value={filters[key] ?? ""} onChange={e=>input(key,e.target.value)}>
+            <option value="">Todos</option>
+            {Array.from(new Set(questions.map(q=>String(q[key] ?? "")).filter(Boolean))).sort().map(value=>
+              <option key={value} value={value}>{value === "certo_errado" ? "Certo ou errado" : value === "multipla_escolha" ? "Múltipla escolha" : value}</option>)}
+          </select>
+        </label>)}
+    </div>
+    <div className="flex flex-wrap items-center gap-4 text-sm">
+      <label><input type="checkbox" checked={onlySaved} onChange={e=>toggle(e.target.checked)}/> Favoritas neste navegador</label>
+      <label><input type="checkbox" checked={onlyErrors} onChange={e=>setErrors(e.target.checked)}/> Última resposta incorreta</label>
+      <label>Quantidade <select className="min-h-11 rounded-lg border bg-card px-3" value={count} onChange={e=>setCount(Number(e.target.value))}>{[1,5,10,20,30,60,120].map(n=><option key={n}>{n}</option>)}</select></label>
+      <button disabled={!visible.length} className="action-button disabled:opacity-50" onClick={()=>start(visible.slice(0,count),true)}><Target size={17}/>Modo prova · {Math.min(count,visible.length)} itens</button>
+    </div>
+    <p role="status">{visible.length} questões encontradas</p>
+    <div className="divide-y">{visible.slice(0,limit).map(q=><article key={q.id} className="flex flex-wrap items-center gap-3 py-4">
+      <button type="button" className="ghost-button" aria-pressed={favorites.has(q.id)} aria-label="Favoritar questão" onClick={()=>{
+        if(favorites.has(q.id)) favorites.delete(q.id); else favorites.add(q.id);
+        save([...favorites].join(","));
+      }}><Star size={18} fill={favorites.has(q.id) ? "#e9ad38" : "none"}/></button>
+      <div className="min-w-0 flex-1 basis-52"><strong className="text-sm">{q.discipline} · {q.difficulty}</strong>
+        <p className="line-clamp-2 break-words">{q.statement}</p><small>{q.source}</small></div>
+      <button className="ghost-button" onClick={()=>start([q],false)}>Resolver</button>
+    </article>)}</div>
+    {visible.length > limit && <button className="ghost-button" onClick={()=>setLimit(n=>n+25)}>Ver mais questões</button>}
+  </section>;
+}

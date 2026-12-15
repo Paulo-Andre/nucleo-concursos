@@ -1,0 +1,41 @@
+import { expect, test } from "@playwright/test";
+
+test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.name));
+  await page.goto("/");
+  const button = name => page.getByRole("button",{name, exact:true});
+  const openMenu = async () => {
+    if (await button("Abrir navegação").isVisible()) await button("Abrir navegação").click();
+  };
+  await page.getByRole("button",{name:/entrar|acessar/i}).first().click();
+  await page.getByRole("textbox",{name:/Usuário ou e-mail/i}).fill("paulo");
+  await page.locator('input[type="password"]').fill(process.env.ROOT_INITIAL_PASSWORD ?? "");
+  await button("Entrar na plataforma").click();
+  await expect(page.locator("#area-de-estudos")).toBeVisible({timeout:15000});
+  await openMenu();
+  await button("Alternar tema").click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await button("Mapa de domínio").click();
+  await expect(page.getByRole("heading",{name:"Mapa de domínio",level:2})).toBeVisible();
+  await page.getByLabel("Tempo disponível").selectOption("45");
+  await openMenu();
+  await button("Alternar tema").click();
+  await button("Banco de questões").click();
+  await page.getByLabel("Quantidade",{exact:false}).first().selectOption("1");
+  await page.getByRole("button",{name:/Modo prova · 1 /}).click();
+  const answer = page.locator("fieldset button[aria-pressed]").first();
+  await answer.click();
+  await button("Marcar para revisão").click();
+  await page.reload();
+  await page.getByRole("button",{name:/Retomar tentativa/}).click();
+  await expect(answer).toHaveAttribute("aria-pressed","true");
+  await expect(button("Desmarcar revisão")).toBeVisible();
+  await button("Finalizar prova").click();
+  await expect(page.getByRole("heading",{name:"Gabarito comentado"})).toBeVisible({timeout:10000});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(2);
+  await openMenu();
+  await button("Gestão ROOT").click();
+  await expect(page.getByRole("dialog").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

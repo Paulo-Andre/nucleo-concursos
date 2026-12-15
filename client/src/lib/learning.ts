@@ -1,0 +1,75 @@
+import { brazilStudyDayKey } from "@shared/brazilStudyDay";
+import type { AnswerRecord } from "./studyEngine";
+
+export type StudyItem = {
+  id: string; discipline: string; subject: string; statement: string; source?: string;
+  difficulty: string; questionType: string; passage?: string | null;
+  banca?: string | null; year?: number | null;
+};
+
+export const questionKey = (id: string) => /^\d+$/.test(id) ? "central-" + id : id;
+const day = 86_400_000;
+export function examDays(date: string, today: string) {
+  const valid = (value: string) => /^\d{4}-\d\d-\d\d$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+  return valid(date) && valid(today) ? (Date.parse(date) - Date.parse(today)) / day : null;
+}
+
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export type Filters = Partial<Record<"text" | "discipline" | "subject" | "difficulty" | "questionType" | "banca" | "year", string>>;
+export function matchQuestions<T extends StudyItem>(questions: T[], filters: Filters) {
+  const terms = normalize(filters.text ?? "").trim().split(/\s+/);
+  return questions.filter(q => {
+    if (Object.entries(filters).some(([key, value]) =>
+      key !== "text" && value && String(q[key as keyof StudyItem]) !== value)) return false;
+    const text = normalize([q.discipline, q.subject, q.statement, q.passage, q.source].join(" "));
+    return terms.every(term => text.includes(term));
+  });
+}
+
+// Uma questão fornece um voto, mesmo se o aluno a repetir várias vezes.
+export function analyzeTopics(questions: StudyItem[], answers: AnswerRecord[], now = Date.now()) {
+  const latest = new Map<string, AnswerRecord>();
+  for (const answer of answers) {
+    const id = questionKey(answer.questionId);
+    const previous = latest.get(id);
+    if (Number.isFinite(Date.parse(answer.answeredAt)) && (!previous || previous.answeredAt <= answer.answeredAt))
+      latest.set(id, answer);
+  }
+  const topics = new Map<string, StudyItem[]>();
+  for (const question of questions) {
+    const key = JSON.stringify([question.discipline, question.subject]);
+    const items = topics.get(key) ?? [];
+    items.push(question);
+    topics.set(key, items);
+  }
+  return Array.from(topics, ([key, items]) => {
+    const { subject, discipline } = items[0];
+    const attempts = items.flatMap(item => latest.get(questionKey(item.id)) ?? []);
+    const total = attempts.length;
+    const correct = attempts.filter(item => item.correct).length;
+    const days = new Set(attempts.map(item => brazilStudyDayKey(new Date(item.answeredAt)))).size;
+    const age = total ? Math.floor((now - Math.max(...attempts.map(item => Date.parse(item.answeredAt)))) / day) : 0;
+    const score = total ? correct / total : 0;
+    const overdue = total > 0 && age >= (score >= .8 ? 14 : score >= .6 ? 7 : 2);
+    const level = !total ? "Não iniciado" : overdue ? "Necessita revisão"
+      : total < 3 ? "Inicial" : score < .6 ? "Em desenvolvimento"
+      : total < 5 || score < .8 ? "Intermediário"
+      : total >= 10 && days >= 3 && score >= .9 ? "Domínio consolidado" : "Avançado";
+    const priority = overdue ? 3 : !total ? 1 : 2 * (1 - score) + 1 / (1 + total);
+    const reason = overdue ? "Última prática há " + age + " dias" : !total ? "Ainda sem respostas"
+      : correct + " acertos em " + total + " questões distintas";
+    return { key, subject, discipline, total, correct, level, priority, reason, items };
+  }).sort((a,b) => b.priority - a.priority || a.subject.localeCompare(b.subject, "pt-BR"));
+}
+export type Topic = ReturnType<typeof analyzeTopics>[number];
+
+export function planSession(topics: Topic[], minutes: number) {
+  if (!Number.isFinite(minutes) || minutes < 1) return [];
+  const selected = topics.slice(0, Math.min(4, Math.max(1, Math.floor(minutes / 12))));
+  return selected.map((topic, index) => ({
+    topic,
+    minutes: Math.floor(minutes / selected.length) + Number(index < minutes % selected.length),
+    activity: !topic.total ? "Diagnóstico" : topic.correct < topic.total ? "Refazer erros" : "Revisão",
+  }));
+}
