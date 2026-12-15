@@ -66,6 +66,7 @@ jobs:
       - name: Restauração real do backup SQL sintético
         env:
           QA_RESTORE: "1"
+          QA_MYSQL_CONTAINER: ${{ job.services.mysql.id }}
         run: bash scripts/verify-qa-restore.sh
       - name: Compilar para produção
         run: pnpm build

@@ -1,24 +1,35 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# NUNCA executar em produção. Só o serviço MySQL sintético no GitHub Actions.
-if [[ "${CI:-}" != "true" || "${QA_RESTORE:-}" != "1" ]]; then
-  echo "Restauração de QA somente no CI isolado." >&2
+# O GitHub fornece o ID exato do serviço criado para o job.
+if [[ "${CI:-}" != true || "${QA_RESTORE:-}" != 1 || ! "${QA_MYSQL_CONTAINER:-}" =~ ^[a-f0-9]{64}$ ]]; then
+  echo "Restauração de QA exige o serviço MySQL descartável do job." >&2
   exit 1
 fi
-DB_CONTAINER="$(docker ps --filter "ancestor=mysql:8.4" --format '{{.ID}}' | head -1)"
-if [[ -z "$DB_CONTAINER" ]]; then echo "MySQL de QA não localizado"; exit 1; fi
+db="$QA_MYSQL_CONTAINER"
+docker exec "$db" sh -ec 'test "$MYSQL_DATABASE" = nucleo_qa && test "$MYSQL_ROOT_PASSWORD" = qa_root_password_only'
+query() {
+  docker exec -i "$db" sh -ec 'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysql -uroot -NB "$@"' sh "$@"
+}
+query nucleo_qa -e 'SELECT created_at, hash FROM __drizzle_migrations ORDER BY id' |
+  python3 scripts/check-migration-history.py
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
-docker exec "$DB_CONTAINER" mysqldump --single-transaction --quick --routines --triggers -uroot -pqa_root_password_only nucleo_qa > "$tmp"
+docker exec "$db" sh -ec 'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+  mysqldump --single-transaction --quick --routines --triggers --set-gtid-purged=OFF -uroot nucleo_qa' > "$tmp"
 test -s "$tmp"
-docker exec "$DB_CONTAINER" mysql -uroot -pqa_root_password_only -e 'CREATE DATABASE IF NOT EXISTS nucleo_qa_restore;'
-docker exec -i "$DB_CONTAINER" mysql -uroot -pqa_root_password_only nucleo_qa_restore < "$tmp"
-for table in users courses contents questions courseEnrollments studyNotes studyAnswers; do
-  original="$(docker exec "$DB_CONTAINER" mysql -uroot -pqa_root_password_only -N -B -e "SELECT COUNT(*) FROM nucleo_qa.${table};" 2>/dev/null)"
-  restored="$(docker exec "$DB_CONTAINER" mysql -uroot -pqa_root_password_only -N -B -e "SELECT COUNT(*) FROM nucleo_qa_restore.${table};" 2>/dev/null)"
-  if [[ "$original" != "$restored" ]]; then
-    echo "Falha de restauração: ${table} ${original} != ${restored}"; exit 1
-  fi
-  echo "Restauração verificada: ${table} (${restored} registros)"
+# Uma base já existente interrompe o teste antes da restauração.
+query -e 'CREATE DATABASE nucleo_qa_restore'
+query nucleo_qa_restore < "$tmp"
+tables="$(query nucleo_qa -e 'SHOW TABLES')"
+[[ -n "$tables" && "$tables" == "$(query nucleo_qa_restore -e 'SHOW TABLES')" ]]
+mapfile -t table_names <<< "$tables"
+for table in "${table_names[@]}"; do
+  [[ "$table" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]
+  original="$(query nucleo_qa -e "SELECT COUNT(*) FROM \`$table\`")"
+  restored="$(query nucleo_qa_restore -e "SELECT COUNT(*) FROM \`$table\`")"
+  [[ "$original" =~ ^[0-9]+$ && "$original" == "$restored" ]] || {
+    echo "Falha de restauração em $table" >&2
+    exit 1
+  }
+  echo "Restauração verificada em $table ($restored registros)"
 done
-echo "SQL sintético restaurado e confrontado sem qualquer acesso ao banco de produção."
