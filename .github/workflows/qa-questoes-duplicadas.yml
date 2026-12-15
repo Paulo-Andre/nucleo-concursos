@@ -49,5 +49,5 @@ jobs:
       - run: pnpm check
       - run: pnpm db:push
       - run: pnpm exec tsx scripts/seed-qa.ts
-      - run: pnpm exec vitest run server/spreadsheetImport.duplicate-link.test.ts server/spreadsheetImport.duplicate-link.integration.test.ts server/spreadsheetImport.integration.test.ts server/discipline-question-clear.integration.test.ts --maxWorkers=1 --minWorkers=1 --no-file-parallelism
+      - run: pnpm exec vitest run server/spreadsheetImport.duplicate-link.test.ts server/spreadsheetImport.duplicate-link.integration.test.ts server/spreadsheetImport.integration.test.ts server/discipline-question-clear.integration.test.ts --maxWorkers=1 --no-file-parallelism
       - run: pnpm build

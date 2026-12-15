@@ -59,6 +59,6 @@ jobs:
       - name: Criar dados QA isolados
         run: pnpm exec tsx scripts/seed-qa.ts
       - name: Testar atualização de conteúdos e exclusões individuais/em lote
-        run: pnpm exec vitest run server/spreadsheetImport.integration.test.ts server/library-deletion.integration.test.ts server/discipline-content-clear.integration.test.ts server/discipline-question-clear.integration.test.ts server/question-deletion.integration.test.ts --maxWorkers=1 --minWorkers=1 --no-file-parallelism
+        run: pnpm exec vitest run server/spreadsheetImport.integration.test.ts server/library-deletion.integration.test.ts server/discipline-content-clear.integration.test.ts server/discipline-question-clear.integration.test.ts server/question-deletion.integration.test.ts --maxWorkers=1 --no-file-parallelism
       - name: Compilar para produção
         run: pnpm build
