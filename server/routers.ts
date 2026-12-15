@@ -689,9 +689,9 @@ export const appRouter = router({
       })).mutation(({ input, ctx }) => confirmBulkPdfAssociation(ctx.user.id, input)),
     }),
     spreadsheets: router({
-      preview: adminProcedure.input(z.object({kind:z.enum(["contents","questions"]),fileName:z.string().trim().min(3).max(160),base64:z.string().min(4).max(4_200_000),mode:z.enum(["create","upsert"]).default("create"),fallbackDisciplineId:entityIdSchema.optional(),questionDuplicateMode:z.enum(["reject","link"]).default("reject")}))
+      preview: adminProcedure.input(z.object({kind:z.enum(["contents","questions"]),mapping:z.record(z.string().min(1).max(140),z.string().min(1).max(40)).optional(),fileName:z.string().trim().min(3).max(160),base64:z.string().min(4).max(4_200_000),mode:z.enum(["create","upsert"]).default("create"),fallbackDisciplineId:entityIdSchema.optional(),questionDuplicateMode:z.enum(["reject","link"]).default("reject")}))
         .mutation(({input,ctx})=>importSpreadsheet(ctx.user.id,input,0,true,input.mode)),
-      confirm: adminProcedure.input(z.object({kind:z.enum(["contents","questions"]),fileName:z.string().trim().min(3).max(160),base64:z.string().min(4).max(4_200_000),mode:z.enum(["create","upsert"]).default("create"),fallbackDisciplineId:entityIdSchema.optional(),questionDuplicateMode:z.enum(["reject","link"]).default("reject"),expectedCount:z.number().int().min(1).max(1000),expectedUpdates:z.number().int().min(0).max(1000).optional(),expectedLinks:z.number().int().min(0).max(1000).optional()}))
+      confirm: adminProcedure.input(z.object({kind:z.enum(["contents","questions"]),mapping:z.record(z.string().min(1).max(140),z.string().min(1).max(40)).optional(),fileName:z.string().trim().min(3).max(160),base64:z.string().min(4).max(4_200_000),mode:z.enum(["create","upsert"]).default("create"),fallbackDisciplineId:entityIdSchema.optional(),questionDuplicateMode:z.enum(["reject","link"]).default("reject"),expectedDigest:z.string().regex(/^[a-f0-9]{64}$/).optional(),expectedCount:z.number().int().min(1).max(1000),expectedUpdates:z.number().int().min(0).max(1000).optional(),expectedLinks:z.number().int().min(0).max(1000).optional()}))
         .mutation(({input,ctx})=>importSpreadsheet(ctx.user.id,input,input.expectedCount,false,input.mode,input.expectedUpdates,input.expectedLinks)),
     }),
     questions: router({

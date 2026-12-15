@@ -1,3 +1,4 @@
+import { templates } from "../shared/importColumns";
 import { inflateRawSync } from "node:zlib";
 
 const MAX_FILE = 3 * 1024 * 1024;
@@ -100,7 +101,7 @@ function splitCsv(raw: string): string[][] {
  return rows;
 }
 function normalizeTitle(s:string){return s.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[\s -]+/g,"_");}
-export function readSpreadsheet(fileName:string,base64:string): SheetRow[] {
+export function readSpreadsheet(fileName:string,base64:string,mapping:Record<string,string>={}): SheetRow[] {
  if(!/\.(xlsx|csv)$/i.test(fileName))throw new Error("Use uma planilha .xlsx ou .csv. Arquivos .xls antigos devem ser salvos como .xlsx.");
  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))throw new Error("O arquivo não contém base64 válido.");
  const data=Buffer.from(base64,"base64");
@@ -120,10 +121,15 @@ export function readSpreadsheet(fileName:string,base64:string): SheetRow[] {
    values=splitCsv(text);
  }
  if(values.length<2)throw new Error("Inclua cabeçalho e pelo menos uma linha preenchida.");
- const headers=values[0].map(normalizeTitle);
+ const original=values[0].map(normalizeTitle);
+ const allowed=new Set([...templates.contents,...templates.questions]);
+ for(const [source,dest] of Object.entries(mapping)){
+   if(!source||!original.includes(source)||!allowed.has(dest))throw new Error("Mapeamento de coluna inválido.");
+ }
+ const headers=original.map(key=>Object.hasOwn(mapping,key)?mapping[key]:key);
  if(new Set(headers.filter(Boolean)).size!==headers.filter(Boolean).length)throw new Error("Existem cabeçalhos duplicados.");
  return values.slice(1).filter(row=>row.some(value=>value?.trim())).map((row,index)=>{
-   const fields:Record<string,string>={};
+   const fields:Record<string,string>=Object.create(null);
    headers.forEach((key,i)=>{if(key && key!=="index") fields[key]=String(row[i]??"").trim();});
    return {line:index+2,values:fields};
  });

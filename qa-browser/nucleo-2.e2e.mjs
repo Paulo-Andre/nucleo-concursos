@@ -57,5 +57,19 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await openMenu();
   await button("Gestão ROOT").click();
   await expect(page.getByRole("dialog").first()).toBeVisible();
+  if(info.project.name==="chromium-mobile") await page.locator("#root-section-select").selectOption("contents");
+  else await page.getByRole("button",{name:/^Conteúdos/}).first().click();
+  await button("Importar Excel").click();
+  await page.getByLabel(/Planilha .xlsx ou .csv/).setInputFiles({
+    name:"teste.csv", mimeType:"text/csv",buffer:Buffer.from("Nome da aula;disciplina_ids\nAula de teste;999999999\n")
+  });
+  await button("Validar e visualizar").click();
+  await expect(page.getByText(/campo obrigatório em branco/i)).toBeVisible();
+  await page.getByText("Mapear colunas do arquivo").click();
+  await page.getByRole("combobox",{name:/nome_da_aula/}).selectOption("titulo");
+  await expect(page.getByText("Prévia da importação")).toHaveCount(0);
+  await button("Validar e visualizar").click();
+  await expect(page.getByText(/ID de disciplina não encontrado/)).toBeVisible();
+  await expect(page.getByRole("button",{name:/^Confirmar:/})).toHaveCount(0);
   expect(errors).toEqual([]);
 });

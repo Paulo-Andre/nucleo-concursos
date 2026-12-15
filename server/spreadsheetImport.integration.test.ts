@@ -36,7 +36,14 @@ describe("importação Excel/CSV na biblioteca ROOT",()=>{
    const rejected=await importSpreadsheet(root.id,brokenData,2,false);
    expect(rejected).toMatchObject({valid:false,created:0});
    expect((await db.select().from(contents).where(like(contents.title,`%${token}%`))).length).toBe(0);
-   const committed=await importSpreadsheet(root.id,data,1,false);
+   const mapped={...data,mapping:{nome:"titulo"},base64:Buffer.from(row.replace("titulo;","nome;")).toString("base64")};
+   const mappedPreview=await importSpreadsheet(root.id,mapped,0,true);
+   expect(mappedPreview.valid).toBe(true);
+   expect(mappedPreview.digest).toEqual(valid.digest);
+   const changed={...data,base64:Buffer.from(row.replace(contentName,contentName+" alterado")).toString("base64"),expectedDigest:valid.digest};
+   await expect(importSpreadsheet(root.id,changed,1,false)).rejects.toThrow(/prévia/);
+   expect(await db.select().from(contents).where(like(contents.title,token+"%"))).toHaveLength(0);
+   const committed=await importSpreadsheet(root.id,{...mapped,expectedDigest:mappedPreview.digest},1,false);
    expect(committed.created).toBe(1);
    const found=(await db.select().from(contents).where(eq(contents.title,contentName)))[0];
    expect(found).toMatchObject({status:"draft",videoUrl:"https://exemplo.invalid/video"});

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { templates } from "../shared/importColumns";
 import { and, eq, inArray } from "drizzle-orm";
 import { adminAuditLogs, contents, contentChangelog, disciplineContents, disciplines, questions, questionChangelog, questionContentLinks, reviewQueue } from "../drizzle/schema";
 import { getDb } from "./db";
@@ -16,12 +18,12 @@ type QuestionRow = {
   source:string;banca:string;year:number|null;contentIds:number[];fallbackDisciplineId?:number;status:Status;requiresReview:boolean;
 };
 type Parsed = {
- kind:ImportKind;errorMessages:string[];data:(ContentRow|QuestionRow)[];
+ kind:ImportKind;columns:string[];errorMessages:string[];data:(ContentRow|QuestionRow)[];
  toCreate:number;toUpdate:number;toLink:number;
  duplicateAudit:{alreadyInSelected:number;inOtherOnly:number;noDiscipline:number;unpublished:number};
  preview:{line:number;label:string;status:Status;action:"create"|"update"|"link";existingId?:number;existingDisciplines?:string[]}[];
 };
-type Input = {kind:ImportKind;fileName:string;base64:string;fallbackDisciplineId?:number;questionDuplicateMode?:"reject"|"link"};
+type Input = {mapping?:Record<string,string>;expectedDigest?:string;kind:ImportKind;fileName:string;base64:string;fallbackDisciplineId?:number;questionDuplicateMode?:"reject"|"link"};
 const statuses = new Set(["draft","review","approved","published","inactive"]);
 
 export const MAX_SPREADSHEET_IMPORT_ROWS = 1000;
@@ -94,7 +96,9 @@ export function isIdenticalQuestionForLink(existing:ExistingQuestionForImport,ca
 export async function prepareSpreadsheetImport(input:Input,mode:"create"|"upsert"="create"):Promise<Parsed> {
  if(mode==="upsert"&&input.kind!=="contents")throw new Error("Atualização de registros existentes está disponível somente para conteúdos/aulas.");
  const db=await getDb();if(!db)throw new Error("Banco indisponível.");
- const sheet=readSpreadsheet(input.fileName,input.base64);
+ if(Object.values(input.mapping??{}).some(key=>!templates[input.kind].includes(key)))throw new Error("Campo incompatível com este tipo de planilha.");
+ const sheet=readSpreadsheet(input.fileName,input.base64,input.mapping);
+ const columns=Object.keys(sheet[0]?.values??{}).filter(k=>k.length<=140 && !["__proto__","prototype","constructor"].includes(k)).slice(0,100);
  if(sheet.length>MAX_SPREADSHEET_IMPORT_ROWS)throw new Error(`A planilha possui ${sheet.length} registros preenchidos. O máximo é ${MAX_SPREADSHEET_IMPORT_ROWS} por arquivo. Divida em lotes menores.`);
  const [ds,cs,qs]=await Promise.all([
   db.select({id:disciplines.id,name:disciplines.name,shortName:disciplines.shortName}).from(disciplines),
@@ -123,7 +127,7 @@ export async function prepareSpreadsheetImport(input:Input,mode:"create"|"upsert
   }
  }
  const inFile=new Set<string>();
- const parsed:Parsed={kind:input.kind,errorMessages:[],data:[],toCreate:0,toUpdate:0,toLink:0,duplicateAudit:{alreadyInSelected:0,inOtherOnly:0,noDiscipline:0,unpublished:0},preview:[]};
+ const parsed:Parsed={kind:input.kind,columns,errorMessages:[],data:[],toCreate:0,toUpdate:0,toLink:0,duplicateAudit:{alreadyInSelected:0,inOtherOnly:0,noDiscipline:0,unpublished:0},preview:[]};
  for(const entry of sheet){
   const row=entry.values;
   const label=input.kind==="contents"?row.titulo:row.enunciado;
@@ -260,7 +264,10 @@ export async function prepareSpreadsheetImport(input:Input,mode:"create"|"upsert
 
 export async function importSpreadsheet(actorUserId:number,input:Input,expectedCount:number,checkOnly:boolean,mode:"create"|"upsert"="create",expectedUpdates?:number,expectedLinks?:number) {
  const prepared=await prepareSpreadsheetImport(input,mode);
- if(checkOnly||prepared.errorMessages.length) return {valid:!prepared.errorMessages.length,count:prepared.data.length,errors:prepared.errorMessages,preview:prepared.preview.slice(0,30),toCreate:prepared.toCreate,toUpdate:prepared.toUpdate,toLink:prepared.toLink,duplicateAudit:prepared.duplicateAudit,created:0,updated:0,linked:0};
+ const digest=createHash("sha256").update(JSON.stringify([input.kind,mode,prepared.data])).digest("hex");
+ const columns=prepared.columns;
+ if(!checkOnly && input.expectedDigest && input.expectedDigest!==digest)throw new Error("A planilha ou os vínculos mudaram desde a prévia. Valide o arquivo novamente.");
+ if(checkOnly||prepared.errorMessages.length) return {columns,digest,valid:!prepared.errorMessages.length,count:prepared.data.length,errors:prepared.errorMessages,preview:prepared.preview.slice(0,30),toCreate:prepared.toCreate,toUpdate:prepared.toUpdate,toLink:prepared.toLink,duplicateAudit:prepared.duplicateAudit,created:0,updated:0,linked:0};
  if(prepared.data.length!==expectedCount||(expectedUpdates!==undefined&&prepared.toUpdate!==expectedUpdates)||(expectedLinks!==undefined&&prepared.toLink!==expectedLinks))throw new Error("Os registros ou vínculos mudaram desde a prévia. Revise e confirme novamente.");
  const db=await getDb();if(!db)throw new Error("Banco indisponível.");
  // Todas as criações, relações e logs são uma operação ACID. Uma falha cancela todo o lote.
@@ -364,5 +371,5 @@ export async function importSpreadsheet(actorUserId:number,input:Input,expectedC
   }
   await tx.insert(adminAuditLogs).values({actorUserId,action:"IMPORTACAO_EM_LOTE",detail:`Planilha ${input.kind}: ${prepared.toCreate} novos, ${prepared.toUpdate} conteúdos atualizados, ${prepared.toLink} questões existentes reaproveitadas (${linked} novos vínculos). IDs canônicos preservados.`});
  });
- return {valid:true,count:prepared.data.length,errors:[],preview:prepared.preview.slice(0,30),toCreate:prepared.toCreate,toUpdate:prepared.toUpdate,toLink:prepared.toLink,duplicateAudit:prepared.duplicateAudit,created:prepared.toCreate,updated:prepared.toUpdate,linked};
+ return {columns,digest,valid:true,count:prepared.data.length,errors:[],preview:prepared.preview.slice(0,30),toCreate:prepared.toCreate,toUpdate:prepared.toUpdate,toLink:prepared.toLink,duplicateAudit:prepared.duplicateAudit,created:prepared.toCreate,updated:prepared.toUpdate,linked};
 }
