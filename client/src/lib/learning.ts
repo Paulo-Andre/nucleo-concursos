@@ -86,3 +86,31 @@ export function missionProgress(answers:AnswerRecord[],today:string) {
   }
   return {activeDays:days.size,count:ids.size};
 }
+
+// Alterna assuntos dentro dos filtros e só usa a última resposta de cada questão.
+export function adaptiveSession<T extends StudyItem>(questions:T[],answers:AnswerRecord[],count:number,now=Date.now()) {
+  const last = new Map<string,AnswerRecord>();
+  for (const answer of answers) {
+    const id=questionKey(answer.questionId);
+    const time=Date.parse(answer.answeredAt);
+    if(Number.isFinite(time) && time>=(last.has(id)?Date.parse(last.get(id)!.answeredAt):0)) last.set(id,answer);
+  }
+  const bank=new Map(questions.map(q=>[q.id,q]));
+  const groups=analyzeTopics([...bank.values()],answers,now).map(topic=>{
+    const target=topic.total<3 || topic.correct/topic.total<.6 ? 0 : topic.correct/topic.total<.85 ? 1 : 2;
+    const rank=(q:StudyItem)=>{
+      const answer=last.get(questionKey(q.id));
+      const level=["Fácil","Médio","Difícil"].indexOf(q.difficulty);
+      return (answer ? answer.correct ? 6 : 0 : 3)+Math.abs(Math.max(0,level)-target);
+    };
+    return topic.items.sort((a,b)=>rank(a)-rank(b));
+  });
+  const selected:T[]=[];
+  for(let round=0;selected.length<Math.min(count,bank.size,250);round++){
+    for(const group of groups){
+      if(group[round]) selected.push(bank.get(group[round].id)!);
+      if(selected.length>=Math.min(count,250)) break;
+    }
+  }
+  return selected;
+}

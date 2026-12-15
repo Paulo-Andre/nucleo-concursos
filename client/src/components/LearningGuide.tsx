@@ -3,7 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Award, BookOpen, ChevronRight, Target, Timer, Star } from "lucide-react";
 import { brazilStudyDayKey } from "@shared/brazilStudyDay";
-import { missionProgress, analyzeTopics, examDays, matchQuestions, planSession, questionKey, type Filters, type StudyItem } from "@/lib/learning";
+import { adaptiveSession, missionProgress, analyzeTopics, examDays, matchQuestions, planSession, questionKey, type Filters, type StudyItem } from "@/lib/learning";
 import type { StudyState } from "@/lib/studyEngine";
 
 type Context<T extends StudyItem> = {
@@ -164,7 +164,9 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
       <label><input type="checkbox" checked={onlyErrors} onChange={e=>setErrors(e.target.checked)}/> Última resposta incorreta</label>
       <label>Quantidade <select className="min-h-11 rounded-lg border bg-card px-3" value={count} onChange={e=>setCount(Number(e.target.value))}>{[1,5,10,20,30,60,120].map(n=><option key={n}>{n}</option>)}</select></label>
       <button disabled={!visible.length} className="action-button disabled:opacity-50" onClick={()=>start(visible.slice(0,count),true)}><Target size={17}/>Modo prova · {Math.min(count,visible.length)} {Math.min(count,visible.length)===1?"item":"itens"}</button>
+      <button disabled={!visible.length} className="ghost-button disabled:opacity-50" onClick={()=>start(adaptiveSession(visible,state.answers,count),true)}>Simulado adaptativo</button>
     </div>
+    <p className="text-sm text-muted-foreground">O simulado adaptativo usa os filtros escolhidos, intercala assuntos e prioriza erros e revisões. A dificuldade aumenta conforme o desempenho em questões distintas.</p>
     <details className="rounded-xl border p-4">
       <summary className="cursor-pointer font-semibold">Meus cadernos ({notebooks.length})</summary>
       <p className="mt-2 text-sm">Salve a seleção de até 2.500 questões na sua conta. Só aparecem itens disponíveis no curso.</p>

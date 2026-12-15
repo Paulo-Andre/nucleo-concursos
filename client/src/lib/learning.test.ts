@@ -46,3 +46,15 @@ describe("orientação por evidências do curso ativo", () => {
     expect(examDays("2026-02-31", "2026-01-31")).toBeNull();
   });
 });
+
+it("treino adaptativo recupera erros, intercala assuntos e ajusta dificuldade",async()=>{
+  const {adaptiveSession}=await import("./learning");
+  const bank=[{...questions[0],difficulty:"Difícil"},{...questions[1],difficulty:"Fácil"},
+    {...questions[2],subject:"Álgebra",difficulty:"Fácil"}, {...questions[3],difficulty:"Fácil"}];
+  const first=adaptiveSession(bank,[],4,now);
+  expect(first[0].difficulty).toBe("Fácil");
+  expect(first[0].subject).not.toBe(first[1].subject);
+  const remedial=adaptiveSession(bank,[{...answers[0],correct:false}],2,now);
+  expect(remedial[0].id).toBe(bank[0].id);
+  expect(new Set(remedial.map(q=>q.id)).size).toBe(2);
+});
