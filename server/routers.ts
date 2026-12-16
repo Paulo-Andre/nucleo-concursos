@@ -494,7 +494,12 @@ export const appRouter = router({
     dismissAlert: protectedProcedure.input(z.object({ alertId: entityIdSchema })).mutation(({ input, ctx }) => dismissPlatformAlertForUser(ctx.user.id, input.alertId)),
   }),
   admin: router({
-    users: adminProcedure.input(z.object({ search: z.string().trim().max(80).optional() })).query(({ input }) => listManagedUsers(input.search)),
+    users: adminProcedure.input(z.object({
+      search:z.string().trim().max(80).optional(),
+      role:z.enum(["user","admin"]).optional(),blocked:z.boolean().optional(),
+      limit:z.number().int().min(1).max(100).optional(),
+      offset:z.number().int().min(0).max(1000000).optional(),
+    })).query(({input})=>listManagedUsers(input.search,input)),
     stats: adminProcedure.query(() => getAdminStats()),
     courses: adminProcedure.query(() => listManagedCourses()),
     createCourse: adminProcedure.input(courseSchema).mutation(({ input, ctx }) => createManagedCourse(ctx.user.id, input)),

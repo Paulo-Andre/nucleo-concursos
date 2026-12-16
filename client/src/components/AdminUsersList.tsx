@@ -32,7 +32,7 @@ export function AdminUsersList<T extends ManagedUserRow>({ users, isLoading, isE
   const statusText = (user: ManagedUserRow) => user.isBlocked ? "Bloqueada" : "Ativa";
 
   return <>
-    <p className="mt-3 text-sm text-[#52716f]" role="status" aria-live="polite">{users.length} usuário{users.length === 1 ? "" : "s"} encontrado{users.length === 1 ? "" : "s"}</p>
+    <p className="mt-3 text-sm text-muted-foreground" role="status">{users.length} {users.length===1?"conta nesta página":"contas nesta página"}</p>
     <div className="mt-4 grid gap-3 md:hidden">
       {users.map(user => <article key={user.id} className={`rounded-xl border bg-white p-4 ${selectedUserId === user.id ? "border-[#0e5a70]" : "border-[#d8d0c4]"}`}>
         <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h4 className="break-words text-base font-bold text-[#173d4a]">{user.name}</h4><p className="mt-1 text-sm text-[#52716f]">@{user.username ?? "sem usuário"}{user.role === "admin" && " · Administrador"}</p></div><span className={`rounded-full border px-2 py-1 text-xs font-bold ${statusClass(user)}`}>{statusText(user)}</span></div>

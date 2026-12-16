@@ -1,6 +1,6 @@
 import { trpc } from "@/lib/trpc";
 import { useState, useEffect, useRef, type KeyboardEvent } from "react";
-import { ShieldCheck, X } from "lucide-react";
+import { Download, ShieldCheck, X } from "lucide-react";
 import { AdminCommercePanel } from "@/components/AdminCommercePanel";
 import { AdminBackupPanel } from "@/components/AdminBackupPanel";
 import { AdminLibraryPanel } from "@/components/AdminLibraryPanel";
@@ -28,13 +28,24 @@ export function RootManagementPanel({ activeSection, onSectionChange, onClose }:
   const matches = rootManagementGroups.map(group=>({...group, sections:group.sections.filter(section=>
     normalize([section.label, section.description, group.label].join(" ")).includes(normalize(search.trim()))
   )})).filter(group=>group.sections.length);
+  const summary=stats.data?{Contas:stats.data.users,Bloqueadas:stats.data.blocked,Respostas:stats.data.answers,Simulados:stats.data.simulations}:null;
+  function downloadReport(){
+    if(!summary)return;
+    const rows=["Indicador;Total",...Object.entries(summary).map(([label,total])=>label+";"+total)];
+    const file=new Blob(["\uFEFF"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(file);a.download="indicadores-nucleo-"+new Date().toISOString().slice(0,10)+".csv";
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
   const active = rootManagementSections.find(section => section.id === activeSection) ?? rootManagementSections[0];
   const dialogRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.focus();
-    return () => previousFocus?.focus();
+    const previousOverflow=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    return () => {document.body.style.overflow=previousOverflow;previousFocus?.focus();};
   }, []);
 
   const handleDialogKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -45,7 +56,7 @@ export function RootManagementPanel({ activeSection, onSectionChange, onClose }:
     }
     if (event.key !== "Tab" || !dialogRef.current) return;
     const focusable = Array.from(
-      dialogRef.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')
+      dialogRef.current.querySelectorAll<HTMLElement>('a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')
     ).filter(element => element.getClientRects().length > 0 && !element.closest('[aria-hidden="true"]'));
     if (!focusable.length) {
       event.preventDefault();
@@ -73,7 +84,7 @@ export function RootManagementPanel({ activeSection, onSectionChange, onClose }:
         aria-modal="true"
         aria-labelledby="root-management-title"
         aria-describedby="root-management-description"
-        className="mx-auto flex h-full w-full max-w-[1540px] flex-col overflow-hidden bg-[#fffdf8] shadow-2xl outline-none sm:h-[calc(100vh-1.5rem)] sm:rounded-[1.4rem] sm:border sm:border-[#274a54] lg:flex-row"
+        className="nc-admin mx-auto flex h-full w-full max-w-[1540px] flex-col overflow-hidden bg-[#fffdf8] shadow-2xl outline-none sm:h-[calc(100vh-1.5rem)] sm:rounded-[1.4rem] sm:border sm:border-[#274a54] lg:flex-row"
       >
         <aside className="shrink-0 border-b border-[#355762] bg-[#0c2142] text-white lg:flex lg:w-64 lg:flex-col lg:border-b-0 lg:border-r">
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-4 py-3 lg:p-5">
@@ -91,10 +102,6 @@ export function RootManagementPanel({ activeSection, onSectionChange, onClose }:
             </select>
           </div>
           <div className="hidden space-y-3 px-4 pt-4 lg:block">
-            {stats.data && <dl className="grid grid-cols-2 gap-2 text-xs text-slate-200">
-              {Object.entries({Contas:stats.data.users, Bloqueadas:stats.data.blocked, Respostas:stats.data.answers, Simulados:stats.data.simulations}).map(([label,total])=>
-                <div key={label} className="rounded-xl border border-white/15 p-2"><dt>{label}</dt><dd className="text-lg font-bold text-white">{total}</dd></div>)}
-            </dl>}
             <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Buscar área administrativa" placeholder="Buscar área" className="filter-control"/>
             {!matches.length && <p role="status" className="text-sm">Nenhuma área encontrada.</p>}
           </div>
@@ -120,8 +127,14 @@ export function RootManagementPanel({ activeSection, onSectionChange, onClose }:
             <button type="button" onClick={onClose} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-white/25 px-4 text-sm font-bold text-white transition-colors hover:bg-white/10">Fechar administração</button>
           </div>
         </aside>
-        <div className="relative min-h-0 flex-1 bg-background" aria-label={`Área: ${active.label}`}>
-          <div className="root-management-embedded h-full">
+        <div className="nc-admin-main relative min-h-0 flex-1 bg-background" aria-label={`Área: ${active.label}`}>
+          <div className="nc-summary">
+            <div className="nc-location"><span>{active.group}</span><strong>{active.label}</strong></div>
+            {summary&&<dl>{Object.entries(summary).map(([name,total])=><div key={name}><dt>{name}</dt><dd>{total.toLocaleString("pt-BR")}</dd></div>)}</dl>}
+            {stats.isError&&<button type="button" className="ghost-button" onClick={()=>void stats.refetch()}>Tentar atualizar indicadores</button>}
+            <button type="button" disabled={!summary} onClick={downloadReport} className="ghost-button" aria-label="Baixar relatório de indicadores"><Download size={17}/>CSV</button>
+          </div>
+          <div className="root-management-embedded relative min-h-0 flex-1">
             {activeSection === "business" && <AdminCommercePanel embedded />}
             {activeSection === "students" && <AdminPanel embedded mode="students" />}
             {activeSection === "courses" && <CourseCatalogManagementPanel />}

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { formatAccessError } from "@/lib/accessErrorMessages";
 
 type AccessMode = "login" | "register" | "forgot" | "reset";
-type AccessGateProps = { onAuthenticated: (hadActiveSession: boolean) => void; initialMode?: AccessMode; onBackToStorefront?: () => void; onGoHome?: () => void; onViewPackages?: () => void; selectedPlanPending?: boolean };
+type AccessGateProps = {identity?:{brandName?:string|null;logoUrl?:string|null;brandTagline?:string|null}; onAuthenticated: (hadActiveSession: boolean) => void; initialMode?: AccessMode; onBackToStorefront?: () => void; onGoHome?: () => void; onViewPackages?: () => void; selectedPlanPending?: boolean };
 
 function formatCpfInput(value: string) {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -25,7 +25,7 @@ function hasValidCpfDigits(value: string) {
   return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10]);
 }
 
-export default function AccessGate({ onAuthenticated, initialMode = "login", onBackToStorefront, onGoHome, onViewPackages, selectedPlanPending = false }: AccessGateProps) {
+export default function AccessGate({ identity,onAuthenticated, initialMode = "login", onBackToStorefront, onGoHome, onViewPackages, selectedPlanPending = false }: AccessGateProps) {
   const [mode, setMode] = useState<AccessMode>(initialMode);
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<"success" | "error" | null>(null);
@@ -71,10 +71,10 @@ export default function AccessGate({ onAuthenticated, initialMode = "login", onB
     }
   }
 
-  return <main className="min-h-screen bg-background px-3 py-0 text-foreground sm:grid sm:place-items-center sm:px-4 sm:py-8">
+  return <main className="nc-login min-h-screen bg-background px-3 py-0 text-foreground sm:grid sm:place-items-center sm:px-4 sm:py-8">
     <section className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-card shadow-[0_22px_70px_rgba(21,45,56,0.16)] md:grid-cols-[0.92fr_1.08fr]">
       <div className="min-w-0 bg-[#0c2142] p-6 text-[#fffdf7] sm:p-12">
-        <div className="mb-10 flex min-w-0 items-center gap-3 sm:mb-16"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e8e4d9] text-[#0e5a70]"><ShieldCheck className="h-6 w-6" /></div><div className="min-w-0"><p className="font-display text-lg font-extrabold">NÚCLEO <span className="text-[#82cfbf]">CONCURSOS</span></p><p className="text-[9px] font-bold tracking-[0.15em] text-[#8fa7ae] sm:tracking-[0.22em]">PREPARO MULTIDISCIPLINAR</p></div></div>
+        <div className="mb-10 flex min-w-0 items-center gap-3 sm:mb-16"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e8e4d9] text-[#0e5a70]"><img src={identity?.logoUrl||"/favicon.svg"} className="h-full w-full rounded-xl object-contain" alt=""/></div><div className="min-w-0"><p className="font-display text-lg font-extrabold">{identity?.brandName||"Núcleo Concursos"}</p><p className="text-[9px] font-bold tracking-[0.15em] text-[#8fa7ae] sm:tracking-[0.22em]">{identity?.brandTagline||"Preparo multidisciplinar"}</p></div></div>
         <p className="text-[10px] font-bold tracking-[0.2em] text-[#8ad2c3]">ACESSO INDIVIDUAL · PRIVADO</p>
         <h1 className="font-display mt-4 break-words text-[clamp(2rem,9vw,2.5rem)] font-extrabold leading-[1.08] sm:text-5xl">Seu estudo começa aqui.</h1>
         <p className="mt-6 max-w-sm text-sm leading-7 text-[#c7d8d8]">Acesse seus cursos e acompanhe suas atividades e seu progresso em um só lugar.</p>

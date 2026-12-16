@@ -151,7 +151,7 @@ export default function Home() {
     return <CourseMarketplace onChoosePlan={openPlan} onBack={() => { window.location.assign(isAuthenticated ? "/" : "/"); }} />;
   }
   if (!isAuthenticated) {
-    if (accessMode) return <AccessGate initialMode={accessMode} selectedPlanPending={Boolean(pendingPlanId)} onGoHome={goToStorefrontHome} onViewPackages={goToStorefrontPackages} onBackToStorefront={goToStorefrontHome} onAuthenticated={(hadActiveSession) => { if (hadActiveSession) window.sessionStorage.setItem("nucleo-session-replaced-notice", "1"); window.location.reload(); }} />;
+    if (accessMode) return <AccessGate identity={identity.data} initialMode={accessMode} selectedPlanPending={Boolean(pendingPlanId)} onGoHome={goToStorefrontHome} onViewPackages={goToStorefrontPackages} onBackToStorefront={goToStorefrontHome} onAuthenticated={(hadActiveSession) => { if (hadActiveSession) window.sessionStorage.setItem("nucleo-session-replaced-notice", "1"); window.location.reload(); }} />;
     return <PublicStorefront onLogin={() => setAccessMode("login")} onChoosePlan={startPlanAcquisition} />;
   }
 
@@ -280,11 +280,11 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
   }, [sessionReplacementNotice]);
 
   const privateState = trpc.study.state.useQuery(undefined, { enabled: hasConfirmedCourseAccess, refetchOnWindowFocus: false });
-  const centralQuestionsQuery = trpc.study.questions.list.useQuery(undefined, { enabled: hasConfirmedCourseAccess, refetchOnWindowFocus: true, refetchInterval: 30000, refetchOnMount: "always" });
-  const dailyCheckQuery = trpc.study.dailyCheck.useQuery({ courseId: effectiveContestId }, { enabled: user.role !== "admin" && permittedContestIds.includes(effectiveContestId), refetchOnWindowFocus: true, refetchInterval: 30000, refetchOnMount: "always" });
+  const centralQuestionsQuery = trpc.study.questions.list.useQuery(undefined, { enabled: hasConfirmedCourseAccess, refetchOnWindowFocus: true, refetchInterval: 60000, refetchOnMount: "always" });
+  const dailyCheckQuery = trpc.study.dailyCheck.useQuery({ courseId: effectiveContestId }, { enabled: user.role !== "admin" && permittedContestIds.includes(effectiveContestId), refetchOnWindowFocus: true, refetchInterval: 60000, refetchOnMount: "always" });
   const personalReviewsQuery = trpc.study.review.list.useQuery(undefined, { enabled: hasConfirmedCourseAccess && !tutorialCourse, refetchOnWindowFocus: false });
   const canUseActiveCourse = hasConfirmedCourseAccess && Boolean(activeCourse) && (user.role === "admin" || permittedContestIds.includes(effectiveContestId));
-  const contentProgressQuery = trpc.study.contentProgress.get.useQuery({ courseId: effectiveContestId }, { enabled: canUseActiveCourse, refetchOnWindowFocus: true, refetchInterval: 30000 });
+  const contentProgressQuery = trpc.study.contentProgress.get.useQuery({ courseId: effectiveContestId }, { enabled: canUseActiveCourse, refetchOnWindowFocus: true, refetchInterval: 60000 });
   const roadmapQuery = trpc.study.roadmap.list.useQuery({ courseId: effectiveContestId }, { enabled: canUseActiveCourse, refetchOnWindowFocus: false });
   const personalCompetitionScoreQuery = trpc.competition.myScore.useQuery({}, { enabled: canUseActiveCourse && !tutorialCourse, refetchOnWindowFocus: false });
   const answerMutation = trpc.study.answer.useMutation();
@@ -533,7 +533,7 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
       <aside data-compact={compact} id="study-navigation" aria-label="Navegação principal" style={{ backgroundColor: brand.primaryColor, "--nc-nav-ink":readable(brand.primaryColor,"#e2ecfe"), "--nc-nav-muted":readable(brand.primaryColor,"#a9bedb") } as React.CSSProperties} className={`fixed inset-y-0 left-0 z-40 flex w-[min(20rem,86vw)] flex-col overflow-y-auto overscroll-contain border-r border-white/10 px-4 py-5 shadow-[18px_0_42px_rgba(5,20,28,0.42)] transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-[272px] lg:translate-x-0 lg:px-4 lg:py-6 lg:shadow-none ${menuOpen ? "visible translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
         <div className="mb-4 flex shrink-0 items-center gap-3 px-2">
           <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/20 text-white lg:hidden" onClick={() => { setMenuOpen(false); menuTriggerRef.current?.focus(); }} aria-label="Fechar menu de navegação"><X className="h-5 w-5" aria-hidden="true" /></button>
-          <div style={{ backgroundColor: brand.cardColor, color: brand.iconColor }} className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl" role="img" aria-label={`Logo ${brand.brandName}`}>{brand.logoUrl ? <img src={brand.logoUrl} alt="" className="h-full w-full object-contain" /> : <ShieldCheck className="h-6 w-6" />}</div>
+          <div style={{ backgroundColor: brand.cardColor, color: brand.iconColor }} className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl" role="img" aria-label={`Logo ${brand.brandName}`}>{brand.logoUrl ? <img src={brand.logoUrl} alt="" className="h-full w-full object-contain" /> : <img src="/favicon.svg" alt="" className="h-full w-full" />}</div>
           <div className="min-w-0"><p style={{ color: brand.heroTextColor }} className="font-display truncate text-lg font-extrabold tracking-tight">{brand.brandName}</p><p style={{ color: brand.heroMutedTextColor }} className="truncate text-[9px] font-bold tracking-[0.16em] sm:tracking-[0.22em]">{brand.brandTagline}</p></div>
         </div>
           <div className="mb-5 border-y border-white/10 px-3 py-3"><p className="text-[9px] font-bold tracking-[0.2em] text-[#8faeb5]">CURSO ATUAL</p><p className="font-display mt-1 text-sm font-bold text-white">{activeCourseRole}</p></div>

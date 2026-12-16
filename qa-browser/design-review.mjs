@@ -35,17 +35,36 @@ test("revisão visual da jornada de estudo",async({page},info)=>{
  await page.locator('input[type="password"]').fill(process.env.ROOT_INITIAL_PASSWORD);
  await button("Entrar na plataforma").click();
  await expect(page.getByRole("heading",{name:"Seu estudo de hoje"})).toBeVisible({timeout:16000});
+ if(await button("Fechar aviso").isVisible())await button("Fechar aviso").click();
  await audit("painel");
  await nav("Biblioteca");
  await expect(page.getByRole("button",{name:/Abrir aula LP-01/}).first()).toBeVisible();
  await audit("biblioteca");
  await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
- await page.waitForTimeout(500);
+ await expect(page.locator(".lesson-article").first()).toBeVisible({timeout:12000});
  await audit("aula");
  await page.reload();
  await expect(button("Abrir navegação").or(page.locator("#study-navigation")).first()).toBeAttached();
  for(const [name,file] of [["Banco de questões","questoes"],["Mapa de domínio","dominio"],["Plano de estudos","agenda"],["Treinador de erros","treinador"],["Simulados","simulados"],["Histórico","historico"],["Radar de Edital Vivo","edital"],["Gestão ROOT","gestao"]]){
-   await nav(name); await audit(file,!["agenda","historico"].includes(file));
+   await nav(name); await audit(file);
+   if(file==="dominio"){
+     if(mobile)await button("Abrir navegação").click();
+     await button("Alternar tema").click();
+     if(mobile)await page.keyboard.press("Escape");
+     await audit("escuro");
+     if(mobile)await button("Abrir navegação").click();
+     await button("Alternar tema").click();
+     if(mobile)await page.keyboard.press("Escape");
+   }
  }
+ if(mobile)await page.locator("#root-section-select").selectOption("students");
+ else await page.getByRole("button",{name:/^Usuários/}).first().click();
+ await expect(page.getByText("Usuários registrados").first()).toBeVisible();
+ await audit("usuarios");
+ await button("Fechar administração").click();
+ await nav("Configurações");
+ await audit("perfil");
+ await page.keyboard.press("Escape");
+ await expect(button("Fechar perfil")).toHaveCount(0);
  expect(errors).toEqual([]);
 });

@@ -1620,7 +1620,9 @@ export async function deleteNoteByScope(userId: number, moduleId: string) {
   await db.delete(studyNotes).where(and(eq(studyNotes.userId, userId), eq(studyNotes.moduleId, moduleId)));
 }
 
-export async function listManagedUsers(search?: string) {
+export async function listManagedUsers(search?: string,filters:{
+  role?:"admin"|"user";blocked?:boolean;offset?:number;limit?:number;
+}={}) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
   const term = search?.trim().toLowerCase();
@@ -1628,8 +1630,14 @@ export async function listManagedUsers(search?: string) {
     id: users.id, name: users.name, username: users.username, email: users.email, cpf: users.cpf, role: users.role,
     isBlocked: users.isBlocked, createdAt: users.createdAt, lastSignedIn: users.lastSignedIn,
   }).from(users);
-  if (!term) return query.orderBy(desc(users.createdAt)).limit(100);
-  return query.where(or(like(users.name, `%${term}%`), like(users.username, `%${term}%`), like(users.email, `%${term}%`), like(users.cpf, `%${term.replace(/\D/g, "")}%`))).orderBy(desc(users.createdAt)).limit(100);
+  const digits=term?.replace(/\D/g,"");
+  const text=term?.replace(/[\\%_]/g,"\\$&");
+  return query.where(and(
+    filters.role?eq(users.role,filters.role):undefined,
+    filters.blocked===undefined?undefined:eq(users.isBlocked,filters.blocked),
+    text?or(like(users.name,`%${text}%`),like(users.username,`%${text}%`),like(users.email,`%${text}%`),
+      digits && /^[0-9. -]+$/.test(term!) ? like(users.cpf,`%${digits}%`):undefined):undefined
+  )).orderBy(desc(users.createdAt),desc(users.id)).limit(filters.limit??100).offset(filters.offset??0);
 }
 
 export async function getAdminStats() {

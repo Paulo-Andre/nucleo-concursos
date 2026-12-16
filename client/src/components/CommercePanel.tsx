@@ -1,3 +1,4 @@
+import {useModalFocus} from "@/lib/useModalFocus";
 import { useMemo, useState } from "react";
 import { Check, Clock3, CreditCard, Loader2, ShieldCheck, ShoppingBag, TicketPercent, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -11,6 +12,7 @@ function formatCurrency(cents: number) {
 }
 
 export function CommercePanel({ onClose, initialPlanId }: { onClose: () => void; initialPlanId?: string | null }) {
+  const dialog=useModalFocus(onClose);
   const [couponCode, setCouponCode] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [noticeTone, setNoticeTone] = useState<"success" | "error">("success");
@@ -49,7 +51,7 @@ export function CommercePanel({ onClose, initialPlanId }: { onClose: () => void;
   };
 
   return <div className="fixed inset-0 z-[70] grid place-items-center bg-[#152d38]/60 p-3 backdrop-blur-sm">
-    <section role="dialog" aria-modal="true" aria-labelledby="commerce-title" className="max-h-[94vh] w-full max-w-6xl overflow-y-auto rounded-[1.4rem] border border-[#c5dad5] bg-[#fffdf8] shadow-2xl">
+    <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="commerce-title" className="max-h-[94vh] w-full max-w-6xl overflow-y-auto rounded-[1.4rem] border border-[#c5dad5] bg-[#fffdf8] shadow-2xl">
       <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#e6ded1] bg-[#fffdf8]/95 p-5 backdrop-blur sm:p-7">
         <div className="min-w-0"><p className="eyebrow">COMPRAR CURSOS</p><h2 id="commerce-title" className="font-display mt-1 text-xl font-bold text-[#173d4a] sm:text-2xl">Planos Núcleo Concursos</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-[#52716f]">Escolha um curso avulso ou uma assinatura. As matrículas são liberadas somente após confirmação registrada do pagamento.</p></div>
         <button onClick={onClose} aria-label="Fechar planos" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#d8d0c1] text-[#315a5d]"><X className="h-5 w-5" /></button>

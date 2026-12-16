@@ -207,3 +207,88 @@ html {scroll-padding-block:5.5rem}
 }
 @media(max-width:365px){.nc-reader>nav button{flex-direction:column;font-size:.7rem;gap:.1rem}.nc-reader>footer small{display:none}}
 @media(max-height:520px){.nc-reader>nav{display:flex;flex-wrap:nowrap;overflow:auto;justify-content:start}.nc-reader>header .nc-caption{display:none}.nc-reader>footer,.nc-reader>header{padding-block:.15rem}}
+
+/* Vitrine, acesso e conta */
+.nc-store>section:first-child {isolation:isolate}
+.nc-store>section:first-child:after {position:absolute;content:"";inset:0;pointer-events:none;z-index:-1;opacity:.13;background-image:linear-gradient(90deg,currentColor 1px,transparent 1px),linear-gradient(currentColor 1px,transparent 1px);background-size:4.5rem 4.5rem;mask-image:linear-gradient(100deg, transparent 33%,#000)}
+.nc-store header {min-height:5rem}
+.nc-store header>:last-child {min-height:2.75rem;padding-inline:1.2rem}
+.nc-store .nc-intro {padding-block:clamp(2.4rem,6vw,5.9rem);gap:clamp(2rem,6vw,5rem)}
+.nc-store .nc-intro h1 {font-size:clamp(2.35rem,4.8vw,4.65rem);text-wrap:balance;line-height:1.06;letter-spacing:-.05em}
+.nc-store .nc-routine {border-radius:1.45rem;box-shadow:0 18px 48px #040f281f;padding:clamp(1.3rem,3vw,2.3rem)}
+.nc-routine li {position:relative;align-items:flex-start}
+.nc-routine li>span {width:2.8rem;height:2.8rem;font-size:.88rem;border-radius:1rem}
+.nc-routine li:not(:last-child):after {position:absolute;content:"";left:1.4rem;top:3rem;bottom:-1.05rem;border-left:1px dashed currentColor;opacity:.3}
+.nc-routine li h2{font-size:1.15rem}
+.nc-routine li p{line-height:1.55}
+.nc-login>section>div:first-child {background:linear-gradient(145deg,#0b2147,#123e6c 72%,#0d535d);color:white}
+.nc-login>section>div:first-child h1{color:white;letter-spacing:-.04em}
+.nc-login input {min-height:3rem}
+.nc-workspace :is([aria-labelledby=perfil-titulo],[aria-labelledby=commerce-title]) {color:var(--foreground);background:var(--card);border-color:var(--nc-line)}
+.nc-workspace :is([aria-labelledby=perfil-titulo],[aria-labelledby=commerce-title])>header {background:var(--card);border-color:var(--nc-line);z-index:2}
+.nc-workspace :is([aria-labelledby=perfil-titulo],[aria-labelledby=commerce-title])>header h2{color:var(--foreground);font-size:1.4rem}
+@media(max-width:767px){
+  .nc-login>section>div:first-child{padding:1rem 1.35rem}
+  .nc-login>section>div:first-child>div:first-child {margin-bottom:0}
+  .nc-login>section>div:first-child>p,.nc-login>section>div:first-child h1+ p+div {display:none}
+  .nc-login>section>div:first-child h1 {font-size:1.25rem;margin-top:.75rem}
+  .nc-store header>:last-child {padding:.55rem .7rem}
+  .nc-workspace :is([aria-labelledby=perfil-titulo],[aria-labelledby=commerce-title]) {max-height:96dvh}
+}
+
+/* Centro de gestão */
+.nc-admin-main {display:flex;flex-direction:column;min-width:0}
+.nc-summary {display:flex;align-items:center;gap:1rem;justify-content:space-between;padding:.95rem 1.6rem;background:var(--card);border-bottom:1px solid var(--nc-line)}
+.nc-summary dl {display:flex;gap:clamp(.9rem,2.2vw,2rem)}
+.nc-summary dt,.nc-location span {font-size:.74rem;font-weight:600;color:var(--muted-foreground)}
+.nc-summary dd,.nc-location strong {display:block;font-weight:700;font-size:1.05rem;line-height:1.3}
+.nc-summary dd {font-variant-numeric:tabular-nums}
+.nc-location strong {color:var(--primary)}
+.nc-admin>aside {min-height:0;overflow-y:auto;scrollbar-width:thin}
+.nc-admin>aside nav button {min-height:3.5rem;border-radius:.8rem}
+.nc-admin>aside nav button[aria-current] {background:var(--nc-action);color:white}
+.nc-admin>aside nav button[aria-current] span {color:white}
+.nc-admin>aside nav button[aria-current] svg {color:#acffec}
+.nc-admin>aside input {color:var(--foreground)}
+.nc-admin .root-management-embedded>div,.nc-admin [aria-labelledby=commerce-admin-title] {background:var(--background);color:var(--foreground)}
+.nc-admin .root-management-embedded header {background:var(--card);border-color:var(--nc-line);padding:1.25rem var(--nc-pad)}
+.nc-admin .root-management-embedded header h2 {letter-spacing:-.03em;color:var(--foreground)}
+.nc-admin .root-management-embedded :where(section,article,fieldset) {min-width:0}
+.nc-admin .root-management-embedded section.rounded-2xl,.nc-metrics {color:var(--foreground);background:var(--card);border-color:var(--nc-line);box-shadow:var(--nc-shadow)}
+.nc-admin .nc-metric {background:var(--background);border:none;border-top:3px solid var(--primary);padding:1rem}
+.nc-admin .nc-metric:nth-child(2n){border-top-color:var(--nc-success)}
+.nc-metric p:first-child {color:var(--muted-foreground);letter-spacing:.035em;font-size:.7rem}
+.nc-metric p:last-child{font-weight:700;color:var(--foreground)}
+.nc-admin-tools,.nc-pages{display:flex;align-items:end;gap:.8rem;flex-wrap:wrap;margin-top:1.25rem}
+.nc-admin-tools label{font-size:.78rem;font-weight:600;min-width:0;flex:1 0 8rem}
+.nc-admin-tools select{display:block;width:100%;padding:0 .5rem;border:1px solid;margin-top:.35rem;font-size:.875rem}
+.nc-pages {justify-content:space-between;align-items:center;font-size:.85rem}
+.nc-admin :is(td,th){padding-block:.9rem;border-color:var(--nc-line)}
+.nc-admin table th {font-size:.8rem;background:var(--secondary);color:var(--secondary-foreground)}
+.nc-admin table td {color:var(--foreground);background:var(--card)}
+.nc-admin table tbody tr:nth-child(even) td{background:var(--background)}
+@media(max-width:1220px){.nc-admin .nc-metrics>div.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1023px){
+ .nc-admin {height:100dvh;max-height:100%}
+ .nc-admin>aside {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.2rem}
+ .nc-admin>aside>div:first-child {border:0;padding:.55rem 1rem;flex:1}
+ .nc-admin>aside>div:nth-child(2){padding:.5rem .85rem;flex:1}
+ .nc-admin>aside #root-section-select {min-width:0}
+ .nc-admin>aside h2 {font-size:1rem}
+ .nc-summary {padding:.65rem 1rem}
+ .nc-admin .root-management-embedded header{position:static}
+}
+@media(max-width:620px) {
+ .nc-summary dl{display:none}
+ .nc-summary{padding:.4rem 1rem}
+ .nc-location span,.nc-admin>aside>div:first-child>div>div:first-child{display:none}
+ .nc-admin>aside>div:first-child{flex-basis:100%;padding:.2rem .85rem}
+ .nc-admin>aside>div:nth-child(2){padding:.15rem .85rem .5rem}
+ .nc-admin>aside label[for=root-section-select]{position:absolute;clip-path:inset(50%)}
+ .nc-admin .nc-metrics>div.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nc-admin .nc-metrics {padding:.85rem}
+ .nc-admin .nc-metric {padding:.7rem}
+ .nc-admin .nc-metric p:last-child{font-size:1rem}
+ .nc-admin .root-management-embedded header {padding:1rem}
+ .nc-pages .ghost-button {padding-inline:.65rem}
+}

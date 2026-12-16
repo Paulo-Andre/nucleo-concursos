@@ -27,7 +27,19 @@ export function AdminPanel({ onClose, embedded = false, mode = "all" }: { onClos
   const [messageTone, setMessageTone] = useState<"success" | "error">("success");
   const reportSuccess = (text: string) => { setMessageTone("success"); setMessage(text); };
   const reportError = (text: string) => { setMessageTone("error"); setMessage(text); };
-  const usersQuery = trpc.admin.users.useQuery({ search: search || undefined });
+  const [page,setPage]=useState(0);
+  const [term,setTerm]=useState("");
+  const [profile,setProfile]=useState<""|"user"|"admin">("");
+  const [access,setAccess]=useState("");
+  const pageSize=12;
+  useEffect(()=>{
+    const delay=setTimeout(()=>{setTerm(search.trim());setPage(0);},250);
+    return ()=>clearTimeout(delay);
+  },[search]);
+  const usersQuery=trpc.admin.users.useQuery({
+    search:term||undefined,offset:page*pageSize,limit:pageSize+1,
+    role:profile||undefined,blocked:access===""?undefined:access==="blocked"
+  },{enabled: mode!=="courses",refetchOnWindowFocus:false});
   const coursesQuery = trpc.admin.courses.useQuery();
   const statsQuery = trpc.admin.stats.useQuery();
   const auditQuery = trpc.admin.auditLogs.useQuery();
@@ -70,8 +82,22 @@ export function AdminPanel({ onClose, embedded = false, mode = "all" }: { onClos
       <div className={`grid min-h-0 flex-1 ${showStudents ? "lg:grid-cols-[1.45fr_.9fr]" : "grid-cols-1"}`}>
         <div className="min-h-0 overflow-y-auto p-5 sm:p-6">{showStudents && <div className="grid gap-3 sm:grid-cols-3">{[{ label: "CONTAS", value: statsQuery.data?.users ?? "—", icon: UsersRound }, { label: "ATIVAS", value: statsQuery.data ? statsQuery.data.users - statsQuery.data.blocked : "—", icon: CheckCircle2 }, { label: "BLOQUEADAS", value: statsQuery.data?.blocked ?? "—", icon: Ban }].map(item => <div key={item.label} className="border border-[#d7cfc1] bg-[#fffdf8] p-4"><item.icon className="h-4 w-4 text-[#0e5a70]"/><p className="mt-3 text-[10px] font-bold tracking-wider text-[#6c7c7f]">{item.label}</p><p className="font-display mt-1 text-2xl font-extrabold text-[#183542]">{item.value}</p></div>)}</div>}
           {showCourses && <CourseCatalog courses={courses} pending={pending} onCreate={input => createCourse.mutateAsync(input)} onUpdate={(courseId, data) => updateCourse.mutateAsync({ courseId, data })} onUpload={async input => (await uploadCourseCover.mutateAsync(input)).url} onSetActive={(courseId, isActive) => setCourseActive.mutate({ courseId, isActive })} onDelete={(courseId, confirmation) => deleteCourse.mutate({ courseId, confirmation })} />}
-          {showStudents && <><div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="eyebrow">CADASTROS</p><h3 className="font-display mt-1 text-xl font-bold text-[#173d4a]">Usuários registrados</h3></div><label className="block min-w-0 text-sm font-semibold text-[#254751] sm:w-72">Pesquisar usuários<span className="relative mt-1.5 block"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6e8589]"/><Input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Nome, usuário ou e-mail" className="h-11 w-full border-[#cfc7ba] bg-white pl-9" /></span></label></div>
-          <AdminUsersList users={usersQuery.data ?? []} isLoading={usersQuery.isLoading} isError={usersQuery.isError} search={search} selectedUserId={selected?.id} onChoose={chooseUser} onClearSearch={() => setSearch("")} onRetry={() => void usersQuery.refetch()} />
+          {showStudents && <><div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="eyebrow">CADASTROS</p><h3 className="font-display mt-1 text-xl font-bold text-[#173d4a]">Usuários registrados</h3></div><label className="block min-w-0 text-sm font-semibold text-[#254751] sm:w-72">Pesquisar usuários<span className="relative mt-1.5 block"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6e8589]"/><Input type="search" maxLength={80} value={search} onChange={event => setSearch(event.target.value)} placeholder="Nome, usuário ou e-mail" className="h-11 w-full border-[#cfc7ba] bg-white pl-9" /></span></label></div>
+          <div className="nc-admin-tools">
+            <label>Perfil<select value={profile} onChange={e=>{setPage(0);setProfile(e.target.value as typeof profile);}}>
+              <option value="">Todos os perfis</option><option value="user">Alunos</option><option value="admin">Administradores</option>
+            </select></label>
+            <label>Situação<select value={access} onChange={e=>{setPage(0);setAccess(e.target.value);}}>
+              <option value="">Todas as contas</option><option value="active">Ativas</option><option value="blocked">Bloqueadas</option>
+            </select></label>
+            <button type="button" className="ghost-button" onClick={()=>{setAccess("");setProfile("");setSearch("");setPage(0);}}>Limpar filtros</button>
+          </div>
+          <AdminUsersList users={usersQuery.data?.slice(0,pageSize) ?? []} isLoading={usersQuery.isLoading} isError={usersQuery.isError} search={search} selectedUserId={selected?.id} onChoose={chooseUser} onClearSearch={() => setSearch("")} onRetry={() => void usersQuery.refetch()} />
+          <nav className="nc-pages" aria-label="Páginas de usuários">
+            <button type="button" className="ghost-button" disabled={!page || usersQuery.isLoading} onClick={()=>setPage(page-1)}>Anterior</button>
+            <span aria-live="polite">Página {page+1}</span>
+            <button type="button" className="ghost-button" disabled={(usersQuery.data?.length??0)<=pageSize} onClick={()=>setPage(page+1)}>Próxima</button>
+          </nav>
           </>}</div>
         {showStudents && <aside id="admin-user-details" className="min-h-0 scroll-mt-4 overflow-y-auto border-t border-[#d8d0c4] bg-[#f5f1e8] p-5 lg:border-l lg:border-t-0"><div className="flex items-center gap-2"><ShieldAlert className="h-4 w-4 text-[#a36b23]"/><p className="eyebrow">AÇÃO CONTROLADA</p></div>{selected ? <ManagedAccount key={selected.id} user={selected} courses={courses} enrollments={enrollmentsQuery.data ?? []} pending={pending} onUpdate={profile => update.mutate({ userId: selected.id, profile })} onReset={(newPassword, confirmation) => reset.mutateAsync({ userId: selected.id, newPassword, confirmation })} onBlock={() => block.mutate({ userId: selected.id, isBlocked: !selected.isBlocked })} onDelete={confirmation => remove.mutate({ userId: selected.id, confirmation })} onGrant={input => grant.mutate({ ...input, userId: selected.id })} onRevoke={courseId => revoke.mutate({ userId: selected.id, courseId })} /> : <div className="mt-5 border border-dashed border-[#b9b0a2] p-5 text-sm leading-6 text-[#66777a]"><UserCog className="mb-3 h-5 w-5 text-[#0e5a70]"/>Selecione um usuário para editar dados, redefinir senha, bloquear, remover a conta ou administrar seus cursos.</div>}<AuditTrail logs={auditQuery.data ?? []} />{message && <p role={messageTone === "error" ? "alert" : "status"} className={`mt-5 rounded-lg border p-4 text-sm font-semibold leading-6 ${messageTone === "error" ? "border-[#d7a8a0] bg-[#fff5f2] text-[#953e38]" : "border-[#b9d6cb] bg-[#edf8f4] text-[#17644e]"}`}>{message}</p>}</aside>}
       </div>
