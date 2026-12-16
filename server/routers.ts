@@ -1,3 +1,4 @@
+import { safeIcon } from "../shared/brand";
 import { createNotebook, listNotebooks, notebookSchema } from "./notebooks";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -523,6 +524,7 @@ export const appRouter = router({
     settings: router({
       get: adminProcedure.query(() => import("./db").then(({ getPlatformGeneralSettings }) => getPlatformGeneralSettings())),
       save: adminProcedure.input(z.object({
+        faviconUrl: z.string().trim().max(1000).refine(value=>!value||safeIcon(value),"Informe um ícone HTTPS sem credenciais.").optional(),
         logoUrl: z.string().trim().url("Informe um link de logo válido.").max(1000).optional().or(z.literal("")),
         brandName: z.string().trim().min(2, "Informe o nome da marca.").max(120),
         brandTagline: z.string().trim().max(180),

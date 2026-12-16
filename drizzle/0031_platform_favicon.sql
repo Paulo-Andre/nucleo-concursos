@@ -1,0 +1,1 @@
+ALTER TABLE `platformGeneralSettings` ADD `faviconUrl` varchar(1000);

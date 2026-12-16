@@ -218,6 +218,13 @@
       "when": 1797360478667,
       "tag": "0030_question_passage",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1797416718856,
+      "tag": "0031_platform_favicon",
+      "breakpoints": true
     }
   ]
 }

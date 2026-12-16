@@ -489,6 +489,7 @@ export const globalContactSettings = mysqlTable("globalContactSettings", {
 export const platformGeneralSettings = mysqlTable("platformGeneralSettings", {
   id: int("id").primaryKey(),
   logoUrl: varchar("logoUrl", { length: 1000 }),
+  faviconUrl: varchar("faviconUrl", { length: 1000 }),
   brandName: varchar("brandName", { length: 120 }),
   brandTagline: varchar("brandTagline", { length: 180 }),
   heroBadge: varchar("heroBadge", { length: 180 }),

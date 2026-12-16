@@ -407,6 +407,7 @@ export async function saveGlobalContactSettings(actorUserId: number, input: Glob
 
 export const defaultPlatformGeneralSettings = {
   logoUrl: null,
+  faviconUrl: null,
   brandName: "Núcleo Concursos",
   brandTagline: "Preparo multidisciplinar",
   heroBadge: "Estude com método, evolua com registro",
@@ -462,6 +463,7 @@ export const defaultPlatformGeneralSettings = {
 
 export type PlatformGeneralSettingsInput = {
   logoUrl?: string | null;
+  faviconUrl?: string;
   brandName: string;
   brandTagline: string;
   heroBadge: string;
@@ -527,6 +529,7 @@ export async function savePlatformGeneralSettings(actorUserId: number, input: Pl
   if (!db) throw new Error("Banco de dados indisponível");
   const values = {
     logoUrl: input.logoUrl?.trim() || null,
+    ...(input.faviconUrl !== undefined && { faviconUrl: input.faviconUrl.trim() || null }),
     brandName: input.brandName.trim(),
     brandTagline: input.brandTagline.trim(),
     heroBadge: input.heroBadge.trim(),

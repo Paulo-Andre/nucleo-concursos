@@ -50,3 +50,7 @@ As dez fases tiveram execução local. A aprovação final permanece em aberto. 
 - O GitHub público e as hospedagens permaneceram sem alterações. A homologação antiga do Mini PC continua com outra revisão. Nenhuma operação de cobrança ou envio de e-mail foi realizada.
 
 Na próxima sessão conferir branch e estado do Git, preservar os cinco itens locais fora do controle de versão e usar a matriz de pendências. Priorizar a cobertura da biblioteca com arquivos autorizados, histórico e sincronização do estudo, testes completos da gestão e validação independente das integrações. Manter a reconciliação do histórico real separada do desenvolvimento.
+
+## 16/12 • redesign e experiência pedagógica
+
+Base b4747ad. Auditoria visual em Chromium com conta e biblioteca sintéticas, cópia do build anterior e MySQL sem rede externa. Encontrados dois leitores diferentes, botão sem nome acessível, textos de baixo contraste nas telas de aula, simulado e painel sem histórico, campos de configuração acima das recomendações e excesso de espaço para identificação do curso. A migração aditiva 0031 cria o campo de favicon opcional. Não executar na instalação ativa. O ensaio anterior de equivalência cobre até 0030.
