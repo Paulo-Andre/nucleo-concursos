@@ -22,10 +22,12 @@ describe("recursos de aulas publicados", () => {
     expect(html).toContain("youtube-nocookie.com/embed/");
   });
 
-  it("explica quando ainda não existem vídeo e PDF", () => {
+  it("omite recursos indisponíveis e não cria links sem destino", () => {
     const html = renderToStaticMarkup(createElement(LessonResources, { content: { title: "Aula sem anexos" } }));
-    expect(html).toContain("Nenhum vídeo associado");
-    expect(html).toContain("Nenhum PDF cadastrado");
+    expect(html).toBe("");
+    const single=renderToStaticMarkup(createElement(LessonResources,{content:{title:"Aula",materialUrl:"https://exemplo.org/aula.pdf"}}));
+    expect(single).toContain("Baixar PDF");
+    expect(single).not.toContain("Vídeo da aula");
     expect(html).not.toContain("download=");
   });
 

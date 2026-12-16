@@ -34,8 +34,8 @@ const RootManagementPanel = lazy(() => import("@/components/RootManagementPanel"
 import { GlobalContactLinks } from "@/components/GlobalContactLinks";
 import { CourseAccessRequired } from "@/components/CourseAccessRequired";
 import { StudentAlerts } from "@/components/StudentAlerts";
-import { RichContentBody } from "@/components/RichContentBody";
-import { LessonResources } from "@/components/LessonResources";
+const LessonStudio=lazy(()=>import("@/components/LessonStudio").then(m=>({default:m.LessonStudio})));
+
 import { curatedVideoForModule } from "@/data/pfCuratedVideos";
 import { resourcesForModule } from "@/lib/moduleVideoResources";
 import { filterPublishedStudyContents, type PublishedContentFilter } from "@/lib/publishedStudyContents";
@@ -289,8 +289,8 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
   const personalCompetitionScoreQuery = trpc.competition.myScore.useQuery({}, { enabled: canUseActiveCourse && !tutorialCourse, refetchOnWindowFocus: false });
   const answerMutation = trpc.study.answer.useMutation();
   const moduleMutation = trpc.study.completeModule.useMutation();
-  const openContentMutation = trpc.study.contentProgress.open.useMutation({ onSuccess: () => void contentProgressQuery.refetch() });
-  const completeContentMutation = trpc.study.contentProgress.complete.useMutation({ onSuccess: () => void contentProgressQuery.refetch() });
+  const openContentMutation = trpc.study.contentProgress.open.useMutation({ onSuccess: () => void contentProgressQuery.refetch(),onError:()=>toast.error("Não foi possível atualizar o progresso da aula.") });
+  const completeContentMutation = trpc.study.contentProgress.complete.useMutation({ onSuccess: () => void contentProgressQuery.refetch(),onError:()=>toast.error("Não foi possível atualizar o progresso da aula.") });
   const saveRoadmapMutation = trpc.study.roadmap.save.useMutation({ onSuccess: () => void roadmapQuery.refetch() });
   const removeRoadmapMutation = trpc.study.roadmap.remove.useMutation({ onSuccess: () => void roadmapQuery.refetch() });
   const simulationMutation = trpc.study.submitSimulation.useMutation();
@@ -349,6 +349,7 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
   const [draft, setDraft] = useState<Attempt | null>(null);
   useEffect(() => {
     setSimulation(null);
+    setOpenedPublishedContentId(null);
     setSimulationResult(null);
     setSubmitted(null);
     setManualQuickQuestion(null);
@@ -379,6 +380,7 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
     setView("Simulados");
     changeAttempt({ questions, index: 0, answers: {}, startedAt: Date.now(), exam });
     window.scrollTo({top:0});
+    return true;
   }
   const dailyQuickQuestion = useMemo<QuickCheckQuestion | null>(() => {
     const question = dailyCheckQuery.data?.question;
@@ -515,6 +517,14 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
   }
 
 
+  const openedContent=openedModule?contentByModuleId.get(openedModule.id):lessons.find(item=>item.id===openedPublishedContentId);
+  const readingLesson=openedContent&&(!openedModule||openedContent.body?.trim()||openedContent.videoUrl||openedContent.materialUrl)?openedContent:undefined;
+  const lessonIndex=readingLesson?lessons.findIndex(item=>item.id===readingLesson.id):-1;
+  const relatedIds=new Set(readingLesson&&!tutorialCourse?centralQuestionsQuery.data?.questions.filter(q=>q.contentIds.includes(readingLesson.id)).map(q=>q.id):[]);
+  const related=readingLesson?activeCourseSearchQuestions.filter(q=>q.persistentQuestionId&&relatedIds.has(q.persistentQuestionId)).slice(0,10):[];
+  function closeLesson(){setOpenedPublishedContentId(null);setOpenedModule(null);}
+  function navigateLesson(index:number){closeLesson();openScheduledContent(lessons[index].id);}
+
   const quickCorrect = !quickQuestion || quickAnswer === null ? null : quickAnswer === quickQuestion.answer;
 
   return (
@@ -598,8 +608,18 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
       </main>
           {view === "Painel" && !simulation && !simulationResult && quickQuestion && (manualQuickQuestion !== null || !dailyCheckQuery.data?.dismissed) && <QuickCheck question={quickQuestion} answer={quickAnswer} correct={quickCorrect} reviewSaved={((personalReviewsQuery.data ?? []) as PersonalReviewItem[]).some(item => questionKey(item.questionKey) === questionKey(quickQuestion.id))} reviewPending={addPersonalReviewMutation.isPending} onSaveForReview={() => addToPersonalReview(quickQuestion)} onAnswer={(answer) => { setQuickAnswer(answer); registerAnswer(quickQuestion, answer); }} onDismiss={() => manualQuickQuestion ? setManualQuickQuestion(null) : dismissDailyCheckMutation.mutate({ courseId: effectiveContestId })} />}
       <ReadingScope.Provider value={scope} key={scope}>
-      {openedModule && <ModulePanel module={openedModule} content={contentByModuleId.get(openedModule.id)} completed={state.completedModules.includes(openedModule.id)} onComplete={() => completeModule(openedModule)} onClose={() => setOpenedModule(null)} />}
-      {openedPublishedContentId !== null && (contentProgressQuery.data?.contents ?? []).some(content => content.id === openedPublishedContentId) && <PublishedLessonPanel content={(contentProgressQuery.data!.contents as StudyProgressItem[]).find(item => item.id === openedPublishedContentId)!} completing={completeContentMutation.isPending} onComplete={() => completeContentMutation.mutate({ courseId: effectiveContestId, contentId: openedPublishedContentId })} onClose={() => setOpenedPublishedContentId(null)} />}
+      {readingLesson ? <Suspense fallback={<div className="fixed inset-0 z-50 grid place-items-center bg-card" role="status">Preparando a aula…</div>}>
+        <LessonStudio key={readingLesson.id} storageKey={scope+":read:"+readingLesson.id}
+          content={openedModule?{...readingLesson,...resourcesForModule(openedModule.id,readingLesson)}:readingLesson}
+          previous={lessonIndex>0?()=>navigateLesson(lessonIndex-1):undefined}
+          next={lessonIndex>=0&&lessonIndex<lessons.length-1?()=>navigateLesson(lessonIndex+1):undefined}
+          close={closeLesson} completed={readingLesson.progress?.status==="completed" || !!(openedModule && state.completedModules.includes(openedModule.id))}
+          saving={moduleMutation.isPending||completeContentMutation.isPending}
+          completeLabel={openedModule?"Concluir aula · +20 XP":"Concluir aula"}
+          complete={()=>openedModule?completeModule(openedModule):completeContentMutation.mutate({courseId:effectiveContestId,contentId:readingLesson.id})}
+          notes={<StudyNotePanel key={readingLesson.id} moduleId={openedModule?.id??"content-"+readingLesson.id}/>}
+          count={related.length} practice={related.length?()=>{if(beginAttempt(related,false))closeLesson();}:undefined}/>
+      </Suspense>: openedModule && <ModulePanel module={openedModule} completed={state.completedModules.includes(openedModule.id)} onComplete={()=>completeModule(openedModule)} onClose={closeLesson}/>}
       </ReadingScope.Provider>
       {accountOpen && <AccountPanel user={user} onClose={() => setAccountOpen(false)} />}
       {commerceOpen && <CommercePanel initialPlanId={commercePlanFocus} onClose={() => { setCommerceOpen(false); setCommercePlanFocus(null); }} />}
@@ -900,32 +920,10 @@ function StudyArea({
   </div>;
 }
 
-function PublishedLessonPanel({ content, completing, onComplete, onClose }: { content: StudyProgressItem; completing: boolean; onComplete: () => void; onClose: () => void }) {
-  const completed = content.progress?.status === "completed";
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-[#152d38]/60 p-2 backdrop-blur-sm sm:p-4">
-    <section role="dialog" aria-modal="true" aria-label={`Aula: ${content.title}`} className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-[#fffdf8] shadow-2xl">
-      <header className="flex shrink-0 items-start justify-between gap-4 border-b border-[#d9e2de] p-4 sm:p-6">
-        <div><p className="eyebrow">{content.disciplineName} · CONTEÚDO DIDÁTICO</p><h2 className="font-display mt-2 text-xl font-bold text-[#173d4a]">{content.title}</h2></div>
-        <button type="button" onClick={onClose} aria-label="Fechar aula" className="ghost-button shrink-0"><X className="h-5 w-5"/></button>
-      </header>
-      <div className="min-h-0 overflow-y-auto space-y-6 p-4 sm:p-6">
-        {content.objective && <section className="rounded-xl border border-[#bcd8d0] bg-[#edf7f4] p-4"><h3 className="font-bold text-[#173d4a]">Objetivo da aula</h3><p className="mt-2 text-sm leading-6 text-[#315c62]">{content.objective}</p></section>}
-        <LessonResources content={content}/>
-        {content.body?.trim() ? <RichContentBody body={content.body} /> : <p className="text-sm leading-7 text-[#52666f]">{content.description || "O texto desta aula ainda não foi disponibilizado."}</p>}
-        <StudyNotePanel moduleId={`content-${content.id}`}/>
-      </div>
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#d9e2de] bg-[#f5f1e8] p-4 sm:px-6">
-        <p className="text-sm font-semibold text-[#315c62]">{completed ? "Aula concluída" : "Marque a aula como concluída quando terminar de estudar."}</p>
-        <button type="button" disabled={completed || completing} onClick={onComplete} className="action-button disabled:cursor-not-allowed disabled:opacity-50">{completed ? "Concluída" : completing ? "Salvando…" : "Concluir aula"}</button>
-      </footer>
-    </section>
-  </div>;
-}
 function ModulePanel({ module, content, completed, onComplete, onClose }: { module: StudyModule; content?: StudyProgressItem; completed: boolean; onComplete: () => void; onClose: () => void }) {
   const [challengeAnswer, setChallengeAnswer] = useState<number | null>(null);
   const [revealRecall, setRevealRecall] = useState(false);
   const chapter = allApostilaByModule[module.id];
-  if (content && (content.body?.trim() || content.videoUrl || content.materialUrl)) return <div className="fixed inset-0 z-50 grid place-items-center bg-[#152d38]/55 p-3 backdrop-blur-sm"><div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-[1.35rem] bg-[#fffdf8] shadow-2xl"><div className="sticky top-0 flex items-start justify-between border-b border-[#e6ded1] bg-[#fffdf8]/95 p-5 backdrop-blur"><div><p className="eyebrow">AULA EDITADA PELO NÚCLEO</p><h2 className="font-display mt-1 text-xl font-bold">{module.title}</h2></div><button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-xl border border-[#ded6c9]"><X className="h-4 w-4" /></button></div><div className="space-y-6 p-5 sm:p-7"><LessonResources content={resourcesForModule(module.id, content)}/>{content.body?.trim() && <RichContentBody body={content.body}/>} <StudyNotePanel moduleId={module.id}/><div className="flex justify-end border-t border-[#e6ded1] pt-5"><button onClick={() => { onComplete(); onClose(); }} disabled={completed} className="action-button disabled:cursor-default disabled:bg-[#6e969c]">{completed ? "Aula concluída" : "Concluir aula · +20 XP"}</button></div></div></div></div>;
   if (chapter) return <Suspense fallback={<p role="status">Carregando apostila…</p>}><ApostilaModulePanel key={module.id} module={module} chapter={chapter} completed={completed} onComplete={onComplete} onClose={onClose} /></Suspense>;
   const isCorrect = challengeAnswer === module.lesson.challenge.correct;
   return <div className="fixed inset-0 z-50 grid place-items-center bg-[#152d38]/55 p-3 backdrop-blur-sm"><div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-[1.35rem] bg-[#fffdf8] shadow-2xl"><div className="sticky top-0 flex items-start justify-between border-b border-[#e6ded1] bg-[#fffdf8]/95 p-5 backdrop-blur"><div><p className="eyebrow">AULA INTERATIVA · {module.code} · BLOCO {module.block} · {module.estimatedMinutes} MIN</p><h2 className="font-display mt-1 text-xl font-bold">{module.title}</h2></div><button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-xl border border-[#ded6c9]"><X className="h-4 w-4" /></button></div><div className="space-y-6 p-5 sm:p-7"><section className="rounded-2xl border border-[#b8d6d0] bg-[#edf7f4] p-5"><p className="eyebrow text-[#19705d]">O QUE VOCÊ VAI APRENDER</p><p className="mt-2 text-[15px] leading-7 text-[#285d55]">{module.summary}</p></section><section><div className="mb-3 flex items-center justify-between"><p className="eyebrow">EXPLICAÇÃO GUIADA</p><span className="text-[10px] font-bold tracking-wider text-[#76848a]">LEIA · CONECTE · APLIQUE</span></div><div className="space-y-3">{module.lesson.teach.map((paragraph, index) => <article key={paragraph} className="relative overflow-hidden rounded-2xl border border-[#e7dfd2] bg-[#faf7f0] p-5"><span className="absolute left-0 top-0 h-full w-1 bg-[#0e5a70]" /><div className="flex gap-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#dceee9] font-display text-sm font-bold text-[#0e5a70]">{index + 1}</span><p className="text-[15px] leading-7 text-[#405861]">{paragraph}</p></div></article>)}</div></section><section className="grid gap-3 md:grid-cols-[1fr_.8fr]"><div className="rounded-2xl border border-[#f0d5ab] bg-[#fff4e5] p-5"><p className="eyebrow text-[#9a6427]">ATENÇÃO DE PROVA</p><ul className="mt-3 space-y-2 text-sm leading-6 text-[#6d542f]">{module.attention.map((item) => <li key={item} className="flex gap-2"><span>•</span><span>{item}</span></li>)}</ul></div><div className="rounded-2xl bg-[#183542] p-5 text-[#eef5f3]"><p className="text-[10px] font-bold tracking-[0.18em] text-[#93d6c6]">GANCHO DE MEMÓRIA</p><p className="font-display mt-3 text-lg font-bold leading-7">{module.mnemonic}</p><p className="mt-3 text-xs leading-5 text-[#c8d9d8]">Diga o gatilho em voz alta e explique-o sem olhar antes de seguir.</p></div></section><section className="rounded-2xl border border-[#c8ddd7] bg-[#f7fcfa] p-5"><div className="flex items-center gap-2"><Brain className="h-5 w-5 text-[#0e5a70]" /><div><p className="eyebrow">DESAFIO DE 30 SEGUNDOS</p><h3 className="font-display mt-1 text-lg font-bold text-[#173d4a]">Teste agora o que acabou de aprender.</h3></div></div><p className="mt-4 text-[15px] leading-7 text-[#2c515c]">{module.lesson.challenge.prompt}</p><div className="mt-4 grid gap-3 sm:grid-cols-2">{module.lesson.challenge.options.map((option, index) => <button key={option} onClick={() => setChallengeAnswer(index)} className={`rounded-xl border-2 p-4 text-left text-sm font-bold transition ${challengeAnswer === index ? isCorrect === (index === module.lesson.challenge.correct) ? "border-[#16806b] bg-[#e4f3ed] text-[#17644e]" : "border-[#c5663e] bg-[#f8e8de] text-[#913f22]" : "border-[#d8d0c3] bg-white text-[#36505a] hover:border-[#0e5a70]"}`}><span className="text-[10px] tracking-wider text-[#718087]">ALTERNATIVA {index + 1}</span><span className="mt-1 block">{option}</span></button>)}</div>{challengeAnswer !== null && <div className={`mt-4 rounded-xl p-4 text-sm leading-6 ${isCorrect ? "bg-[#e4f3ed] text-[#17644e]" : "bg-[#f8e8de] text-[#913f22]"}`}><strong>{isCorrect ? "Boa! " : "Quase lá. "}</strong>{module.lesson.challenge.feedback}</div>}</section><section className="rounded-2xl border border-[#d8cec0] bg-[#faf7f0] p-5"><p className="eyebrow">REVISÃO ATIVA · SEM CONSULTAR</p><p className="font-display mt-2 text-lg font-bold text-[#25434e]">{module.lesson.recall.prompt}</p>{revealRecall ? <div className="mt-4 rounded-xl bg-[#e8f0ee] p-4 text-sm leading-6 text-[#285d55]"><strong>Resposta:</strong> {module.lesson.recall.answer}</div> : <button onClick={() => setRevealRecall(true)} className="ghost-button mt-4"><Sparkles className="h-4 w-4" />Ver resposta e conferir</button>}</section><section><p className="eyebrow mb-3">MAPA DO EDITAL NESTA AULA</p><div className="grid gap-2 sm:grid-cols-2">{module.checklist.map((item) => <div key={item} className="flex gap-2 rounded-xl border border-[#e7dfd2] bg-[#fffdf8] px-3 py-3 text-sm leading-5 text-[#415a62]"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16806b]" /><span>{item}</span></div>)}</div></section><section className="rounded-2xl bg-[#183542] p-5 text-[#eef5f3]"><p className="text-[10px] font-bold tracking-[0.18em] text-[#93d6c6]">EXEMPLO COMPLEMENTAR</p><p className="mt-2 text-sm leading-6">{module.example}</p></section><StudyNotePanel moduleId={module.id} /><p className="text-xs text-[#79848a]">Fonte: {module.source}</p><div className="flex flex-col-reverse gap-3 border-t border-[#e6ded1] pt-5 sm:flex-row sm:justify-end"><button onClick={onClose} className="ghost-button">Voltar ao mapa</button><button onClick={() => { onComplete(); onClose(); }} disabled={completed} className="action-button disabled:cursor-default disabled:bg-[#6e969c]">{completed ? <><Check className="h-4 w-4" />Aula concluída</> : <><Award className="h-4 w-4" />Concluir aula · +20 XP</>}</button></div></div></div></div>;
@@ -935,9 +933,10 @@ function StudyNotePanel({ moduleId }: { moduleId: string }) {
   const noteQuery = trpc.study.note.useQuery({ moduleId }, { refetchOnWindowFocus: false });
   const [content, setContent] = useState("");
   const [saved, setSaved] = useState(false);
-  useEffect(() => { if (noteQuery.data) setContent(noteQuery.data.content); }, [noteQuery.data]);
-  const save = trpc.study.saveNote.useMutation({ onSuccess: () => { setSaved(true); void noteQuery.refetch(); } });
-  return <section className="rounded-2xl border border-[#bdcec9] bg-[#edf7f4] p-5"><div className="flex items-start justify-between gap-3"><div className="flex gap-3"><MessageSquareText className="mt-0.5 h-5 w-5 text-[#0e5a70]"/><div><p className="eyebrow text-[#176a5a]">ANOTAÇÃO PRIVADA</p><h3 className="font-display mt-1 text-lg font-bold text-[#173d4a]">Seu resumo desta aula</h3><p className="mt-1 text-xs leading-5 text-[#55736f]">Visível somente para a sua conta e vinculada a este módulo.</p></div></div><span className="border border-[#a5cfc5] bg-white px-2 py-1 text-[9px] font-bold tracking-wide text-[#176a5a]">PRIVADA</span></div><Textarea value={content} onChange={event => { setContent(event.target.value); setSaved(false); }} maxLength={12000} placeholder="Registre conceitos, erros recorrentes, atalhos de memória e pontos para revisar." className="mt-4 min-h-32 resize-y border-[#b9cec8] bg-white text-sm leading-6"/><div className="mt-3 flex items-center justify-between gap-3"><p className="text-[10px] text-[#425f62]">{content.length}/12000 caracteres{saved ? " · Salvo" : ""}</p><button disabled={save.isPending} onClick={() => save.mutate({ moduleId, content })} className="action-button px-4 py-2 text-xs disabled:opacity-60">{save.isPending ? "Salvando..." : "Salvar anotação"}</button></div>{save.error && <p className="mt-2 text-xs font-semibold text-[#99462e]">{save.error.message}</p>}</section>;
+  const [modified,setModified]=useState(false);
+  useEffect(() => { if (!modified&&noteQuery.data) setContent(noteQuery.data.content); }, [noteQuery.data,modified]);
+  const save = trpc.study.saveNote.useMutation({ onSuccess: async () => { await noteQuery.refetch(); setSaved(true); setModified(false); } });
+  return <section className="rounded-2xl border border-[#bdcec9] bg-[#edf7f4] p-5"><div className="flex items-start justify-between gap-3"><div className="flex gap-3"><MessageSquareText className="mt-0.5 h-5 w-5 text-[#0e5a70]"/><div><p className="eyebrow text-[#176a5a]">ANOTAÇÃO PRIVADA</p><h3 className="font-display mt-1 text-lg font-bold text-[#173d4a]">Seu resumo desta aula</h3><p className="mt-1 text-xs leading-5 text-[#55736f]">Visível somente para a sua conta e vinculada a este módulo.</p></div></div><span className="border border-[#a5cfc5] bg-white px-2 py-1 text-[9px] font-bold tracking-wide text-[#176a5a]">PRIVADA</span></div><Textarea aria-label="Seu resumo desta aula" disabled={noteQuery.isLoading || noteQuery.isError || save.isPending} data-unsaved={modified} value={content} onChange={event => { setContent(event.target.value); setSaved(false);setModified(true); }} maxLength={12000} placeholder="Registre conceitos, erros recorrentes, atalhos de memória e pontos para revisar." className="mt-4 min-h-32 resize-y border-[#b9cec8] bg-white text-sm leading-6"/><div className="mt-3 flex items-center justify-between gap-3"><p className="text-[10px] text-[#425f62]">{content.length}/12000 caracteres{saved ? " · Salvo" : ""}</p><button disabled={!modified||save.isPending} onClick={() => save.mutate({ moduleId, content })} className="action-button px-4 py-2 text-xs disabled:opacity-60">{save.isPending ? "Salvando..." : "Salvar anotação"}</button></div>{save.error && <p className="mt-2 text-xs font-semibold text-[#99462e]">{save.error.message}</p>}</section>;
 }
 
 function QuickCheck({ question, answer, correct, reviewSaved, reviewPending, onAnswer, onDismiss, onSaveForReview }: { question: QuickCheckQuestion; answer: boolean | null; correct: boolean | null; reviewSaved: boolean; reviewPending: boolean; onAnswer: (answer: boolean) => void; onDismiss: () => void; onSaveForReview: () => void }) { return <div className="fixed bottom-4 right-4 z-20 max-h-[80dvh] w-[calc(100%-2rem)] overflow-y-auto max-w-md rounded-[1.2rem] border border-[#d5cdbd] bg-[#fffdf8] p-4 shadow-[0_20px_45px_-25px_rgba(21,45,56,.55)] sm:bottom-7 sm:right-7"><div className="mb-3 flex items-center justify-between gap-3"><span className="eyebrow">CHECAGEM DIÁRIA · {question.discipline}</span><div className="flex items-center gap-2"><Brain className="h-4 w-4 text-[#0e5a70]" /><button type="button" aria-label="Fechar checagem diária por hoje" title="Fechar por hoje" onClick={onDismiss} className="grid h-7 w-7 place-items-center rounded-lg text-[#557078] hover:bg-[#e8f0ee] hover:text-[#0e5a70]"><X className="h-4 w-4" /></button></div></div><QuestionStatement statement={question.statement} questionType="certo_errado" passage={question.passage} compact />{answer === null ? <div className="mt-4 flex gap-2"><button className="ghost-button flex-1" onClick={() => onAnswer(true)}>CERTO</button><button className="ghost-button flex-1" onClick={() => onAnswer(false)}>ERRADO</button></div> : <div className={`mt-4 rounded-xl p-3 ${correct ? "bg-[#e2f2eb] text-[#17644e]" : "bg-[#f7e6dc] text-[#9b4b25]"}`}><div className="flex items-center gap-2 text-xs font-bold">{correct ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}{correct ? "Resposta correta" : "Revise a explicação"}</div><p className="mt-1 text-xs leading-5">{question.explanation}</p><div className="mt-3 flex flex-wrap gap-3"><button disabled={reviewSaved || reviewPending} onClick={onSaveForReview} className="text-xs font-bold underline disabled:cursor-default disabled:no-underline disabled:opacity-70">{reviewSaved ? "Guardada na minha revisão" : reviewPending ? "Guardando..." : "Adicionar à minha revisão"}</button><button onClick={onDismiss} className="inline-flex items-center gap-1 text-xs font-bold underline">Fechar por hoje <X className="h-3.5 w-3.5" /></button></div></div>}</div>; }

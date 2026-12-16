@@ -43,26 +43,15 @@ export function LessonResources({ content }: { content: LessonResourceData }) {
   const pdf = material ? isPdfLessonResource(material) : false;
   const pdfName = (content.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 70) || "material-aula") + ".pdf";
 
-  return <section aria-label="Vídeo e material da aula" className="rounded-2xl border border-[#bbd7d0] bg-[#f2f9f7] p-4 sm:p-5">
-    <h3 className="font-display text-base font-extrabold text-[#173d4a]">Recursos da aula</h3>
-    <p className="mb-4 mt-1 text-xs leading-5 text-[#45686b]">Assista ao vídeo e consulte ou baixe o documento disponibilizado pelo professor.</p>
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-xl border border-[#b8d5e3] bg-white p-3">
-        <div className="flex items-center gap-2 text-sm font-bold text-[#0e5a70]"><PlayCircle aria-hidden="true" className="h-5 w-5"/>{content.videoOrigin === "discipline" ? "Vídeo complementar da disciplina" : "Vídeo da aula"}</div>
-        {video ? <a href="#reprodutor-da-aula" className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#0e5a70] px-4 py-2 text-xs font-bold text-white hover:bg-[#09495a]"><PlayCircle className="h-4 w-4" aria-hidden="true" /> Reproduzir vídeo</a>
-        : <p className="mt-2 text-xs text-[#687b80]">Nenhum vídeo associado a esta aula.</p>}
-      </div>
-      <div className="rounded-xl border border-[#dbcfb3] bg-white p-3">
-        <div className="flex items-center gap-2 text-sm font-bold text-[#72501d]"><FileText aria-hidden="true" className="h-5 w-5"/>Documento da aula</div>
-        {material ? <div className="mt-3 flex flex-wrap gap-2">
-          <a href={material} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#b5cfd7] px-3 py-2 text-xs font-bold text-[#0e5a70]"><ExternalLink className="h-4 w-4" aria-hidden="true"/>{pdf ? "Visualizar PDF" : "Abrir documento"}</a>
-          {pdf && material.startsWith("/manus-storage/content-pdfs/") &&
-            <button type="button" aria-expanded={reading} className="ghost-button" onClick={()=>setReading(!reading)}>{reading ? "Fechar leitor" : "Ler nesta página"}</button>}
-          {pdf && <a href={material} download={pdfName} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#8a601c] px-3 py-2 text-xs font-bold text-white hover:bg-[#704c16]"><Download className="h-4 w-4" aria-hidden="true"/>Baixar PDF</a>}
-        </div> : <p className="mt-2 text-xs text-[#687b80]">Nenhum PDF cadastrado para esta aula.</p>}
-        {material && <p className="mt-2 text-[11px] text-[#667c7b]">{content.materialLabel || (pdf ? "Apostila em PDF" : "Material complementar")}{pdf && " · Alguns serviços externos podem abrir o PDF no navegador."}</p>}
-      </div>
-    </div>
+  if(!material&&!video)return null;
+  return <section className="nc-resources" aria-label="Materiais disponíveis">
+    {video && <a className="ghost-button" href="#reprodutor-da-aula"><PlayCircle aria-hidden="true" size={17}/>Reproduzir vídeo</a>}
+    {material && <>
+      <a className="ghost-button" href={material} target="_blank" rel="noopener noreferrer"><ExternalLink size={17}/>{pdf ? "Visualizar PDF" : (content.materialLabel||"Abrir documento")}</a>
+      {pdf && material.startsWith("/manus-storage/content-pdfs/") && <button type="button" aria-expanded={reading} className="ghost-button" onClick={()=>setReading(!reading)}><FileText size={17}/>{reading?"Fechar leitor":"Ler nesta página"}</button>}
+      {pdf && <a href={material} download={pdfName} className="action-button"><Download size={17}/>Baixar PDF</a>}
+      {pdf && content.materialLabel && <p className="basis-full text-sm text-muted-foreground">{content.materialLabel}</p>}
+    </>}
     {reading && pdf && material?.startsWith("/manus-storage/content-pdfs/") &&
       <PdfReader key={material} material={material} title={content.title}/>}
     {video && <div id="reprodutor-da-aula" className="mt-4 scroll-mt-5"><LessonVideoPlayer url={video} title={content.videoLabel || content.title} channel={content.videoChannel || undefined} note={content.videoNote || undefined}/></div>}

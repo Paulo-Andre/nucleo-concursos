@@ -55,3 +55,7 @@ Reprodução inicial em ambiente sintético mostrou dois testes vermelhos, reenv
 As 14 jornadas de Chromium passaram em 1,5 minuto, incluindo o mapeamento pelo ROOT, a invalidação da prévia e o bloqueio da planilha com vínculo inexistente nos dois perfis. As seis inspeções axe em página pública, painel e mapa escuro voltaram a passar. Guardadas capturas, registros da suíte e auditorias no diretório privado de QA da revisão 76d96d2. O banco sintético foi encerrado.
 
 Medição com o servidor de produção em QA sem rede externa, 30 requisições sequenciais por rota, após uma de aquecimento. Página inicial com mediana de 3,2 ms e p95 de 8,4 ms. Prontidão com mediana de 1,2 ms e p95 de 1,7 ms. Configurações públicas com mediana de 3,2 ms e p95 de 17,3 ms. Memória residente do processo ao final de 390.964 KiB, pico de 475.448 KiB. Os tempos medem HTTP local sem renderização, acesso externo ou concorrência.
+
+## Redesign de 16/12 • primeira rodada
+
+Em b4747ad, QA capturou 12 telas por perfil. Foram reproduzidos botão de fechamento sem nome e falhas de contraste no painel sem simulados, no leitor e em simulados. O teste de omissão de vídeo e PDF ausentes falhou antes da mudança. Após a correção passaram os 14 casos focados em Markdown, recursos, marca, posição de leitura e anotação privada. A matriz de painel, navegação e filtros passou em 320, 360, 390, 414, 768, 1024, 1280, 1440 e 1920 px. A captura de 320 mostrou uma quebra excessiva no cartão da meta, corrigida empilhando seu conteúdo.
