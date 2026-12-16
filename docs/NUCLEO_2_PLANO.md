@@ -46,3 +46,16 @@ Usar junto com o status e as evidências de testes. A execução de uma fase nã
 | 21 | Testes unitários, integração, Chromium em dois tamanhos, axe, TypeScript e build | Outros navegadores, dispositivos físicos, serviços externos e homologação da versão de publicação |
 | 22 | Commits, testes por incremento e documentação de retomada | Continuar pelos itens desta coluna |
 | 23 | Procedimento de retorno em NUCLEO_2_PUBLICACAO.md e validação local | Aceite final pendente. Não houve publicação |
+
+## Atualização da matriz em 16/12
+
+| Seções | Avanço | Limite atual |
+| --- | --- | --- |
+| 3 a 5 | Sistema visual em NUCLEO_DESIGN_SYSTEM_2.md, paleta com verificação de contraste, favicon, navegação adaptativa, próxima atividade e meta diária. | Auditoria manual de todas as variações de marca, conteúdos e dispositivos. |
+| 6 | Sumário e navegação na aula em texto, papel confortável, tamanho e espaçamento, destaques e retomada local. | A posição relativa não garante a mesma linha após alterar fonte ou conteúdo. Mantêm-se as limitações do PDF nativo. |
+| 8, 10 e 11 | Atalhos no treinador, checagem integrada ao painel e comparação de tentativas com detalhe por bloco. | A comparação usa percentuais gerais. Faltam equivalência por conjunto de questões e histórico completo de intervalos. |
+| 15 e 16 | Paginação por conta, busca corrigida, filtros por perfil e bloqueio, CSV de indicadores, prévia e ajustes de apresentação. | Operações em massa, filtros e paginação ainda não abrangem todos os registros administrativos. |
+| 19 a 21 | Conteúdo rico carregado sob demanda. Instalação isolada com 32 migrações e restauração das 39 tabelas. Capturas e medições em NUCLEO_2_TESTES.md. | Homologação com tráfego real, navegadores adicionais, testes dos serviços externos e atualização do ensaio de cópia real para a 0031. |
+| 22 e 23 | Procedimento de publicação atualizado com a etapa da coluna opcional de favicon. | Publicação bloqueada, sem alteração da aplicação ativa. |
+
+As demais pendências da tabela de 15/12 continuam válidas.

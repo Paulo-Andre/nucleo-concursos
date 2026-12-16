@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { writeFileSync,mkdirSync } from "node:fs";
 
 test("revisão visual da jornada de estudo",async({page},info)=>{
- test.setTimeout(240000);
+ test.setTimeout(300000);
  const mobile=info.project.name.includes("mobile");
  const dir=(process.env.VISUAL_DIR??"test-results/design")+"/"+(mobile?"mobile":"desktop");
  mkdirSync(dir,{recursive:true});
@@ -45,7 +45,7 @@ test("revisão visual da jornada de estudo",async({page},info)=>{
  await audit("aula");
  await page.reload();
  await expect(button("Abrir navegação").or(page.locator("#study-navigation")).first()).toBeAttached();
- for(const [name,file] of [["Banco de questões","questoes"],["Mapa de domínio","dominio"],["Plano de estudos","agenda"],["Treinador de erros","treinador"],["Simulados","simulados"],["Histórico","historico"],["Radar de Edital Vivo","edital"],["Gestão ROOT","gestao"]]){
+ for(const [name,file] of [["Banco de questões","questoes"],["Mapa de domínio","dominio"],["Plano de estudos","agenda"],["Treinador de erros","treinador"],["Simulados","simulados"],["Histórico","historico"],["Radar de Edital Vivo","edital"],["Revisão inteligente","revisao"],["Competição e ranking","ranking"],["Meus acessos","acessos"],["Cursos para comprar","cursos"],["Gestão ROOT","gestao"]]){
    await nav(name); await audit(file);
    if(file==="dominio"){
      if(mobile)await button("Abrir navegação").click();
@@ -61,10 +61,23 @@ test("revisão visual da jornada de estudo",async({page},info)=>{
  else await page.getByRole("button",{name:/^Usuários/}).first().click();
  await expect(page.getByText("Usuários registrados").first()).toBeVisible();
  await audit("usuarios");
+ for(const [id,title,file] of [
+   ["courses","Catálogo de cursos","catalogo"],["contents","Conteúdos","conteudos"],
+   ["alerts","Alertas","avisos"],["competition","Competição","competicao"],
+   ["contacts","Contatos","contatos"],["settings","Configurações","marca"],["backup","Backup","backup"]
+ ]){
+   if(mobile) await page.locator("#root-section-select").selectOption(id);
+   else await page.locator(".nc-admin>aside nav").getByRole("button",{name:new RegExp("^"+title)}).click();
+   await expect(page.locator(".nc-location strong")).toHaveText(title);
+   await page.waitForTimeout(400);
+   await audit(file);
+ }
  await button("Fechar administração").click();
  await nav("Configurações");
  await audit("perfil");
  await page.keyboard.press("Escape");
  await expect(button("Fechar perfil")).toHaveCount(0);
  expect(errors).toEqual([]);
+ expect(Object.keys(reports).filter(k=>reports[k].overflow>1),"Excesso de largura").toEqual([]);
+ expect(Object.keys(reports).filter(k=>reports[k].violations.length),"Verificar audit.json").toEqual([]);
 });

@@ -64,3 +64,9 @@ Base b4747ad. Auditoria visual em Chromium com conta e biblioteca sintéticas, c
 ### Verificação adicional de 16/12
 
 No banco descartável, o gerador não encontrou mudança pendente e o Drizzle aplicou as 32 migrações desde zero. A restauração conferiu o histórico com os 32 SQL e reproduziu as contagens das 39 tabelas, incluindo o histórico. A 0031 está documentada em NUCLEO_2_PUBLICACAO.md como alteração separada. Registro da instalação ativa mantido. Em teste a comparação de dois simulados, a navegação em 32 capítulos e o retorno a uma anotação após fechar o leitor.
+
+### Retomada após f1c0a35
+
+- Corrigida a sobreposição da barra de atalhos na checagem diária. O histórico aceita seleção de duas tentativas, limpeza, detalhamento por bloco e disciplina e carregamento de grupos de 12 tentativas. O texto explica a limitação da comparação de provas diferentes.
+- A revisão ampliada por navegador cobre 26 estados em cada tamanho, incluindo as nove áreas de gestão. Na primeira passagem ocorreram problemas de contraste em textos repetidos e faltou nome no filtro de situação e foco na prévia. Corrigidos no código. Repetir a revisão com o build final antes de registrar o resultado.
+- TypeScript passou e o pacote principal do novo build tem 1.191,94 kB e 350,05 kB com gzip. Usar somente os bancos sintéticos na regressão. A galeria em docs/evidencias/2026-12-16 ainda requer a conferência das capturas finais. Manter o bloqueio de publicação.

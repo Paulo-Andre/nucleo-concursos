@@ -59,3 +59,10 @@ Medição com o servidor de produção em QA sem rede externa, 30 requisições 
 ## Redesign de 16/12 • primeira rodada
 
 Em b4747ad, QA capturou 12 telas por perfil. Foram reproduzidos botão de fechamento sem nome e falhas de contraste no painel sem simulados, no leitor e em simulados. O teste de omissão de vídeo e PDF ausentes falhou antes da mudança. Após a correção passaram os 14 casos focados em Markdown, recursos, marca, posição de leitura e anotação privada. A matriz de painel, navegação e filtros passou em 320, 360, 390, 414, 768, 1024, 1280, 1440 e 1920 px. A captura de 320 mostrou uma quebra excessiva no cartão da meta, corrigida empilhando seu conteúdo.
+
+### 16/12 • histórico, aula extensa e migrações
+
+- A compilação de f1c0a35 concluiu em 26,27 s e o TypeScript passou sem cache incremental. A entrada de 1.191,95 kB, ou 350,04 kB com gzip, substitui os 2.769,59 kB, ou 815,95 kB com gzip, de b4747ad. O leitor ficou em pacote separado de 1.171,43 kB, ou 357,01 kB com gzip. O aviso do Vite de pacotes acima de 500 kB persiste.
+- Em instalação nova o gerador do Drizzle não encontrou alteração adicional, as 32 migrações foram executadas e a restauração reproduziu 39 contagens e os hashes do histórico. O ensaio com o dump da instalação real realizado em 15/12 termina na migração anterior.
+- O teste do leitor extenso precisou substituir as duas referências da mesma aula na resposta SuperJSON, uma em contents e outra em continueItem. O navegador vê uma aula sintética com 32 capítulos e 32 tabelas. As notas usam a conta exclusiva de QA. No primeiro ciclo completo passaram as duas variantes de aula e de histórico. O cenário de 13 simulados testa ver mais, bloqueio após duas seleções, limpeza, variação de 60 pontos percentuais e detalhes por disciplina.
+- A primeira execução de 22 cenários teve 20 aprovações, uma falha e uma duplicação omitida. No celular o controle do rodapé recebia o clique de CERTO porque cobria a checagem diária. O commit f1c0a35 inseriu o exercício no fluxo da página. O botão de resposta não precisa mais disputar a mesma área com os atalhos.

@@ -141,7 +141,7 @@ export function RootManagementPanel({ activeSection, onSectionChange, onClose }:
             {activeSection === "contents" && <AdminLibraryPanel embedded />}
             {activeSection === "alerts" && <AlertAdminPanel />}
             {activeSection === "contacts" && <GlobalContactSettingsPanel />}
-            {activeSection === "settings" && <div className="grid h-full min-h-0 xl:grid-cols-[minmax(0,1fr)_minmax(440px,.9fr)]"><div className="min-h-0"><GlobalSettingsPanel /></div><StorefrontLivePreview /></div>}
+            {activeSection === "settings" && <div className="nc-settings grid h-full min-h-0 xl:grid-cols-[minmax(0,1fr)_minmax(440px,.9fr)]"><div className="min-h-0"><GlobalSettingsPanel /></div><StorefrontLivePreview /></div>}
             {activeSection === "competition" && <CompetitionAdminPanel />}
             {activeSection === "backup" && <AdminBackupPanel />}
           </div>

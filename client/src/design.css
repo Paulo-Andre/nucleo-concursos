@@ -292,7 +292,7 @@ html {scroll-padding-block:5.5rem}
  .nc-admin .root-management-embedded header {padding:1rem}
  .nc-pages .ghost-button {padding-inline:.65rem}
 }
-.nc-admin [aria-labelledby=admin-titulo]>header p {color:var(--muted-foreground)}
+.nc-admin .root-management-embedded header p {color:var(--muted-foreground)}
 .nc-admin [aria-labelledby=admin-titulo] {background:var(--card);color:var(--foreground)}
 .nc-admin #admin-user-details{background:var(--background);color:var(--foreground)}
 .nc-history header p:not(.eyebrow),.nc-history small {display:block;font-size:.88rem;color:var(--muted-foreground);margin-top:.35rem}
@@ -352,3 +352,10 @@ html {scroll-padding-block:5.5rem}
 .nc-check>div:first-child {margin-bottom:.5rem}
 .nc-check>div:last-child button {max-width:17rem}
 .nc-check [role=status] button {font-size:.875rem}
+.nc-settings > *{min-width:0}
+.nc-settings [aria-label="Área rolável da prévia"]:focus-visible {outline-offset:-3px}
+@media(max-width:1279px){
+ .nc-settings {display:block;overflow-y:auto}
+ .nc-settings > div:first-child > section {height:auto;overflow:visible}
+ .nc-settings > section {height:85dvh}
+}
