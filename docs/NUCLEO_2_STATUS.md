@@ -54,3 +54,13 @@ Na próxima sessão conferir branch e estado do Git, preservar os cinco itens lo
 ## 16/12 • redesign e experiência pedagógica
 
 Base b4747ad. Auditoria visual em Chromium com conta e biblioteca sintéticas, cópia do build anterior e MySQL sem rede externa. Encontrados dois leitores diferentes, botão sem nome acessível, textos de baixo contraste nas telas de aula, simulado e painel sem histórico, campos de configuração acima das recomendações e excesso de espaço para identificação do curso. A migração aditiva 0031 cria o campo de favicon opcional. Não executar na instalação ativa. O ensaio anterior de equivalência cobre até 0030.
+
+### Entregas locais de 16/12
+
+- 97f28b2 adicionou auditoria e campo de ícone. 38794c2 reorganizou a jornada do aluno e o cabeçalho, criou atalhos móveis e uma visão imediata das metas e atividades. O gráfico de histórico agora contém todos os percentuais no HTML.
+- f677a13 unificou a leitura de aulas publicadas e de módulos com material editorial. A anotação preserva a chave antiga no servidor. A posição, as preferências e os intervalos destacados ficam no navegador. A correção de destaque compara uma impressão do trecho, sem copiar o texto para o armazenamento.
+- O gerenciamento de usuários passou a paginar no servidor. A busca alfabética não consulta CPF vazio. Os indicadores agregados podem ser exportados em CSV pelo ROOT, sem identificação das contas. O painel permanece com os nove grupos administrativos anteriores. Nenhuma mutação de permissões ou pagamentos foi adicionada.
+
+### Verificação adicional de 16/12
+
+No banco descartável, o gerador não encontrou mudança pendente e o Drizzle aplicou as 32 migrações desde zero. A restauração conferiu o histórico com os 32 SQL e reproduziu as contagens das 39 tabelas, incluindo o histórico. A 0031 está documentada em NUCLEO_2_PUBLICACAO.md como alteração separada. Registro da instalação ativa mantido. Em teste a comparação de dois simulados, a navegação em 32 capítulos e o retorno a uma anotação após fechar o leitor.

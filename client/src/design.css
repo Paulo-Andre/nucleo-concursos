@@ -292,3 +292,63 @@ html {scroll-padding-block:5.5rem}
  .nc-admin .root-management-embedded header {padding:1rem}
  .nc-pages .ghost-button {padding-inline:.65rem}
 }
+.nc-admin [aria-labelledby=admin-titulo]>header p {color:var(--muted-foreground)}
+.nc-admin [aria-labelledby=admin-titulo] {background:var(--card);color:var(--foreground)}
+.nc-admin #admin-user-details{background:var(--background);color:var(--foreground)}
+.nc-history header p:not(.eyebrow),.nc-history small {display:block;font-size:.88rem;color:var(--muted-foreground);margin-top:.35rem}
+.nc-record,.nc-result {display:grid;align-items:center;gap:1rem}
+.nc-record {padding:1.15rem;grid-template-columns:minmax(0,1.6fr) 1fr 1fr auto}
+.nc-record label{display:flex;align-items:center;gap:.9rem;cursor:pointer}
+.nc-record input{width:1.25rem;height:1.25rem;accent-color:var(--nc-action)}
+.nc-percent {font-size:1.2rem;color:var(--nc-success)}
+.nc-history li:has(input:checked){border-color:var(--primary)}
+.nc-history li details{border-top:1px solid var(--nc-line);padding:.25rem 1.15rem;font-size:.88rem}
+.nc-history summary {color:var(--primary);font-weight:650}
+.nc-result {grid-template-columns:minmax(0,1fr) minmax(4rem,1fr) auto;padding-block:.55rem}
+.nc-result progress {height:.5rem;width:100%}
+.nc-shortcuts {display:flex;flex-wrap:wrap;gap:.6rem}
+.nc-shortcuts a {display:grid;place-items:center;color:var(--primary);font-size:.875rem;font-weight:650;padding:.5rem 1rem;border-radius:1rem;border:1px solid var(--nc-line);background:var(--card);min-height:2.75rem}
+.nc-shortcuts a:hover {border-color:currentColor}
+@media(max-width:1023px){
+  .nc-admin .nc-account-grid {display:block;overflow:auto}
+  .nc-admin .nc-account-grid>div,.nc-admin .nc-account-grid>aside{overflow:visible}
+  .nc-admin .nc-account-grid>div>div:first-child {grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+  .nc-admin .nc-account-grid>div>div:first-child>div {padding:.6rem}
+}
+@media(max-width:600px){
+ .nc-record{grid-template-columns:minmax(0,1fr) auto;font-size:.9rem}
+ .nc-record .nc-percent {grid-row:1;grid-column:2}
+ .nc-shortcuts a{font-size:.8rem;padding-inline:.7rem}
+}
+@media(min-width:365px) and (max-width:480px){
+ .today-heading{grid-template-columns:1fr auto;gap:.35rem}
+ .today-heading .ghost-button{font-size:.75rem;padding:.5rem}
+ .today-heading h2{font-size:1.2rem}
+}
+
+/* A coluna de contas também divide a tela com o detalhe da conta selecionada. */
+.nc-account-grid > div:has(.nc-admin-tools) {container:accounts / inline-size}
+.nc-account-stat p:first-of-type {color:var(--muted-foreground)}
+.nc-account-stat p:last-child,.nc-account-stat svg {color:var(--foreground)}
+.nc-account-table :is(th,td) {padding-inline:.6rem}
+.nc-account-table :is(th,button,td:nth-child(3) span) {white-space:nowrap}
+.nc-account-table td:nth-child(3) span {display:inline-block}
+.nc-account-table td:nth-child(2) {overflow-wrap:anywhere;max-width:13rem}
+.nc-admin .nc-account-grid :is(h3,label,td p){color:var(--foreground)}
+.nc-admin .nc-account-grid #admin-user-details :is(p,time){color:var(--muted-foreground)}
+@container accounts (max-width:655px){
+ .nc-account-grid .nc-account-table{display:none}
+ .nc-account-grid .nc-account-cards{display:grid}
+ .nc-account-grid .nc-account-cards article{background:var(--card);border-color:var(--nc-line)}
+ .nc-account-grid .nc-account-cards article :is(h4,p){color:var(--foreground)}
+}
+@container accounts (max-width:430px){
+ .nc-account-grid .nc-account-stat{padding:.6rem}
+ .nc-account-grid .nc-account-stat p:first-of-type{font-size:.65rem;letter-spacing:0}
+ .nc-account-grid .nc-admin-tools label{flex-basis:100%}
+}
+.nc-check {border-inline-start:4px solid var(--nc-success)}
+.nc-check button {min-height:2.75rem}
+.nc-check>div:first-child {margin-bottom:.5rem}
+.nc-check>div:last-child button {max-width:17rem}
+.nc-check [role=status] button {font-size:.875rem}

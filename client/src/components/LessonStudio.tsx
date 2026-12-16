@@ -126,7 +126,7 @@ export function LessonStudio({content,storageKey,notes,previous,next,close,compl
  return <dialog ref={dialog} className="nc-reader" aria-labelledby="reader-title" data-focus={focus} data-paper={paper}
      onCancel={e=>{e.preventDefault();if(menu)setMenu("");else if(focus)setFocus(false);else move(close);}}>
    <header>
-     <div><p className="nc-caption">{content.disciplineName}</p><h2 id="reader-title">{content.title}</h2></div>
+     <div><p className="nc-caption">{content.disciplineName}</p><h2 tabIndex={0} id="reader-title">{content.title}</h2></div>
      <button aria-label="Modo de concentração" title="Modo de concentração" aria-pressed={focus} onClick={()=>{setFocus(!focus);setMenu("");}}>{focus?<Minimize2/>:<Maximize2/>}</button>
      <button aria-label="Fechar aula" onClick={()=>move(close)}><X/></button>
    </header>
