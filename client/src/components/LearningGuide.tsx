@@ -1,3 +1,4 @@
+import {StudyToday,type TodayProps} from "./StudyToday";
 import { useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
@@ -23,8 +24,8 @@ function usePreference(key: string, fallback = "") {
   }] as const;
 }
 
-export function LearningGuide<T extends StudyItem>({ state, questions, scope, start, due, review, expanded, ranking }: Context<T> & {
-  due: number; review: () => void; expanded?: boolean; ranking?: number | null;
+export function LearningGuide<T extends StudyItem>({ state, questions, scope, start, due, review, expanded, ranking, daily }: Context<T> & {
+  daily: TodayProps; due: number; review: () => void; expanded?: boolean; ranking?: number | null;
 }) {
   const [exam, setExam] = usePreference(scope + ":exam");
   const [goal, setGoal] = usePreference(scope + ":goal", "10");
@@ -61,10 +62,14 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, st
     items.sort((a,b) => Number(stats.errors.has(b.id)) - Number(stats.errors.has(a.id)));
     if (items.length) start(items.slice(0,10), false);
   };
-  return <section className="shell-card mb-6 space-y-5 p-5 sm:p-7" aria-label="Orientação de estudo">
+  const next=session[0]?.topic;
+  return <>
+    {!expanded && <StudyToday {...daily} state={state} count={stats.count} goal={Number(goal)||10} due={due} review={review}
+      topic={next?{title:next.subject,reason:next.discipline+" · "+next.reason,run:()=>practice(next.key)}:undefined}/>}
+    <section className="shell-card nc-insights mb-6 space-y-5 p-5 sm:p-7" aria-label="Orientação de estudo">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="eyebrow">Núcleo Intelligence</p>
-        <h2 className="font-display mt-1 text-xl font-bold">{expanded ? "Mapa de domínio" : "Seu estudo de hoje"}</h2>
+        <h2 className="font-display mt-1 text-xl font-bold">{expanded ? "Mapa de domínio" : "Ritmo e metas"}</h2>
       </div>
       <label className="text-sm font-medium">{remaining === null ? "Data da prova" : remaining < 0 ? "Prova encerrada" : !remaining ? "Prova hoje" : remaining + " dias até a prova"}
         <input className="ml-2 min-h-11 rounded-lg border bg-card px-2" aria-label="Data da prova" type="date" value={exam} onChange={e=>setExam(e.target.value)} />
@@ -100,17 +105,17 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, st
       <select className="ml-2 min-h-11 rounded-lg border bg-card px-3" value={minutes} onChange={e=>setMinutes(e.target.value)}>
         {[15,30,45,60,90].map(n=><option key={n} value={n}>{n} min</option>)}
       </select></label>}
-    {session.length ? session.slice(0,expanded ? 4 : 1).map(({topic, minutes, activity}) =>
+    {expanded && (session.length ? session.slice(0,4).map(({topic, minutes, activity}) =>
       <div key={topic.key} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary p-4 text-secondary-foreground">
         <div className="min-w-0 flex-1 basis-56"><strong className="block text-sm">{topic.discipline} · {activity}{expanded && " · " + minutes + " min"}</strong>
           <p className="line-clamp-2 break-words">{topic.subject}</p><p className="text-sm">{topic.reason}</p></div>
         <button type="button" className="action-button" onClick={()=>practice(topic.key)}>Praticar <ChevronRight size={16}/></button>
-      </div>) : <p>Quando houver questões vinculadas ao curso, você poderá iniciar um diagnóstico.</p>}
+      </div>) : <p>Quando houver questões vinculadas ao curso, você poderá iniciar um diagnóstico.</p>)}
     {expanded && <>
       <p className="text-sm">A prioridade considera erros e tempo desde a última prática. Para consolidar um assunto, alcance 90% em pelo menos dez questões distintas, distribuídas por três dias. Consideramos a resposta mais recente de cada questão.</p>
       <input className="filter-control" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Filtrar disciplinas e assuntos" aria-label="Filtrar disciplinas e assuntos"/>
-      <div className="max-h-[65vh] divide-y overflow-y-auto">
-        {filtered.map(topic=><button type="button" key={topic.key} className="grid w-full items-center gap-2 rounded-lg p-3 text-left hover:bg-secondary md:grid-cols-[1fr_12rem]" onClick={()=>practice(topic.key)}>
+      <div className="nc-map max-h-[65vh] divide-y overflow-y-auto">
+        {filtered.map(topic=><button type="button" key={topic.key} data-level={topic.level} className="grid w-full items-center gap-2 rounded-lg p-3 text-left hover:bg-secondary md:grid-cols-[1fr_12rem]" onClick={()=>practice(topic.key)}>
           <span className="min-w-0"><strong className="text-sm">{topic.discipline}</strong><span className="block break-words">{topic.subject}</span><small>{topic.reason}</small></span>
           <span className="font-semibold text-primary">{topic.level}<progress className="mt-1 block h-2 w-full accent-emerald-600" aria-label="Acertos" value={topic.correct} max={topic.total || 1}/></span>
         </button>)}
@@ -118,7 +123,7 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, st
       </div>
     </>}
     <small className="block text-muted-foreground">Metas e data ficam neste navegador. O diagnóstico considera as questões disponíveis no curso atual.</small>
-  </section>;
+  </section></>;
 }
 
 const fieldLabels = { discipline: "Disciplina", subject: "Assunto", difficulty: "Dificuldade", questionType: "Tipo", banca: "Banca", year: "Ano" };
