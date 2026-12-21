@@ -1,5 +1,13 @@
 export type ReviewRating = "again" | "hard" | "good" | "easy";
+export type ReviewEvent={rating:ReviewRating;at:string;intervalDays:number};
+export function reviewHistory(raw:unknown):ReviewEvent[]{
+  if(!Array.isArray(raw))return [];
+  return raw.filter(item=>item&&["again","hard","good","easy"].includes(item.rating)
+    &&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&Number.isSafeInteger(item.intervalDays)
+    &&item.intervalDays>0).slice(-60).map(({rating,at,intervalDays})=>({rating,at,intervalDays}));
+}
 export type ReviewSchedule = {
+  history?:ReviewEvent[];
   intervalDays: number;
   repetitions: number;
   ease: number;
@@ -24,6 +32,7 @@ export function scheduleReview(previous: ReviewSchedule, rating: ReviewRating, n
   else intervalDays = Math.min(365, Math.max(1, Math.round(previous.intervalDays * ease * (rating === "easy" ? 1.25 : 1))));
   return {
     intervalDays, repetitions, ease,
+    history:[...reviewHistory(previous.history).slice(-59),{rating,at:now.toISOString(),intervalDays}],
     dueAt: new Date(now.getTime() + intervalDays * 86_400_000).toISOString(),
     lastReviewedAt: now.toISOString(),
   };

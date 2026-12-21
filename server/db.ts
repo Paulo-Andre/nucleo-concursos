@@ -1,3 +1,4 @@
+import {reviewHistory, type ReviewEvent} from "../shared/spacedRepetition";
 import { and, desc, eq, gt, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
@@ -1150,7 +1151,7 @@ type StudyCourseContent = {
   noticeActivatedAt: Date | null;
 };
 
-async function assertStudyCourseAccess(userId: number, courseId: string, isAdmin = false) {
+export async function assertStudyCourseAccess(userId: number, courseId: string, isAdmin = false) {
   if (isAdmin) return;
   const access = await getUserCourseAccess(userId);
   if (!access.some(enrollment => enrollment.courseId === courseId)) {
@@ -1444,12 +1445,14 @@ export async function listStudyReviewItems(userId: number, status: "pending" | "
   return rows.flatMap(item => {
     const snapshot = parseStudyReviewSnapshot(item.snapshotJson);
     let dueAt = item.createdAt.toISOString();
+    let history:ReviewEvent[]=[];
     try {
       const parsed = JSON.parse(item.snapshotJson);
+      history=reviewHistory(parsed?.reviewSchedule?.history);
       if (typeof parsed?.reviewSchedule?.dueAt === "string" && Number.isFinite(Date.parse(parsed.reviewSchedule.dueAt))) dueAt = parsed.reviewSchedule.dueAt;
     } catch { /* Dados antigos continuam revisáveis. */ }
     return snapshot ? [{ id: item.id, questionKey: item.questionKey, snapshot, status: item.status,
-      dueAt, due: Date.parse(dueAt) <= Date.now(), createdAt: item.createdAt.toISOString(),
+      history, dueAt, due: Date.parse(dueAt) <= Date.now(), createdAt: item.createdAt.toISOString(),
       reviewedAt: item.reviewedAt?.toISOString() ?? null }] : [];
   });
 }
@@ -1457,7 +1460,13 @@ export async function listStudyReviewItems(userId: number, status: "pending" | "
 export async function saveStudyReviewItem(userId: number, input: { questionKey: string; snapshot: StudyReviewSnapshot }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  await db.insert(studyReviewItems).values({ userId, questionKey: input.questionKey, snapshotJson: JSON.stringify(input.snapshot), status: "pending", reviewedAt: null }).onDuplicateKeyUpdate({ set: { snapshotJson: JSON.stringify(input.snapshot), status: "pending", reviewedAt: null } });
+  await db.insert(studyReviewItems).values({ userId, questionKey: input.questionKey, snapshotJson: JSON.stringify(input.snapshot), status: "pending", reviewedAt: null }).onDuplicateKeyUpdate({ set: {
+    snapshotJson:sql`IF(JSON_VALID(snapshotJson),
+      IF(JSON_CONTAINS_PATH(snapshotJson,'one','$.reviewSchedule'),
+        JSON_SET(${JSON.stringify(input.snapshot)},'$.reviewSchedule',JSON_EXTRACT(snapshotJson,'$.reviewSchedule')),
+        ${JSON.stringify(input.snapshot)}),${JSON.stringify(input.snapshot)})`,
+    status: "pending",
+  } });
   return listStudyReviewItems(userId);
 }
 

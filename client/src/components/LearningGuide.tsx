@@ -1,3 +1,4 @@
+import {useStudyPreference} from "@/lib/useStudyPreference";
 import {StudyToday,type TodayProps} from "./StudyToday";
 import { useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
@@ -14,22 +15,12 @@ type Context<T extends StudyItem> = {
   start: (questions: T[], exam: boolean, mastery?: boolean) => void;
 };
 
-function usePreference(key: string, fallback = "") {
-  const [value, set] = useState(() => {
-    try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
-  });
-  return [value, (next: string) => {
-    set(next);
-    try { localStorage.setItem(key, next); } catch { /* Mantém o valor na sessão. */ }
-  }] as const;
-}
-
-export function LearningGuide<T extends StudyItem>({ state, questions, scope, start, due, review, expanded, ranking, daily }: Context<T> & {
-  daily: TodayProps; due: number; review: () => void; expanded?: boolean; ranking?: number | null;
+export function LearningGuide<T extends StudyItem>({ state, questions, scope, courseId, start, due, review, expanded, ranking, daily }: Context<T> & {
+  courseId:string; daily: TodayProps; due: number; review: () => void; expanded?: boolean; ranking?: number | null;
 }) {
-  const [exam, setExam] = usePreference(scope + ":exam");
-  const [goal, setGoal] = usePreference(scope + ":goal", "10");
-  const [minutes, setMinutes] = usePreference(scope + ":minutes", "30");
+  const [exam, setExam, examSync] = useStudyPreference(scope,courseId,"exam");
+  const [goal, setGoal, goalSync] = useStudyPreference(scope,courseId,"goal", "10");
+  const [minutes, setMinutes, timeSync] = useStudyPreference(scope,courseId,"minutes", "30");
   const [filter, setFilter] = useState("");
   const today = brazilStudyDayKey();
   const remaining = examDays(exam, today);
@@ -148,7 +139,7 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, st
         {!filtered.length && <p>Nenhum assunto encontrado.</p>}
       </div>
     </>}
-    <small className="block text-muted-foreground">Metas e data ficam neste navegador. O diagnóstico considera as questões disponíveis no curso atual.</small>
+    <small className="block text-muted-foreground">{[examSync,goalSync,timeSync].some(s=>s.failed)?"Falha ao sincronizar as preferências.":[examSync,goalSync,timeSync].some(s=>s.saving)?"Salvando na conta…":"Novos ajustes de metas, tempo e data são salvos na sua conta."} O diagnóstico considera as questões disponíveis no curso atual.</small>
   </section></>;
 }
 
@@ -157,7 +148,7 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
   const [filters, set] = useState<Filters>({});
   const [onlySaved, toggle] = useState(false);
   const [onlyErrors, setErrors] = useState(false);
-  const [saved, save] = usePreference(scope + ":favorites");
+  const [saved, save, favoritesSync] = useStudyPreference(scope,courseId,"favorites");
   const [count, setCount] = useState(10);
   const [title,setTitle]=useState("");
   const [book,setBook]=useState("");
@@ -179,6 +170,7 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
   const input = (key: keyof Filters, value: string) => { set(old=>({...old,[key]:value})); setLimit(25); };
   return <section className="shell-card space-y-5 p-5 sm:p-7">
     <h2 className="font-display flex items-center gap-3 text-2xl font-bold"><BookOpen/>Banco de questões</h2>
+    <p className="text-sm text-muted-foreground" role="status">{favoritesSync.failed?"Falha na sincronização de favoritas. Confira a conexão.":favoritesSync.saving?"Salvando favoritas…":favoritesSync.loading?"Carregando favoritas…":favorites.size+" favoritas neste curso"}</p>
     <input type="search" placeholder="Pesquisar enunciado ou texto-base" aria-label="Pesquisar questões" className="filter-control" value={filters.text ?? ""} onChange={e=>input("text",e.target.value)} />
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {(Object.keys(fieldLabels) as Array<keyof typeof fieldLabels>).map(key=>
@@ -191,7 +183,7 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
         </label>)}
     </div>
     <div className="flex flex-wrap items-center gap-4 text-sm">
-      <label><input type="checkbox" checked={onlySaved} onChange={e=>toggle(e.target.checked)}/> Favoritas neste navegador</label>
+      <label><input type="checkbox" checked={onlySaved} onChange={e=>toggle(e.target.checked)}/> Somente favoritas</label>
       <label><input type="checkbox" checked={onlyErrors} onChange={e=>setErrors(e.target.checked)}/> Última resposta incorreta</label>
       <label>Quantidade <select className="min-h-11 rounded-lg border bg-card px-3" value={count} onChange={e=>setCount(Number(e.target.value))}>{[1,5,10,20,30,60,120].map(n=><option key={n}>{n}</option>)}</select></label>
       <button disabled={!visible.length} className="action-button disabled:opacity-50" onClick={()=>start(visible.slice(0,count),true)}><Target size={17}/>Modo prova · {Math.min(count,visible.length)} {Math.min(count,visible.length)===1?"item":"itens"}</button>
@@ -219,7 +211,7 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
     </details>
     <p role="status">{visible.length} questões encontradas {book && "· "+book}</p>
     <div className="divide-y">{visible.slice(0,limit).map(q=><article key={q.id} className="flex flex-wrap items-center gap-3 py-4">
-      <button type="button" className="ghost-button" aria-pressed={favorites.has(q.id)} aria-label="Favoritar questão" onClick={()=>{
+      <button type="button" className="ghost-button" aria-pressed={favorites.has(q.id)} disabled={favoritesSync.loading||favoritesSync.saving} aria-label="Favoritar questão" onClick={()=>{
         if(favorites.has(q.id)) favorites.delete(q.id); else favorites.add(q.id);
         save([...favorites].join(","));
       }}><Star size={18} fill={favorites.has(q.id) ? "#e9ad38" : "none"}/></button>

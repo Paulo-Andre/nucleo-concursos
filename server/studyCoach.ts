@@ -2,7 +2,7 @@ import { and, desc, eq, like, inArray } from "drizzle-orm";
 import { studyNotes, studyReviewItems, studyAnswers } from "../drizzle/schema";
 import { getDb, getStudyCourseProgress, getUserCourseAccess, listStudyQuestions } from "./db";
 import { questionBank } from "../client/src/data/pfStudyData";
-import { initialReviewSchedule, isReviewDue, scheduleReview, type ReviewRating, type ReviewSchedule } from "../shared/spacedRepetition";
+import { initialReviewSchedule, reviewHistory, isReviewDue, scheduleReview, type ReviewRating, type ReviewSchedule } from "../shared/spacedRepetition";
 
 type FlashcardRecord = {
   courseId: string; contentId: number; front: string; back: string;
@@ -27,6 +27,7 @@ function parseCard(raw: string): FlashcardRecord | null {
     || typeof value.back !== "string" || typeof value.contentId !== "number" || !isRecord(value.schedule)
     || typeof value.schedule.dueAt !== "string" || typeof value.schedule.intervalDays !== "number"
     || typeof value.schedule.repetitions !== "number" || typeof value.schedule.ease !== "number") return null;
+  value.schedule.history=reviewHistory(value.schedule.history);
   return value as FlashcardRecord;
 }
 export async function listFlashcards(userId: number, courseId: string, isAdmin = false) {
@@ -57,11 +58,13 @@ export async function rateFlashcard(userId: number, input: {courseId: string; id
   const db = await getDb();
   if (!db) throw new Error("Banco indisponível");
   const moduleId = CARD_PREFIX + input.id;
-  const row = (await db.select().from(studyNotes).where(and(eq(studyNotes.userId, userId), eq(studyNotes.moduleId, moduleId))).limit(1))[0];
+  await db.transaction(async tx=>{
+  const row = (await tx.select().from(studyNotes).where(and(eq(studyNotes.userId, userId), eq(studyNotes.moduleId, moduleId))).limit(1).for("update"))[0];
   const card = row && parseCard(row.content);
   if (!card || card.courseId !== input.courseId || !available.some(item => item.id === card.contentId)) throw new Error("Cartão não encontrado neste curso.");
   card.schedule = scheduleReview(card.schedule, input.rating);
-  await db.update(studyNotes).set({ content: JSON.stringify(card) }).where(and(eq(studyNotes.id, row.id), eq(studyNotes.userId, userId)));
+  await tx.update(studyNotes).set({ content: JSON.stringify(card) }).where(and(eq(studyNotes.id, row.id), eq(studyNotes.userId, userId)));
+  });
   return listFlashcards(userId, input.courseId, isAdmin);
 }
 export async function removeFlashcard(userId: number, input: {courseId: string; id: string}, isAdmin = false) {
@@ -75,12 +78,14 @@ export async function removeFlashcard(userId: number, input: {courseId: string; 
 export async function rateQuestionReview(userId: number, id: number, rating: ReviewRating) {
   const db = await getDb();
   if (!db) throw new Error("Banco indisponível");
-  const row = (await db.select().from(studyReviewItems).where(and(eq(studyReviewItems.userId, userId), eq(studyReviewItems.id, id))).limit(1))[0];
+  return db.transaction(async tx=>{
+  const row = (await tx.select().from(studyReviewItems).where(and(eq(studyReviewItems.userId, userId), eq(studyReviewItems.id, id))).limit(1).for("update"))[0];
   if (!row) throw new Error("Revisão não encontrada.");
   const parsed = safeJson(row.snapshotJson);
   if (!isRecord(parsed)) throw new Error("Revisão inválida.");
   const old = isRecord(parsed.reviewSchedule) ? parsed.reviewSchedule : initialReviewSchedule(row.createdAt);
   const previous: ReviewSchedule = {
+    history:reviewHistory(old.history),
     intervalDays: typeof old.intervalDays === "number" ? old.intervalDays : 0,
     repetitions: typeof old.repetitions === "number" ? old.repetitions : 0,
     ease: typeof old.ease === "number" ? old.ease : 2.5,
@@ -88,10 +93,11 @@ export async function rateQuestionReview(userId: number, id: number, rating: Rev
     lastReviewedAt: typeof old.lastReviewedAt === "string" ? old.lastReviewedAt : null,
   };
   const reviewSchedule = scheduleReview(previous, rating);
-  await db.update(studyReviewItems).set({
+  await tx.update(studyReviewItems).set({
     snapshotJson: JSON.stringify({ ...parsed, reviewSchedule }), status: "pending", reviewedAt: new Date(),
   }).where(and(eq(studyReviewItems.id, id), eq(studyReviewItems.userId, userId)));
-  return reviewSchedule;
+    return reviewSchedule;
+  });
 }
 function canonicalAnswerId(id: string) {
   return /^\d+$/.test(id) ? "central-" + id : id;

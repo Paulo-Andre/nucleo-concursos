@@ -90,3 +90,9 @@ Ver relatório em [NUCLEO_2_REDESIGN.md](NUCLEO_2_REDESIGN.md) e galeria em [evi
 ### Segunda rodada de 21/12 • controle de migrações
 
 Revisão de partida 2c50587. O novo backup privado de 21/12 fica no diretório Git, fora do controle de versão. A consulta de leitura manteve 15 registros. O ensaio scripts/rehearse-history.sh confirmou as assinaturas de origem, a equivalência lógica até 0030, os vínculos e a ausência de duplicações. Reverteu a transação experimental antes de recuperar os 16 registros ausentes na cópia. Aplicou somente a coluna opcional de 0031 em seguida. CHECK TABLE retornou OK nas 39 tabelas antes e depois. A comparação dos valores originais conferiu 2.971 linhas de 38 tabelas de aplicação. Execução ativa sem escrita. A próxima etapa é validar as duas versões da aplicação sobre essa estrutura.
+
+### 21/12 • continuidade entre dispositivos e revisões
+
+Metas, data de prova, tempo disponível e favoritas passam a ser gravados por conta e curso ao editar. Chaves antigas continuam como alternativa local. O histórico conserva até 60 avaliações por cartão ou questão a partir desta versão. Salvar de novo a mesma questão preserva o agendamento. Sem alteração estrutural no banco.
+
+No QA isolado, 324 testes passaram e dois externos foram ignorados. Três jornadas no Chromium restauraram meta e favoritas após apagar o armazenamento local do perfil efêmero. As 24 inspeções automáticas nessas jornadas não detectaram violações nos critérios selecionados. Próxima etapa em teste com duas falhas reproduzidas antes da implementação, para tempo por questão e comparação entre tentativas.

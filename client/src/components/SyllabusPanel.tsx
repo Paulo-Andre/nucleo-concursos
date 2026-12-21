@@ -1,3 +1,4 @@
+import {useStudyPreference} from "@/lib/useStudyPreference";
 import { useMemo, useState } from "react";
 import { brazilStudyDayKey } from "@shared/brazilStudyDay";
 import { compareEditions, normalize, parseEdition, weeklyPlan } from "@/lib/syllabus";
@@ -17,9 +18,9 @@ function readVersions(key:string):Version[] {
   } catch { return []; }
 }
 
-export function SyllabusPanel({scope, lessons, questions, state, open, practice, reviews, review}:{
+export function SyllabusPanel({scope, courseId, lessons, questions, state, open, practice, reviews, review}:{
   reviews:{questionKey:string;due:boolean;reviewedAt:string|null}[]; review:()=>void;
-  scope:string; lessons: EdictChecklistContent[]; questions: SimulationQuestion[]; state: StudyState;
+  courseId:string; scope:string; lessons: EdictChecklistContent[]; questions: SimulationQuestion[]; state: StudyState;
   open:(id:number)=>void; practice:(items:SimulationQuestion[],exam:boolean)=>void;
 }) {
   const key = scope + ":edital";
@@ -27,15 +28,11 @@ export function SyllabusPanel({scope, lessons, questions, state, open, practice,
   const [source,setSource]=useState("");
   const [text,setText]=useState("");
   const [error,setError]=useState("");
-  const [budget,setBudget]=useState(()=>{
-    try {
-      const n=Number(localStorage.getItem(scope+":dailyMinutes"));
-      return [15,30,45,60,90,120].includes(n)?n:30;
-    } catch {return 30;}
-  });
+  const [minutes,setBudget]=useStudyPreference(scope,courseId,"dailyMinutes","30");
+  const budget=[15,30,45,60,90,120].includes(Number(minutes))?Number(minutes):30;
   const reviewByKey=new Map(reviews.map(item=>[questionKey(item.questionKey),item]));
   const pending=(items:{id:string}[])=>items.filter(item=>reviewByKey.get(questionKey(item.id))?.due).length;
-  const [date]=useState(()=>{try{return localStorage.getItem(scope+":exam")??"";}catch{return "";}});
+  const [date]=useStudyPreference(scope,courseId,"exam");
   const today=brazilStudyDayKey();
   const days=examDays(date,today);
   const topics=useMemo(()=>analyzeTopics(questions,state.answers),[questions,state.answers]);
@@ -105,8 +102,7 @@ export function SyllabusPanel({scope, lessons, questions, state, open, practice,
       <h2 className="font-display text-xl font-bold">Semana sugerida</h2>
       <p className="text-sm">O plano usa as aulas por concluir, os acertos, as revisões pendentes e a soma dos pesos informados por disciplina. A sugestão muda com seu progresso e preserva sua agenda manual.</p>
       <label>Minutos por dia <select className="min-h-11 rounded-lg border bg-card px-3" value={budget} onChange={e=>{
-        setBudget(Number(e.target.value));
-        try {localStorage.setItem(scope+":dailyMinutes",e.target.value);} catch { /* Mantém a seleção nesta sessão. */ }
+        setBudget(e.target.value);
       }}>{[15,30,45,60,90,120].map(n=><option key={n}>{n}</option>)}</select></label>
       {!schedule.length && <p>{days!==null && days<=0 ? "A data da prova já chegou. Atualize a data no painel." : "Sem disciplinas com aulas publicadas."}</p>}
       {schedule.map(step=>{

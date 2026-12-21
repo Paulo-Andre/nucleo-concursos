@@ -27,6 +27,7 @@ describe("jornada pedagógica no banco MySQL",()=>{
    const reviewed=await rateFlashcard(student.id,{courseId:"pf-agente",id:card[0].id,rating:"good"});
    expect(reviewed[0].schedule.intervalDays).toBe(1);
    expect(reviewed[0].due).toBe(false);
+   expect(reviewed[0].schedule.history?.[0]).toMatchObject({rating:"good",intervalDays:1});
    await expect(rateFlashcard(peer.id,{courseId:"pf-agente",id:card[0].id,rating:"easy"})).rejects.toThrow();
    const overview=await getLearningDiagnostic(student.id,"pf-agente",false,20);
    expect(overview).toMatchObject({minutes:20,courseId:"pf-agente",flashcardCount:1});
@@ -52,6 +53,10 @@ describe("jornada pedagógica no banco MySQL",()=>{
     expect(next.intervalDays).toBe(1);
     const listed=await listStudyReviewItems(student.id);
     expect(listed.find(x=>x.id===own.id)?.due).toBe(false);
+    await rateQuestionReview(student.id,own.id,"hard");
+    const repeated=await saveStudyReviewItem(student.id,{questionKey:own.questionKey,snapshot:own.snapshot});
+    expect(repeated.find(x=>x.id===own.id)?.history.map(h=>h.rating)).toEqual(["good","hard"]);
+    await expect(rateQuestionReview(peer.id,own.id,"easy")).rejects.toThrow();
    }
   }finally{
    await db.delete(studyAnswers).where(eq(studyAnswers.userId,student.id));

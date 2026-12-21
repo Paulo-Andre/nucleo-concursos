@@ -359,3 +359,10 @@ html {scroll-padding-block:5.5rem}
  .nc-settings > div:first-child > section {height:auto;overflow:visible}
  .nc-settings > section {height:85dvh}
 }
+
+.nc-timeline{min-width:0;margin-block:.4rem;font-size:.85rem;color:var(--foreground)}
+.nc-timeline summary{font-weight:650;color:var(--primary);cursor:pointer;min-height:2.75rem;align-content:center}
+.nc-timeline ol{display:grid;gap:.5rem}
+.nc-timeline li{display:flex;gap:.45rem 1rem;flex-wrap:wrap;background:var(--secondary);color:var(--secondary-foreground);border-radius:.7rem;padding:.7rem}
+.nc-timeline time{font-variant-numeric:tabular-nums}
+.nc-timeline li span{margin-inline-start:auto}

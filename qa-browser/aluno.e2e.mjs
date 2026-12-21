@@ -24,5 +24,7 @@ test("aluno salva questão da checagem e reencontra a revisão",async({page},inf
   await expect(button("Refazer agora").first()).toBeVisible();
   await button("Lembrei").first().click();
   await expect(page.getByText(/Próxima:/).first()).toBeVisible();
+  await page.getByText(/Histórico de revisão/).first().click();
+  await expect(page.getByText(/Intervalo de [0-9]+ dia/).first()).toBeVisible();
   expect(errors).toEqual([]);
 });

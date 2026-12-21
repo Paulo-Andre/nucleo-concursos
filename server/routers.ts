@@ -1,3 +1,4 @@
+import {loadPreferences,preferenceInput,setPreference} from "./studySettings";
 import { safeIcon } from "../shared/brand";
 import { createNotebook, listNotebooks, notebookSchema } from "./notebooks";
 import { TRPCError } from "@trpc/server";
@@ -422,6 +423,12 @@ export const appRouter = router({
       save: enrollmentRequiredProcedure.input(z.object({ courseId: courseIdSchema, disciplineId: entityIdSchema, weekday: z.number().int().min(0).max(6), isActive: z.boolean().default(true) })).mutation(({ input, ctx }) => saveStudyRoadmapItem(ctx.user.id, input, ctx.user.role === "admin")),
       remove: enrollmentRequiredProcedure.input(z.object({ id: entityIdSchema })).mutation(({ input, ctx }) => removeStudyRoadmapItem(ctx.user.id, input.id)),
     }),
+    preferences: router({
+      list: contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema}))
+        .query(({ctx,input})=>loadPreferences(ctx.user.id,input.courseId,ctx.user.role==="admin")),
+      set: contestEnrollmentRequiredProcedure.input(preferenceInput.extend({courseId:courseIdSchema}))
+        .mutation(({ctx,input})=>setPreference(ctx.user.id,input,ctx.user.role==="admin")),
+    }),
     notebooks: router({
       list: contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema}))
         .query(({ctx,input})=>listNotebooks(ctx.user.id,input.courseId,ctx.user.role==="admin")),
@@ -456,8 +463,8 @@ export const appRouter = router({
       errors: enrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema})).query(({input,ctx}) => listErrorNotebook(ctx.user.id,input.courseId,ctx.user.role === "admin")),
       classifyError: enrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema,questionId:z.string().trim().max(80),reason:z.enum(["desatencao","conteudo","interpretacao","tempo","nao_classificado"]),observation:z.string().trim().max(1500)})).mutation(({input,ctx}) => classifyStudyError(ctx.user.id,input,ctx.user.role === "admin")),
     }),
-    note: enrollmentRequiredProcedure.input(z.object({ moduleId: z.string().trim().min(1).max(80) })).query(({ input, ctx }) => import("./db").then(({ getNote }) => getNote(ctx.user.id, input.moduleId))),
-    saveNote: enrollmentRequiredProcedure.input(z.object({ moduleId: z.string().trim().min(1).max(80), content: z.string().trim().max(12000) })).mutation(({ input, ctx }) => saveNote(ctx.user.id, input.moduleId, input.content)),
+    note: enrollmentRequiredProcedure.input(z.object({ moduleId: z.string().trim().min(1).max(80).refine(id=>!/^prefs:/i.test(id)) })).query(({ input, ctx }) => import("./db").then(({ getNote }) => getNote(ctx.user.id, input.moduleId))),
+    saveNote: enrollmentRequiredProcedure.input(z.object({ moduleId: z.string().trim().min(1).max(80).refine(id=>!/^prefs:/i.test(id)), content: z.string().trim().max(12000) })).mutation(({ input, ctx }) => saveNote(ctx.user.id, input.moduleId, input.content)),
   }),
   competition: router({
     settings: protectedProcedure.query(() => getCompetitionSettings()),
