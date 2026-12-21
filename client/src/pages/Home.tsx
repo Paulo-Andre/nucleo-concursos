@@ -1,7 +1,7 @@
 import {ReviewTimeline} from "@/components/ReviewTimeline";
 import type {ReviewEvent} from "@shared/spacedRepetition";
 import {AttemptHistory} from "@/components/AttemptHistory";
-import { readable, safeIcon } from "@shared/brand";
+import { readable } from "@shared/brand";
 import { ReadingScope } from "@/components/ReadingScope";
 import { toast } from "sonner";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -19,14 +19,11 @@ import { specialLegislationModules, specialApostilaByModule } from "@/data/pfSpe
 import { activeContestId, contestCatalog, getDisciplineById, getDisciplineIdForModule, getDisciplinesForContest } from "@/data/pfCurriculumCatalog";
 const ApostilaModulePanel=lazy(()=>import("@/components/ApostilaModulePanel").then(m=>({default:m.ApostilaModulePanel})));
 import { AnswerRecord, currentStreak, emptyState, levelFromXp, selectBalancedBooleanQuestions, selectUniqueQuestions, SimulationRecord, StudyState } from "@/lib/studyEngine";
-import { useAuth } from "@/_core/hooks/useAuth";
-import AccessGate from "@/pages/AccessGate";
 import { trpc } from "@/lib/trpc";
 import { AccountPanel } from "@/components/AccountPanel";
 import { StudyCoachPanel } from "@/components/StudyCoachPanel";
 import { CommercePanel } from "@/components/CommercePanel";
 import { MyAccessesArea } from "@/components/MyAccessesArea";
-import { PublicStorefront } from "@/components/PublicStorefront";
 import { CourseMarketplace } from "@/components/CourseMarketplace";
 import type { RootManagementSection } from "@/components/RootManagementPanel";
 import { SyllabusPanel } from "@/components/SyllabusPanel";
@@ -48,7 +45,6 @@ import { QuestionStatement } from "@/components/QuestionStatement";
 import { CompetitionIdentity, getCompetitionIdentity } from "@/lib/competitionIdentity";
 import { SimulationSealIdentity, getSimulationSealIdentity } from "@/lib/simulationSeal";
 import { canOpenTutorialView, isTutorialCourseExperience } from "@/lib/tutorialCourse";
-import { isStorefrontPreviewMode } from "@/lib/storefrontPreview";
 import { resolveVisibleStudyCourseId, visibleStudyCourses } from "@/lib/studyCourseAccess";
 import { resolveStudyWorkspaceAccessState } from "@/lib/studyWorkspaceAccess";
 
@@ -104,64 +100,7 @@ function getDisciplinePerformance(state: StudyState, central: SimulationQuestion
   return record;
 }
 
-export default function Home() {
-  const identity=trpc.platform.settings.useQuery(undefined,{staleTime:60000,refetchOnWindowFocus:false});
-  useEffect(()=>{
-    const brand=identity.data;
-    if(!brand)return;
-    document.title=brand.brandName || "Núcleo Concursos";
-    const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    const source=brand.faviconUrl||brand.logoUrl||"";
-    if(icon){
-      icon.removeAttribute("type");
-      icon.href=safeIcon(source)||/^\/manus-storage\/[a-zA-Z0-9._/-]+$/.test(source)?source:"/favicon.svg";
-    }
-  },[identity.data]);
-  // The useAuth hook reads the local session created by the cadastro/login screen.
-  const { user, loading, isAuthenticated, logout } = useAuth();
-  const storefrontPreview = isStorefrontPreviewMode(window.location.search);
-  const courseMarketplacePath = window.location.pathname === "/cursos";
-  const [accessMode, setAccessMode] = useState<"login" | "register" | "reset" | null>(() => new URLSearchParams(window.location.search).get("reset") ? "reset" : null);
-  const [pendingPlanId, setPendingPlanId] = useState<string | null>(() => window.sessionStorage.getItem("nucleo-purchase-plan") ?? new URLSearchParams(window.location.search).get("purchase"));
-
-  const startPlanAcquisition = (planId: string) => {
-    window.sessionStorage.setItem("nucleo-purchase-plan", planId);
-    setPendingPlanId(planId);
-    setAccessMode("register");
-  };
-
-  const leavePurchaseFlow = () => {
-    window.sessionStorage.removeItem("nucleo-purchase-plan");
-    setPendingPlanId(null);
-    setAccessMode(null);
-    window.history.replaceState({}, "", "/");
-  };
-
-  const goToStorefrontHome = () => {
-    leavePurchaseFlow();
-    window.setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 0);
-  };
-
-  const goToStorefrontPackages = () => {
-    leavePurchaseFlow();
-    window.setTimeout(() => document.getElementById("pacotes")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
-  };
-
-  if (loading) return <div className="grid min-h-screen place-items-center bg-[#152d38] text-sm font-bold text-[#e8e4d9]">Carregando credencial...</div>;
-  if (storefrontPreview) return <PublicStorefront previewMode onLogin={() => undefined} onChoosePlan={() => undefined} />;
-  if (courseMarketplacePath && !isAuthenticated) {
-    const openPlan = (planId: string) => { window.sessionStorage.setItem("nucleo-purchase-plan", planId); if (isAuthenticated) window.location.assign(`/?purchase=${encodeURIComponent(planId)}`); else { setPendingPlanId(planId); setAccessMode("register"); } };
-    return <CourseMarketplace onChoosePlan={openPlan} onBack={() => { window.location.assign(isAuthenticated ? "/" : "/"); }} />;
-  }
-  if (!isAuthenticated) {
-    if (accessMode) return <AccessGate identity={identity.data} initialMode={accessMode} selectedPlanPending={Boolean(pendingPlanId)} onGoHome={goToStorefrontHome} onViewPackages={goToStorefrontPackages} onBackToStorefront={goToStorefrontHome} onAuthenticated={(hadActiveSession) => { if (hadActiveSession) window.sessionStorage.setItem("nucleo-session-replaced-notice", "1"); window.location.reload(); }} />;
-    return <PublicStorefront onLogin={() => setAccessMode("login")} onChoosePlan={startPlanAcquisition} />;
-  }
-
-  return <StudyWorkspace user={user!} logout={logout} initialView={courseMarketplacePath ? "Cursos" : "Painel"} initialCommercePlanId={pendingPlanId} onCommercePlanConsumed={() => { window.sessionStorage.removeItem("nucleo-purchase-plan"); setPendingPlanId(null); }} />;
-}
-
-function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCommercePlanConsumed }: { user: { id: number; name: string; username: string | null; email: string | null; role: "user" | "admin" }; logout: () => Promise<void>; initialView: View; initialCommercePlanId?: string | null; onCommercePlanConsumed: () => void }) {
+export default function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCommercePlanConsumed }: { user: { id: number; name: string; username: string | null; email: string | null; role: "user" | "admin" }; logout: () => Promise<void>; initialView: View; initialCommercePlanId?: string | null; onCommercePlanConsumed: () => void }) {
 
   const [state, setState] = useState<StudyState>(emptyState);
   const [view, setView] = useState<View>(initialView);

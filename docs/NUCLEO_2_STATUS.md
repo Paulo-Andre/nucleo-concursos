@@ -102,3 +102,9 @@ Comparação por versão entregue no histórico. As provas novas medem tempo vis
 ### 21/12 • agenda e banco de questões
 
 Semana fixada na conta, dias selecionáveis e blocos com conclusão explícita. As pendências aparecem no próximo dia elegível até a véspera da prova, sem ocupar duas vezes um mesmo dia. A agenda manual permanece independente. O radar permite reabrir os tópicos de cada versão cadastrada localmente. O banco de questões oferece filtros recolhíveis, estado por questão e recuperação da busca vazia. Conferido o remoto main em 23e1843, ancestral do trabalho atual. A branch de desenvolvimento continua local.
+
+### 21/12 • importações e vitrine
+
+Fila de até dez arquivos com limite de 3 MB cada, confirmação separada, retomada na aba por assinatura e porcentagem de arquivos confirmados. A aplicação guarda até 100 comprovantes por administrador e tipo, sem armazenar o conteúdo ou o nome do arquivo em sessionStorage. Uma nova confirmação sempre depende de prévia atual e da revalidação pelo servidor. A retomada entre recargas depende de contexto seguro e armazenamento disponível.
+
+O catálogo /cursos mantinha a lista ao escolher um plano sem estar autenticado. A transição para o cadastro agora mantém o plano escolhido. A área autenticada é carregada sob demanda. Os pacotes de JavaScript da vitrine e da área de estudos são separados.

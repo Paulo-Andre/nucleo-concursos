@@ -1,3 +1,4 @@
+import {createCommercePlan,listPublicCommercePlans} from "../server/commerce";
 import { hashPassword } from "../server/auth/localAuth";
 import { createLocalUser, getUserByUsername, grantCourseEnrollment } from "../server/db";
 
@@ -7,6 +8,12 @@ if (process.env.NODE_ENV !== "test" ||
     !process.env.QA_STUDENT_PASSWORD) throw new Error("Requer a base local descartável de QA.");
 const root = await getUserByUsername("paulo");
 if (root?.role !== "admin") throw new Error("Prepare o ambiente de QA primeiro.");
+if(!(await listPublicCommercePlans()).length){
+  await createCommercePlan(root.id,{
+    code:"QA-CATALOGO",title:"Preparação QA",planType:"course_access",priceCents:1000,
+    accessDurationDays:30,isActive:true,isHighlighted:false,courseIds:["pf-agente"],
+  });
+}
 for(const profile of ["mobile","desktop"]) {
   const username = "qa-aluno-" + profile;
   if (await getUserByUsername(username)) continue;

@@ -109,3 +109,7 @@ A galeria final de 28 telas e recortes passou na verificação de abertura, sele
 ### 21/12 • plano e banco de questões
 
 O teste novo de remarcação reproduziu a falta da função antes do desenvolvimento. Seis testes de planejamento e persistência passaram após a entrega. TypeScript e build passaram. A jornada de três dispositivos passou em 2,6 min, incluindo busca vazia, recomposição da lista e conclusão de bloco preservada após recarga. Cada jornada verifica a largura do documento e executa axe em oito telas.
+
+### 21/12 • importador e vitrine
+
+Fila verificada por dois testes unitários de assinatura, reenvio corrigido e limites. Em duas jornadas Chromium, a troca para a segunda planilha inválida limpou a prévia anterior e exigiu nova validação. Nenhuma confirmação desses arquivos foi feita. Na vitrine, criado um plano exclusivamente em nucleo_qa. Antes da correção o botão de aquisição não mostrava o formulário em /cursos. Depois o cadastro abriu em celular e desktop, com o plano selecionado e zero POST em tRPC. TypeScript e build passaram.
