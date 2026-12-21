@@ -46,3 +46,20 @@ export function weeklyPlan(subjects:Subject[], minutes:number, days:number) {
     return {name:first.name, study, review, practice:minutes-study-review, index};
   });
 }
+
+// Mantém a ordem das tarefas fixadas. As já realizadas reservam apenas o dia original.
+export function reschedule<T extends {name:string;done:boolean}>(tasks:T[],start:string,today:string,weekdays:string,remaining:number){
+  const day=86400000;
+  const slots=(from:string,count:number)=>Array.from({length:Math.max(0,Math.min(count,7))},(_,i)=>
+    new Date(Date.parse(from)+i*day)).filter(d=>weekdays.includes(String(d.getUTCDay())))
+    .map(d=>d.toISOString().slice(0,10));
+  const original=slots(start,7);
+  const available=slots(today,remaining);
+  let next=0;
+  return tasks.map((task,index)=>{
+    const initial=original[index];
+    if(task.done)return {...task,date:null,initial};
+    while(initial&&available[next]&&available[next]<initial)next++;
+    return {...task,initial,date:available[next++]??null};
+  });
+}

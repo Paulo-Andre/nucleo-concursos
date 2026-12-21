@@ -366,3 +366,20 @@ html {scroll-padding-block:5.5rem}
 .nc-timeline li{display:flex;gap:.45rem 1rem;flex-wrap:wrap;background:var(--secondary);color:var(--secondary-foreground);border-radius:.7rem;padding:.7rem}
 .nc-timeline time{font-variant-numeric:tabular-nums}
 .nc-timeline li span{margin-inline-start:auto}
+
+/* A seleção de itens e as ações da sessão se reorganizam conforme o espaço útil. */
+.nc-bank {container-type:inline-size}
+.nc-quick,.nc-session {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem}
+.nc-quick label {display:flex;align-items:center;gap:.6rem;min-height:2.75rem;font-size:.9rem;cursor:pointer}
+.nc-quick input {width:1.15rem;height:1.15rem;accent-color:var(--nc-action)}
+.nc-session {padding:1rem;background:var(--nc-tint);border-radius:.9rem;font-size:.9rem}
+.nc-session p {flex:1 1 13rem}
+.nc-item {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1rem;padding:var(--nc-pad);overflow-wrap:anywhere}
+.nc-state {background:var(--nc-tint);border-radius:1rem;font-size:.76rem;padding:.2rem .6rem;font-weight:650}
+@container (width < 34rem) {
+  .nc-item {grid-template-columns:1fr auto;gap:.6rem}
+  .nc-item>div {grid-row:1;grid-column:1 / -1}
+  .nc-item>button:first-child {justify-self:start}
+  .nc-session>* {width:100%}
+  .nc-session label {display:flex;align-items:center;justify-content:space-between}
+}

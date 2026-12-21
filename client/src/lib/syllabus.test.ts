@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { compareEditions, parseEdition, weeklyPlan } from "./syllabus";
+import { compareEditions, parseEdition, reschedule, weeklyPlan } from "./syllabus";
 
 it("requer fonte HTTPS, recusa pesos inválidos e não duplica tópicos", () => {
   expect(()=>parseEdition("","Gramática | Verbos")).toThrow();
@@ -32,4 +32,12 @@ it("reserva mais tempo para revisões pendentes e redistribui o saldo",()=>{
   expect(plan[0].review).toBeGreaterThan(12);
   expect(plan[1].name).toBe("A");
   for(const row of plan) expect(row.review+row.study+row.practice).toBe(60);
+});
+
+it("remarca pendências em dias disponíveis sem ultrapassar a data da prova nem reabrir concluídas",()=>{
+  const tasks=[{name:"Direito",done:false},{name:"Lógica",done:true},{name:"Português",done:false}];
+  const agenda=reschedule(tasks,"2026-12-21","2026-12-23","135",4);
+  expect(agenda.map(row=>row.date)).toEqual(["2026-12-23",null,"2026-12-25"]);
+  expect(reschedule(tasks,"2026-12-21","2026-12-23","135",2)[2].date).toBeNull();
+  expect(reschedule(tasks,"2026-12-21","2026-12-21","135",7)[2].date).toBe("2026-12-25");
 });

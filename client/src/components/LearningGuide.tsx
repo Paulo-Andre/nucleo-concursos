@@ -3,7 +3,7 @@ import {StudyToday,type TodayProps} from "./StudyToday";
 import { useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
-import { Award, BookOpen, ChevronRight, Target, Timer, Star } from "lucide-react";
+import { Award, Search, SlidersHorizontal, ChevronRight, Target, Timer, Star } from "lucide-react";
 import { brazilStudyDayKey } from "@shared/brazilStudyDay";
 import { masterySession, adaptiveSession, missionProgress, analyzeTopics, examDays, matchQuestions, planSession, questionKey, type Filters, type StudyItem } from "@/lib/learning";
 import type { StudyState } from "@/lib/studyEngine";
@@ -103,7 +103,7 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, co
     {expanded && (session.length ? session.slice(0,4).map(({topic, minutes, activity}) =>
       <div key={topic.key} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary p-4 text-secondary-foreground">
         <div className="min-w-0 flex-1 basis-56"><strong className="block text-sm">{topic.discipline} · {activity}{expanded && " · " + minutes + " min"}</strong>
-          <p className="line-clamp-2 break-words">{topic.subject}</p><p className="text-sm">{topic.reason}</p></div>
+          <p className="my-2 line-clamp-2 break-words">{topic.subject}</p><p className="text-sm">{topic.reason}</p></div>
         <button type="button" className="action-button" onClick={()=>practice(topic.key)}>Praticar <ChevronRight size={16}/></button>
       </div>) : <p>Quando houver questões vinculadas ao curso, você poderá iniciar um diagnóstico.</p>)}
     {expanded && <>
@@ -168,10 +168,27 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
   const visible = matchQuestions(questions, filters).filter(q=>(!book || selectedBook.has(q.id)) && (!onlySaved || favorites.has(q.id)) && (!onlyErrors || last.get(q.id) === false));
   const [limit, setLimit] = useState(25);
   const input = (key: keyof Filters, value: string) => { set(old=>({...old,[key]:value})); setLimit(25); };
-  return <section className="shell-card space-y-5 p-5 sm:p-7">
-    <h2 className="font-display flex items-center gap-3 text-2xl font-bold"><BookOpen/>Banco de questões</h2>
-    <p className="text-sm text-muted-foreground" role="status">{favoritesSync.failed?"Falha na sincronização de favoritas. Confira a conexão.":favoritesSync.saving?"Salvando favoritas…":favoritesSync.loading?"Carregando favoritas…":favorites.size+" favoritas neste curso"}</p>
+  const applied=Object.values(filters).filter(Boolean).length+Number(onlySaved)+Number(onlyErrors)+Number(!!book);
+  function reset(){
+    set({});setBook("");toggle(false);setErrors(false);setLimit(25);
+  }
+  const [expanded,expand]=useState(false);
+  return <section className="nc-bank space-y-4">
+    <header className="flex flex-wrap items-end justify-between gap-2">
+      <div><p className="eyebrow">Prática dirigida</p><h2 className="font-display text-3xl font-bold">Banco de questões</h2></div>
+    <p className="text-sm text-muted-foreground" role="status">{favoritesSync.failed?"Falha na sincronização de favoritas. Confira a conexão.":favoritesSync.saving?"Salvando favoritas…":favoritesSync.loading?"Carregando favoritas…":favorites.size+(favorites.size===1?" favorita":" favoritas")+" neste curso"}</p>
+    </header>
+    <div className="shell-card space-y-4 p-4 sm:p-5">
+    <div className="flex flex-wrap items-center gap-3">
+    <div className="relative min-w-0 flex-1 basis-52">
+    <Search className="absolute top-3 left-3 text-muted-foreground" aria-hidden="true" size={19}/>
     <input type="search" placeholder="Pesquisar enunciado ou texto-base" aria-label="Pesquisar questões" className="filter-control" value={filters.text ?? ""} onChange={e=>input("text",e.target.value)} />
+    </div>
+    <button className="ghost-button" type="button" aria-controls="bank-filters" aria-expanded={expanded}
+      onClick={()=>expand(!expanded)}><SlidersHorizontal size={17}/>Filtros {applied>0&&"("+applied+")"}</button>
+    {applied>0&&<button className="min-h-11 text-sm font-semibold underline" onClick={reset}>Limpar filtros</button>}
+    </div>
+    <div id="bank-filters" hidden={!expanded}>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {(Object.keys(fieldLabels) as Array<keyof typeof fieldLabels>).map(key=>
         <label key={key} className="min-w-0 text-sm">{fieldLabels[key]}
@@ -182,15 +199,18 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
           </select>
         </label>)}
     </div>
-    <div className="flex flex-wrap items-center gap-4 text-sm">
+    </div>
+    <div className="nc-quick">
       <label><input type="checkbox" checked={onlySaved} onChange={e=>toggle(e.target.checked)}/> Somente favoritas</label>
       <label><input type="checkbox" checked={onlyErrors} onChange={e=>setErrors(e.target.checked)}/> Última resposta incorreta</label>
+    </div>
+    <div className="nc-session">
       <label>Quantidade <select className="min-h-11 rounded-lg border bg-card px-3" value={count} onChange={e=>setCount(Number(e.target.value))}>{[1,5,10,20,30,60,120].map(n=><option key={n}>{n}</option>)}</select></label>
       <button disabled={!visible.length} className="action-button disabled:opacity-50" onClick={()=>start(visible.slice(0,count),true)}><Target size={17}/>Modo prova · {Math.min(count,visible.length)} {Math.min(count,visible.length)===1?"item":"itens"}</button>
       <button disabled={!visible.length} className="ghost-button disabled:opacity-50" onClick={()=>start(adaptiveSession(visible,state.answers,count),true)}>Simulado adaptativo</button>
+      <p className="text-sm text-muted-foreground">O adaptativo intercala assuntos e prioriza erros e revisões da seleção.</p>
     </div>
-    <p className="text-sm text-muted-foreground">O simulado adaptativo usa os filtros escolhidos, intercala assuntos e prioriza erros e revisões. A dificuldade aumenta conforme o desempenho em questões distintas.</p>
-    <details className="rounded-xl border p-4">
+    <details className="border-t pt-3">
       <summary className="cursor-pointer font-semibold">Meus cadernos ({notebooks.length})</summary>
       <p className="mt-2 text-sm">Salve a seleção de até 2.500 questões na sua conta. Só aparecem itens disponíveis no curso.</p>
       {books.isError && <p role="alert">Não foi possível consultar os cadernos. <button onClick={()=>void books.refetch()}>Tentar novamente</button></p>}
@@ -209,14 +229,20 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
         }}>{create.isPending?"Salvando…":"Salvar seleção"}</button>
       </div>
     </details>
-    <p role="status">{visible.length} questões encontradas {book && "· "+book}</p>
-    <div className="divide-y">{visible.slice(0,limit).map(q=><article key={q.id} className="flex flex-wrap items-center gap-3 py-4">
+    </div>
+    <p role="status" className="font-semibold">{visible.length} {visible.length===1?"questão encontrada":"questões encontradas"} {book && "· "+book}</p>
+    {!visible.length&&<div className="shell-card p-6">
+      <h3 className="text-lg font-bold">{questions.length?"Nenhuma questão nesta combinação":"Sem questões publicadas"}</h3>
+      <p className="mt-2">{questions.length?"Limpe os filtros ou escolha outro caderno.":"Consulte a biblioteca e os materiais disponíveis para este curso."}</p>
+    </div>}
+    <div className="space-y-3">{visible.slice(0,limit).map(q=><article key={q.id} className="shell-card nc-item">
       <button type="button" className="ghost-button" aria-pressed={favorites.has(q.id)} disabled={favoritesSync.loading||favoritesSync.saving} aria-label="Favoritar questão" onClick={()=>{
         if(favorites.has(q.id)) favorites.delete(q.id); else favorites.add(q.id);
         save([...favorites].join(","));
       }}><Star size={18} fill={favorites.has(q.id) ? "#e9ad38" : "none"}/></button>
-      <div className="min-w-0 flex-1 basis-52"><strong className="text-sm">{q.discipline} · {q.difficulty}</strong>
-        <p className="line-clamp-2 break-words">{q.statement}</p><small>{q.source}</small></div>
+      <div className="min-w-0 flex-1 basis-52"><div className="flex flex-wrap items-center gap-2 text-sm"><strong>{q.discipline}</strong>
+        <span>{q.difficulty}</span><span className="nc-state">{!last.has(q.id)?"Inédita":last.get(q.id)?"Acertou":"Revisar"}</span></div>
+        <p className="my-2 line-clamp-2 break-words">{q.statement}</p><small className="text-muted-foreground">{q.source}</small></div>
       <button className="ghost-button" onClick={()=>start([q],false)}>Resolver</button>
     </article>)}</div>
     {visible.length > limit && <button className="ghost-button" onClick={()=>setLimit(n=>n+25)}>Ver mais questões</button>}

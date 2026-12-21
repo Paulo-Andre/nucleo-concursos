@@ -6,7 +6,7 @@ import {studyNotes} from "../drizzle/schema";
 import {and,eq} from "drizzle-orm";
 import {settingKey} from "./studySettings";
 
-it("separa preferências por curso e titular e rejeita datas, metas e chaves inválidas",async()=>{
+it.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("separa preferências por curso e titular e rejeita datas, metas e chaves inválidas",async()=>{
  const user=await getUserByUsername("paulo");
  const db=await getDb();
  if(!user||!db)throw Error("Banco de teste necessário");
@@ -21,7 +21,7 @@ it("separa preferências por curso e titular e rejeita datas, metas e chaves inv
    expect(await api.list({courseId:courseId+"z"})).toEqual({});
    const denied=appRouter.createCaller({user:{...user,role:"user"}} as TrpcContext).study.preferences;
    await expect(denied.list({courseId})).rejects.toThrow();
-   for(const [field,value] of [["exam","2026-02-30"],["goal","0"],["favorites","a,b,c<"],["role","admin"]] as const)
+   for(const [field,value] of [["exam","2026-02-30"],["goal","0"],["favorites","a,b,c<"],["role","admin"],["weekdays","11"],["weekdays",""],["week","{}"]] as const)
      await expect(api.set({courseId,field:field as "goal",value})).rejects.toThrow();
  }finally{
    for(const field of ["goal","favorites"])await db.delete(studyNotes).where(and(eq(studyNotes.userId,user.id),eq(studyNotes.moduleId,settingKey(courseId,field))));

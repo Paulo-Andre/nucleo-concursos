@@ -43,7 +43,12 @@ test("continuidade da conta e telas adaptativas",async({page},info)=>{
   await expect(star).toBeEnabled();
   if(await star.getAttribute("aria-pressed")!=="true")await save(()=>star.click());
   await expect(star).toHaveAttribute("aria-pressed","true");
+  await page.evaluate(()=>window.scrollTo(0,0));
   await capture("questoes");
+  await page.getByLabel("Pesquisar questões").fill("xxxxx-nenhuma-questao-xxxxx");
+  await expect(page.getByText("Nenhuma questão nesta combinação")).toBeVisible();
+  await button("Limpar filtros").click();
+  await expect(page.getByLabel("Pesquisar questões")).toHaveValue("");
   // Contexto de teste efêmero. Nenhuma chave da instalação é acessada.
   await page.evaluate(()=>localStorage.clear());
   await page.reload();
@@ -52,6 +57,17 @@ test("continuidade da conta e telas adaptativas",async({page},info)=>{
   await expect(star).toHaveAttribute("aria-pressed","true");
   await page.getByLabel("Somente favoritas").check();
   await expect(star).toBeVisible();
+  await nav("Radar de Edital Vivo");
+  await expect(button("Fixar semana")).toBeEnabled();
+  await save(()=>button("Fixar semana").click());
+  const task=page.getByRole("checkbox",{name:/Bloco concluído/}).first();
+  await save(()=>task.check());
+  await page.reload();
+  await expect(goal).toBeVisible({timeout:15000});
+  await nav("Radar de Edital Vivo");
+  await expect(task).toBeChecked();
+  page.once("dialog",d=>d.accept());
+  await save(()=>button("Voltar às sugestões").click());
   await nav("Biblioteca");
   await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
   await expect(page.locator(".lesson-article")).toBeVisible();

@@ -105,3 +105,7 @@ A galeria final de 28 telas e recortes passou na verificação de abertura, sele
 
 - Primeira suíte com sincronização e histórico de revisão, 324 aprovações e dois testes externos ignorados. As três jornadas com oito estados cada foram aprovadas no Chromium com axe e dados de QA.
 - Dois testes novos reproduziram a ausência da comparação e da retomada do tempo. Após o ajuste, sete testes dos dois arquivos passaram, inclusive a recusa para outro titular. TypeScript e build passaram. A jornada de uma questão com recarga, nova tentativa e tabela de comparação passou nas duas larguras. Durações são estimativas da aba visível e não alteram XP ou nota.
+
+### 21/12 • plano e banco de questões
+
+O teste novo de remarcação reproduziu a falta da função antes do desenvolvimento. Seis testes de planejamento e persistência passaram após a entrega. TypeScript e build passaram. A jornada de três dispositivos passou em 2,6 min, incluindo busca vazia, recomposição da lista e conclusão de bloco preservada após recarga. Cada jornada verifica a largura do documento e executa axe em oito telas.

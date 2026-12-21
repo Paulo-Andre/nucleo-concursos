@@ -1,14 +1,17 @@
+import {readStudyWeek} from "../shared/studyWeek";
 import {createHash} from "node:crypto";
 import {and,eq,inArray} from "drizzle-orm";
 import {z} from "zod";
 import {studyNotes} from "../drizzle/schema";
 import {assertStudyCourseAccess,getDb} from "./db";
 
-const fields=["goal","minutes","dailyMinutes","exam","favorites"] as const;
+const fields=["goal","minutes","dailyMinutes","exam","favorites","weekdays","week"] as const;
 type Field=typeof fields[number];
 export const settingKey=(courseId:string,field:string)=>
   "prefs:"+createHash("sha256").update(JSON.stringify([courseId,field])).digest("hex");
 const valid:Record<Field,(value:string)=>boolean>={
+  weekdays:value=>/^[0-6]{1,7}$/.test(value)&&new Set(value).size===value.length,
+  week:value=>!value||!!readStudyWeek(value),
   goal:value=>["5","10","20","30","50"].includes(value),
   minutes:value=>["15","30","45","60","90"].includes(value),
   dailyMinutes:value=>["15","30","45","60","90","120"].includes(value),

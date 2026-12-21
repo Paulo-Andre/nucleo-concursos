@@ -41,3 +41,7 @@ Repetir navegação por Tab, Shift+Tab, Enter e Escape. Testar foco após fecham
 No mapa de domínio, o filtro limita a lista de assuntos. A prova usa o assunto selecionado e até cinco questões distintas do curso. Prioriza erros da tentativa mais recente, questões ainda não resolvidas e acertos mais antigos. A folha de respostas permite marcar questões e navegar sem revelar o gabarito. Após o envio, a devolutiva sugere explicar os erros ou testar a retenção em outro dia.
 
 Uma rodada perfeita não concede domínio automaticamente. O mapa avalia a última resposta de cada questão e verifica o desempenho e a distribuição por dias. Exige pelo menos dez questões distintas, 90% de acertos e três dias representados. Quando a biblioteca não permite chegar a dez itens, o painel identifica o diagnóstico parcial. A retomada da prova depende do rascunho na aba e da disponibilidade das questões no mesmo assunto.
+
+## Prática e escolhas de estudo
+
+Em 21/12 o banco ganhou o contêiner responsivo .nc-bank. Quando a área disponível cai abaixo de 34 rem, o enunciado ocupa a linha inteira e as ações passam para baixo. A busca fica visível e o botão de filtros expõe aria-expanded e aria-controls. Favoritas e erros usam caixas de seleção nativas. A situação de cada item vem escrita junto à disciplina. A comparação de provas usa colunas com cabeçalhos explícitos, tempo em segundos e valores indisponíveis identificados por texto. Na semana sugerida, dias usam aria-pressed e cada bloco possui um nome acessível com disciplina e posição.

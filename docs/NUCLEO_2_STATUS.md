@@ -98,3 +98,7 @@ Metas, data de prova, tempo disponível e favoritas passam a ser gravados por co
 No QA isolado, 324 testes passaram e dois externos foram ignorados. Três jornadas no Chromium restauraram meta e favoritas após apagar o armazenamento local do perfil efêmero. As 24 inspeções automáticas nessas jornadas não detectaram violações nos critérios selecionados. Próxima etapa em teste com duas falhas reproduzidas antes da implementação, para tempo por questão e comparação entre tentativas.
 
 Comparação por versão entregue no histórico. As provas novas medem tempo visível por questão no modo prova e na prova de domínio. Registros legados sem detalhes suficientes não recebem equivalência presumida. Próximo incremento em validação para agenda semanal.
+
+### 21/12 • agenda e banco de questões
+
+Semana fixada na conta, dias selecionáveis e blocos com conclusão explícita. As pendências aparecem no próximo dia elegível até a véspera da prova, sem ocupar duas vezes um mesmo dia. A agenda manual permanece independente. O radar permite reabrir os tópicos de cada versão cadastrada localmente. O banco de questões oferece filtros recolhíveis, estado por questão e recuperação da busca vazia. Conferido o remoto main em 23e1843, ancestral do trabalho atual. A branch de desenvolvimento continua local.
