@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Clock3, Pause, Play, RotateCcw } from "lucide-react";
-import { focusTimeLabel, focusSummary, loadFocus, readFocus } from "@/lib/focusTimer";
+import {useFocusHistory} from "@/lib/useFocusHistory";
+import { focusTimeLabel, loadFocus, readFocus } from "@/lib/focusTimer";
 
-export function StudyFocusTimer({scope}:{scope:string}) {
+export function StudyFocusTimer({scope,courseId}:{scope:string;courseId:string}) {
   const [data,setData]=useState(()=>loadFocus(scope));
+  const focus=useFocusHistory(courseId,data);
   const [warning,warn]=useState(false);
   const {minutes,remaining,deadline}=data;
   const running=deadline!==null;
@@ -47,7 +49,8 @@ export function StudyFocusTimer({scope}:{scope:string}) {
         <button type="button" onClick={()=>reset()} className="ghost-button inline-flex min-h-11 items-center gap-2"><RotateCcw className="h-4 w-4" aria-hidden="true"/>Reiniciar</button>
       </div>
     </div>
-    <p className="mt-3 text-sm">Hoje · {focusSummary(data)} min em sessões completas neste navegador. A contagem continua ao navegar entre aulas. Pause ao sair para um intervalo.</p>
+    <p className="mt-3 text-sm">Hoje · {focus.minutes} min em sessões completas. O cronômetro fica neste dispositivo. A contagem continua ao navegar entre aulas. Pause ao sair para um intervalo.</p>
+    {focus.failed&&<p role="alert">Não foi possível sincronizar o tempo de foco.</p>}
     {warning&&<p role="alert">O navegador não permitiu salvar o cronômetro.</p>}
     {complete && <p role="status" className="mt-4 rounded-lg bg-[#e2f2eb] p-3 text-sm font-semibold text-[#17644e]">Sessão concluída! Faça uma pausa breve e depois continue seu roteiro.</p>}
   </section>;

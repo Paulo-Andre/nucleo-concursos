@@ -34,7 +34,7 @@ import {
   deleteSessionByHash,
   getAdminStats,
   getReviewPendingCount,
-  getStudyState,
+  getStudyState,listSimulationPage,
   getStudyCourseProgress,
   getUserCourseAccess,
   getUserByCpf,
@@ -407,6 +407,8 @@ export const appRouter = router({
     }),
   }),
   study: router({
+    historyPage: enrollmentRequiredProcedure.input(z.object({id:z.string().min(1).max(64),date:z.string().datetime()}))
+      .query(({ctx,input})=>listSimulationPage(ctx.user.id,input)),
     state: enrollmentRequiredProcedure.query(({ ctx }) => getStudyState(ctx.user.id)),
     access: protectedProcedure.query(({ ctx }) => getUserCourseAccess(ctx.user.id)),
     courseCatalog: protectedProcedure.query(({ ctx }) => listStudyCourseCatalog(ctx.user.id, ctx.user.role === "admin")),
@@ -425,8 +427,8 @@ export const appRouter = router({
       remove: enrollmentRequiredProcedure.input(z.object({ id: entityIdSchema })).mutation(({ input, ctx }) => removeStudyRoadmapItem(ctx.user.id, input.id)),
     }),
     editions: router({
-      list:contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema}))
-        .query(({ctx,input})=>listEditions(ctx.user.id,input.courseId,ctx.user.role==="admin")),
+      list:contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema,before:z.number().int().positive().optional()}))
+        .query(({ctx,input})=>listEditions(ctx.user.id,input.courseId,ctx.user.role==="admin",input.before)),
       add:contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema,source:z.string().trim().max(2048),text:z.string().trim().min(1).max(60000)}))
         .mutation(({ctx,input})=>addEdition(ctx.user.id,input,ctx.user.role==="admin")),
     }),

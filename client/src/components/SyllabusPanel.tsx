@@ -33,27 +33,26 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
   const [versions,setVersions]=useState(()=>readVersions(key));
   const [search,filter]=useState("");
   const [limit,showMore]=useState(20);
-  const linkKey=key+":links";
-  const [links,setLinks]=useState<Map<string,number>>(()=>{
+  const [rawLinks,saveLinks,linkSync]=useStudyPreference(key,courseId,"links","[]");
+  const links=useMemo<Map<string,number>>(()=>{
     try{
-      const values=JSON.parse(localStorage.getItem(linkKey)??"[]");
+      const values=JSON.parse(rawLinks);
       const result=new Map<string,number>();
       for(const [topic,id] of values)if(typeof topic==="string"&&Number.isSafeInteger(id)&&id>=0)result.set(topic,id);
       return result;
     }catch{return new Map();}
-  });
+  },[rawLinks]);
   const [choosing,setChoosing]=useState("");
   function choose(topic:string,choice:string){
     const next=new Map(links);
     if(choice==="")next.delete(topic);
     else next.set(topic,Number(choice));
-    setLinks(next);
-    try{localStorage.setItem(linkKey,JSON.stringify(Array.from(next)));setError("");}
-    catch{setError("O ajuste do vínculo ficará disponível somente nesta tela.");}
+    saveLinks(JSON.stringify(Array.from(next)));
   }
   const [showArchive,show]=useState(false);
-  const archive=trpc.study.editions.list.useQuery({courseId},{enabled:showArchive,refetchOnWindowFocus:false});
-  const send=trpc.study.editions.add.useMutation({onSuccess:async()=>{await archive.refetch();}});
+  const [pages,setPages]=useState<number[]>([]);
+  const archive=trpc.study.editions.list.useQuery({courseId,before:pages.at(-1)},{enabled:showArchive,refetchOnWindowFocus:false});
+  const send=trpc.study.editions.add.useMutation({onSuccess:async()=>{if(pages.length)setPages([]);else await archive.refetch();}});
   function restoreVersion(version:Version){
     const next=[{source:version.source,text:version.text},...versions];
     try{
@@ -121,7 +120,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
       {error&&<p role="alert">{error}</p>}
       <details className="rounded-xl border p-4" onToggle={e=>show(e.currentTarget.open)}>
         <summary className="cursor-pointer font-semibold">Arquivo de editais da conta</summary>
-        <p className="my-3 text-sm">Últimas dez versões enviadas neste curso. Envie apenas endereços públicos, sem credenciais. Ao usar uma versão, o histórico deste navegador é mantido.</p>
+        <p className="my-3 text-sm">Dez versões por página, começando pelas mais recentes. Envie apenas endereços públicos, sem credenciais. Ao usar uma versão, o histórico deste navegador é mantido.</p>
         {versions.length>0&&<button className="action-button" disabled={send.isPending||archive.isLoading} onClick={()=>send.mutate({courseId,...versions[0]})}>
           {send.isPending?"Enviando…":"Enviar versão atual para a conta"}
         </button>}
@@ -129,7 +128,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
         {send.isError&&<p role="alert">Não foi possível enviar. Confira a fonte e a conexão.</p>}
         {archive.isLoading&&<p role="status">Consultando arquivo…</p>}
         {archive.isError&&<button className="ghost-button" onClick={()=>void archive.refetch()}>Consultar novamente</button>}
-        {archive.data?.length===0&&<p>Nenhuma versão enviada neste curso.</p>}
+        {archive.data?.length===0&&<p role="status">{pages.length?"Fim do arquivo.":"Nenhuma versão enviada neste curso."}</p>}
         {archive.data?.map(row=>{
           const active=row.source===versions[0]?.source&&row.text===versions[0]?.text;
           return <article key={row.id} className="mt-3 space-y-2 border-t pt-3">
@@ -139,6 +138,10 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
             <button disabled={active} className="ghost-button" onClick={()=>restoreVersion(row)}>{active?"Versão em uso":"Usar esta versão"}</button>
           </article>;
         })}
+        <nav className="mt-3 flex flex-wrap gap-2" aria-label="Histórico da conta">
+          {pages.length>0&&<button className="ghost-button" onClick={()=>setPages(pages.slice(0,-1))}>Mais recentes</button>}
+          {archive.data?.length===10&&<button className="ghost-button" onClick={()=>setPages([...pages,archive.data![9].cursor])}>Mais antigas</button>}
+        </nav>
       </details>
       {editions.length>1&&<details className="rounded-xl border p-4">
         <summary className="cursor-pointer font-semibold">Histórico de versões ({editions.length})</summary>
@@ -178,7 +181,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
             {due>0 && <button className="ghost-button" onClick={review}>Abrir revisões</button>}
             {!matches.length&&<p>{correction===0?"Sem vínculo por sua escolha.":"Sem aula correspondente pelo título."}</p>}
             {correction!==undefined&&!available&&<p>A aula escolhida deixou de estar disponível. Voltamos à sugestão automática.</p>}
-            <button type="button" className="ghost-button" aria-expanded={choosing===t.key}
+            <button type="button" className="ghost-button" disabled={linkSync.loading||linkSync.saving} aria-expanded={choosing===t.key}
               onClick={()=>setChoosing(choosing===t.key?"":t.key)}>Revisar vínculo</button>
             {choosing===t.key&&<label className="my-3 block text-sm">Aula deste tópico
               <select className="filter-control" value={available?correction:""} onChange={e=>choose(t.key,e.target.value)}>
@@ -186,7 +189,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
                 <option value="0">Nenhuma aula corresponde</option>
                 {lessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.disciplineName} · {lesson.title}</option>)}
               </select>
-              O ajuste vale para este tópico nas versões do curso neste navegador.
+              {linkSync.failed?"Sincronização pendente.":"O ajuste é compartilhado entre as versões deste curso na sua conta."}
             </label>}
             {matches.map(l=><button className="ghost-button" key={l.id} onClick={()=>open(l.id)}>{l.progress?.status==="completed" ? "✓ " : ""}{l.title}</button>)}
             {!!related.length && <button className="action-button" onClick={()=>practice(related.slice(0,10),false)}>Praticar assunto</button>}

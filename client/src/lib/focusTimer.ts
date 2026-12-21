@@ -10,7 +10,7 @@ export function focusRemainingSeconds(deadline: number, now = Date.now()) {
 
 import {brazilStudyDayKey} from "@shared/brazilStudyDay";
 
-type Focus={minutes:number;paused?:boolean;remaining:number;deadline:number|null;history:{minutes:number;at:number}[]};
+export type Focus={minutes:number;paused?:boolean;remaining:number;deadline:number|null;history:{minutes:number;at:number}[]};
 const duration=(n:number)=>[15,25,40,60].includes(n);
 export function readFocus(raw:string|null,now=Date.now()):Focus{
   const empty={minutes:25,remaining:1500,deadline:null,history:[]};

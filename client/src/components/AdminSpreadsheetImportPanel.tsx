@@ -9,6 +9,7 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
  const [kind,setKind]=useState<Kind>("contents");
  const {user}=useAuth();
  const receiptKey="nc:import:"+user?.id+":"+kind;
+ const savedReceipts=()=>[...new Set([...readReceipts(sessionStorage.getItem(receiptKey)),...readReceipts(localStorage.getItem(receiptKey))])].slice(-100);
  const [queue,setQueue]=useState<ImportEntry[]>([]);
  const [reading,setReading]=useState(false);
  const [active,setActive]=useState("");
@@ -32,10 +33,10 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
   setQueue(rows=>rows.map(row=>row.id===active?{...row,done:true}:row));
   try{
     if(user&&crypto.subtle){
-      const previous=readReceipts(sessionStorage.getItem(receiptKey));
-      sessionStorage.setItem(receiptKey,JSON.stringify([...new Set([...previous,active])].slice(-100)));
+      const previous=savedReceipts();
+      localStorage.setItem(receiptKey,JSON.stringify([...new Set([...previous,active])].slice(-100)));
     }
-  }catch{setWarning("O navegador não conseguiu guardar o comprovante desta aba.");}
+  }catch{setWarning("O navegador não conseguiu guardar o comprovante neste navegador.");}
   if(data.created>0||data.updated>0||data.linked>0)await onImported();
  }});
  const clear=()=>{setColumns([]);setMapping({});setFile(null);setError("");setConfirmed(false);preview.reset();confirm.reset();};
@@ -61,7 +62,7 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
   try{
     let receipts:string[]=[];
     try{
-      if(user&&crypto.subtle)receipts=readReceipts(sessionStorage.getItem(receiptKey));
+      if(user&&crypto.subtle)receipts=savedReceipts();
       else setWarning("A retomada após recarregar exige sessão identificada e conexão segura.");
     }catch{setWarning("Armazenamento indisponível. A fila vale apenas nesta tela.");}
     const entries=await prepareQueue(files,receipts);
@@ -87,11 +88,11 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
    {!!queue.length&&<section className="my-4 space-y-3 rounded-xl border p-4" aria-label="Fila de arquivos">
      <p role="status" className="font-semibold">{done} de {queue.length} confirmados · {Math.floor(done*100/queue.length)}%</p>
      <progress className="h-2 w-full" aria-label="Arquivos confirmados" value={done} max={queue.length}/>
-     <p className="text-sm">Para retomar na mesma aba, selecione novamente os arquivos. Só guardamos as assinaturas dos arquivos confirmados. Trocar de arquivo limpa a prévia e o mapeamento.</p>
+     <p className="text-sm">Para retomar neste navegador mesmo após fechar a aba, selecione novamente os arquivos. Guardamos somente as assinaturas dos últimos 100 arquivos confirmados por conta e tipo. Trocar de arquivo limpa a prévia e o mapeamento.</p>
      <ol className="divide-y">{queue.map(row=><li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
        <strong className="min-w-0 break-all text-sm">{row.file.name}</strong>
        {row.done?<button type="button" className="ghost-button" disabled={busy} onClick={()=>{
-         if(window.confirm("Esse arquivo já foi confirmado nesta aba. Preparar uma nova validação?")){
+         if(window.confirm("Esse arquivo já foi confirmado neste navegador. Preparar uma nova validação?")){
            setQueue(rows=>rows.map(item=>item.id===row.id?{...item,done:false}:item));
            void choose(row);
          }

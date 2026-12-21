@@ -1,6 +1,6 @@
 import {createHash} from "node:crypto";
 import {reviewHistory, type ReviewEvent} from "../shared/spacedRepetition";
-import { and, desc, eq, gt, inArray, isNull, like, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, lt, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   adminAuditLogs,
@@ -1083,32 +1083,48 @@ async function registerStudyActivity(userId: number, xpDelta: number, questionId
   await db.transaction(tx => applyStudyActivity(tx, userId, xpDelta, questionIds));
 }
 
+function simulationView(item:typeof simulationRecords.$inferSelect){
+  return {
+    id:item.id,date:item.completedAt.toISOString(),total:item.total,correct:item.correct,
+    errors:item.errors,elapsedSeconds:item.elapsedSeconds,
+    byDiscipline:parseMetric(item.byDisciplineJson),byBlock:parseMetric(item.byBlockJson),
+  };
+}
+
+export async function listSimulationPage(userId:number,before?:{id:string;date:string}){
+  const db=await getDb();
+  if(!db)throw Error("Banco indisponível");
+  const {completedAt,id}=simulationRecords;
+  const older=before?or(lt(completedAt,new Date(before.date)),
+    and(eq(completedAt,new Date(before.date)),lt(id,before.id))):undefined;
+  const rows=await db.select().from(simulationRecords)
+    .where(and(eq(simulationRecords.userId,userId),older))
+    .orderBy(desc(completedAt),desc(id)).limit(12);
+  return rows.map(simulationView);
+}
+
 export async function getStudyState(userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
   const profile = await ensureStudyProfile(userId);
-  const [modules, answers, simulations] = await Promise.all([
+  const start=getCompetitionWeekWindow().startsAt;
+  const [modules,answers,simulations,[stats]]=await Promise.all([
     db.select().from(completedModules).where(eq(completedModules.userId, userId)),
     db.select().from(studyAnswers).where(eq(studyAnswers.userId, userId)).orderBy(desc(studyAnswers.answeredAt)),
-    db.select().from(simulationRecords).where(eq(simulationRecords.userId, userId)).orderBy(desc(simulationRecords.completedAt)),
+    listSimulationPage(userId),
+    db.select({
+      count:sql<number>`count(*)`,
+      seconds:sql<number>`sum(${simulationRecords.elapsedSeconds})`,
+      weekly:sql<number>`sum(case when ${simulationRecords.completedAt} >= ${sql.param(start,simulationRecords.completedAt)} then ${simulationRecords.correct} else 0 end)`,
+    }).from(simulationRecords).where(eq(simulationRecords.userId,userId)),
   ]);
-  const weeklyWindow = getCompetitionWeekWindow();
-  const weeklySimulationCorrect = simulations
-    .filter(simulation => simulation.completedAt.getTime() >= weeklyWindow.startsAt.getTime())
-    .reduce((total, simulation) => total + simulation.correct, 0);
+  const weeklySimulationCorrect=Number(stats.weekly??0);
   return {
     completedModules: modules.map(item => item.moduleId),
     answers: answers.reverse().map(item => ({ questionId: item.questionId, correct: item.correct, answeredAt: item.answeredAt.toISOString() })),
-    simulations: simulations.reverse().map(item => ({
-      id: item.id,
-      date: item.completedAt.toISOString(),
-      total: item.total,
-      correct: item.correct,
-      errors: item.errors,
-      elapsedSeconds: item.elapsedSeconds,
-      byDiscipline: parseMetric(item.byDisciplineJson),
-      byBlock: parseMetric(item.byBlockJson),
-    })),
+    simulations: simulations.reverse(),
+    simulationCount:Number(stats.count),
+    simulationSeconds:Number(stats.seconds??0),
     xp: profile.xp,
     lastStudyDate: profile.lastStudyDate ?? undefined,
     studyDates: parseStringArray(profile.studyDatesJson),
@@ -1616,7 +1632,12 @@ export async function recordSimulation(userId: number, input: SimulationInput, i
     })));
     await applyStudyActivity(tx, userId, scored.correct * 8 + 15, submittedIds);
   });
-  return getStudyState(userId);
+  const state=await getStudyState(userId);
+  const latest=state.simulations.find(row=>row.id===input.id);
+  if(latest)return {...state,submittedResult:latest};
+  const [stored]=await db.select().from(simulationRecords)
+    .where(and(eq(simulationRecords.userId,userId),eq(simulationRecords.id,input.id))).limit(1);
+  return {...state,submittedResult:stored?simulationView(stored):undefined};
 }
 
 export async function getNote(userId: number, moduleId: string) {

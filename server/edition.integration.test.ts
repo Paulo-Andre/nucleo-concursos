@@ -23,6 +23,12 @@ it.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("sincroniza editais
     const rows=await archive.list({courseId});
     expect(rows).toHaveLength(1);
     expect(rows[0].text).toBe(text);
+    for(let i=0;i<10;i++)await archive.add({...data,text:"Direito | tema "+i});
+    const recent=await archive.list({courseId});
+    expect(recent).toHaveLength(10);
+    const older=await archive.list({courseId,before:recent[9].cursor});
+    expect(older).toEqual(rows);
+    await expect(archive.list({courseId,before:-1})).rejects.toThrow();
     expect(await archive.list({courseId:courseId+"2"})).toEqual([]);
   }finally{
     await db.delete(studyNotes).where(and(eq(studyNotes.userId,user.id),

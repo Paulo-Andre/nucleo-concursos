@@ -1,5 +1,5 @@
 import React from "react";
-import { BlockMath } from "react-katex";
+const BlockMath=React.lazy(async()=>({default:(await import("react-katex")).BlockMath}));
 import { Streamdown } from "streamdown";
 import { normalizeLessonMarkdown } from "@/lib/lessonMarkdown";
 
@@ -57,7 +57,7 @@ export function RichContentBody({ body }: { body: string }) {
   return <article className="lesson-article min-w-0" aria-label="Texto da aula">
     {blocks.map((block, index) => block.type === "formula"
       ? <div key={index} className="lesson-formula overflow-x-auto rounded-xl border border-[#8dbfb2] bg-[#edf8f4] px-4 py-5 text-center text-[#174f45]">
-          <BlockMath math={block.formula} errorColor="#a3472c" />
+          <React.Suspense fallback={<span role="status">Carregando fórmula…</span>}><BlockMath math={block.formula} errorColor="#a3472c" /></React.Suspense>
         </div>
       : <Streamdown key={index} controls={false} components={lessonComponents}>
           {normalizeLessonMarkdown(block.text)}

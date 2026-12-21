@@ -23,11 +23,11 @@ export function QuestionPage<T extends Row>({rows,children}:{rows:T[];children:(
       <input type="checkbox" checked={annulled} onChange={e=>{filter(e.target.checked);select(0);}}/>
       Somente anuladas
     </label>
-    <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Páginas de questões">
-      <span role="status">{result.length} {result.length===1?"item":"itens"} · Página {page+1} de {count}</span>
+    <nav className="grid grid-cols-2 items-center gap-2 text-sm sm:flex sm:flex-wrap" aria-label="Páginas de questões">
+      <span className="col-span-2 sm:mr-auto" role="status">{result.length} {result.length===1?"item":"itens"} · Página {page+1} de {count}</span>
       <button className="ghost-button" disabled={!page} onClick={()=>select(page-1)}>Anterior</button>
       <button className="ghost-button" disabled={page+1>=count} onClick={()=>select(page+1)}>Próxima</button>
-      <button className="ghost-button" disabled={!result.length} onClick={download}>Exportar inventário CSV</button>
+      <button className="ghost-button col-span-2" disabled={!result.length} onClick={download}>Exportar inventário CSV</button>
     </nav>
     {result.length===0?<p>Nenhuma questão anulada nos filtros atuais.</p>:
       result.slice(page*20,page*20+20).map(children)}

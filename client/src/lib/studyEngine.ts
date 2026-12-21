@@ -17,6 +17,8 @@ export type SimulationRecord = {
 export type StudyState = {
   completedModules: string[];
   answers: AnswerRecord[];
+  simulationCount?:number;
+  simulationSeconds?:number;
   simulations: SimulationRecord[];
   xp: number;
   lastStudyDate?: string;

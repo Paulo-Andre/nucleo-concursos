@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "./trpc";
 
-type Field = "goal" | "exam" | "minutes" | "dailyMinutes" | "favorites" | "weekdays" | "week";
+type Field = "goal" | "exam" | "minutes" | "dailyMinutes" | "favorites" | "weekdays" | "week" | "links";
 
 // A chave local continua disponível inclusive para contas que já usavam o painel.
 export function useStudyPreference(scope:string,courseId:string,field:Field,fallback=""){
@@ -21,12 +21,19 @@ export function useStudyPreference(scope:string,courseId:string,field:Field,fall
       cache.study.preferences.list.setData(input,prev=>({...prev,[field]:result.value}));
       setDraft(current=>current===result.value?undefined:current);
     },
-    onError:()=>toast.error("Não foi possível sincronizar a alteração. Tente novamente com a conexão ativa."),
+    onError:error=>{
+      if(error.data?.code==="CONFLICT"){
+        setDraft(undefined);
+        void cache.study.preferences.list.invalidate(input);
+        toast.error("Outra sessão alterou este plano. Confira a versão da conta e reaplique seu ajuste.");
+      }else toast.error("Não foi possível sincronizar a alteração. Tente novamente com a conexão ativa.");
+    },
   });
   return [draft??query.data?.[field]??local,(value:string)=>{
     setLocal(value);
     setDraft(value);
     try{localStorage.setItem(key,value);}catch{ /* A conta pode salvar sem o armazenamento local. */ }
-    save.mutate({courseId,field,value});
+    const guarded=field==="week"||field==="weekdays"||field==="links";
+    save.mutate({courseId,field,value,expected:guarded?query.data?.[field]??null:undefined});
   },{loading:query.isLoading,saving:save.isPending,failed:query.isError||save.isError}] as const;
 }

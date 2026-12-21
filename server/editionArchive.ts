@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto";
-import {and,desc,eq,inArray,like} from "drizzle-orm";
+import {and,desc,eq,inArray,like,lt} from "drizzle-orm";
 import {studyNotes} from "../drizzle/schema";
 import {parseEdition} from "../shared/edition";
 import {assertStudyCourseAccess,getDb} from "./db";
@@ -29,27 +29,27 @@ export async function addEdition(userId:number,input:{courseId:string;source:str
   return {id};
 }
 
-export async function listEditions(userId:number,courseId:string,admin:boolean){
+export async function listEditions(userId:number,courseId:string,admin:boolean,before?:number){
   await assertStudyCourseAccess(userId,courseId,admin);
   const db=await getDb();
   if(!db)throw Error("Banco indisponível");
   const headers=await db.select().from(studyNotes)
-    .where(and(eq(studyNotes.userId,userId),like(studyNotes.moduleId,prefix(courseId)+"%:00")))
+    .where(and(eq(studyNotes.userId,userId),before?lt(studyNotes.id,before):undefined,like(studyNotes.moduleId,prefix(courseId)+"%:00")))
     .orderBy(desc(studyNotes.id)).limit(10);
   if(!headers.length)return [];
   const index=headers.map(header=>{
     const count=Number(header.content),base=header.moduleId.slice(0,-3);
     if(!Number.isInteger(count)||count<1||count>16)throw Error("Versão inválida no arquivo.");
-    return {id:base.slice(-40),createdAt:header.createdAt,keys:Array.from({length:count},(_,i)=>key(base,i+1))};
+    return {cursor:header.id,id:base.slice(-40),createdAt:header.createdAt,keys:Array.from({length:count},(_,i)=>key(base,i+1))};
   });
   const rows=await db.select({key:studyNotes.moduleId,part:studyNotes.content}).from(studyNotes)
     .where(and(eq(studyNotes.userId,userId),inArray(studyNotes.moduleId,index.flatMap(row=>row.keys))));
   const chunks=new Map(rows.map(row=>[row.key,row.part]));
-  return index.map(({id,createdAt,keys})=>{
+  return index.map(({cursor,id,createdAt,keys})=>{
     const data=keys.map(k=>chunks.get(k)).join("");
     if(digest(data)!==id)throw Error("Versão incompleta no arquivo.");
     const {source,text}=JSON.parse(Buffer.from(data,"base64").toString()) as {source:string;text:string};
     parseEdition(source,text);
-    return {id,createdAt,source,text};
+    return {cursor,id,createdAt,source,text};
   });
 }

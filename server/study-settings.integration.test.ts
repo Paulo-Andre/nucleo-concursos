@@ -19,11 +19,25 @@ it.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("separa preferênci
    await api.set({courseId,field:"goal",value:"30"});
    expect(await api.list({courseId})).toEqual({goal:"30",favorites:"central-2,central-4"});
    expect(await api.list({courseId:courseId+"z"})).toEqual({});
+   const links=JSON.stringify([["direito|atos",22],["português|crase",0]]);
+   await api.set({courseId,field:"links",value:links});
+   expect((await api.list({courseId})).links).toBe(links);
+   await expect(api.set({courseId,field:"links",value:'[["x",-1]]'})).rejects.toThrow();
+   await api.set({courseId,field:"weekdays",value:"12",expected:null});
+   await expect(api.set({courseId,field:"weekdays",value:"3",expected:null})).rejects.toThrow();
+   await api.set({courseId,field:"weekdays",value:"34",expected:"12"});
+   await expect(api.set({courseId,field:"weekdays",value:"4",expected:"12"})).rejects.toThrow();
+   expect((await api.list({courseId})).weekdays).toBe("34");
+   const now=Date.now();
+   const record=(at:number)=>api.set({courseId,field:"focus",value:JSON.stringify([{minutes:15,at}])});
+   await Promise.all([record(now),record(now-1000000),record(now)]);
+   expect(JSON.parse((await api.list({courseId})).focus!)).toEqual([{minutes:15,at:now-1000000},{minutes:15,at:now}]);
+   await expect(record(now+86400000)).rejects.toThrow();
    const denied=appRouter.createCaller({user:{...user,role:"user"}} as TrpcContext).study.preferences;
    await expect(denied.list({courseId})).rejects.toThrow();
    for(const [field,value] of [["exam","2026-02-30"],["goal","0"],["favorites","a,b,c<"],["role","admin"],["weekdays","11"],["weekdays",""],["week","{}"]] as const)
      await expect(api.set({courseId,field:field as "goal",value})).rejects.toThrow();
  }finally{
-   for(const field of ["goal","favorites"])await db.delete(studyNotes).where(and(eq(studyNotes.userId,user.id),eq(studyNotes.moduleId,settingKey(courseId,field))));
+   for(const field of ["goal","favorites","links","weekdays","focus"])await db.delete(studyNotes).where(and(eq(studyNotes.userId,user.id),eq(studyNotes.moduleId,settingKey(courseId,field))));
  }
 });

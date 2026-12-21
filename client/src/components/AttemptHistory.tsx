@@ -6,18 +6,34 @@ import type { SimulationRecord } from "@/lib/studyEngine";
 const day=(date:string)=>new Date(date).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"});
 const score=(item:SimulationRecord)=>item.total?Math.round(item.correct*100/item.total):0;
 
-export function AttemptHistory({items,formatTime}:{items:SimulationRecord[];formatTime:(n:number)=>string}){
+export function AttemptHistory({items,count,formatTime}:{count?:number;items:SimulationRecord[];formatTime:(n:number)=>string}){
   const [chosen,setChosen]=useState<string[]>([]);
   const [limit,setLimit]=useState(12);
-  const recent=[...items].reverse();
-  const comparing=items.filter(item=>chosen.includes(item.id));
+  const [older,append]=useState<SimulationRecord[]>([]);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState(false);
+  const utils=trpc.useUtils();
+  const recent=[...items].reverse().concat(older);
+  const total=Math.max(count??0,recent.length);
+  async function more(){
+    if(limit<recent.length){setLimit(limit+12);return;}
+    const last=recent.at(-1);
+    if(!last)return;
+    setLoading(true);setError(false);
+    try{
+      const rows=await utils.study.historyPage.fetch({id:last.id,date:last.date});
+      if(!rows.length)throw Error("Histórico atualizado");
+      append([...older,...rows]);setLimit(limit+12);
+    }catch{setError(true);}finally{setLoading(false);}
+  }
+  const comparing=[...recent].reverse().filter(item=>chosen.includes(item.id));
   const [previous,current]=comparing;
   const comparison=trpc.study.compare.useQuery({beforeId:previous?.id??"",afterId:current?.id??""},{enabled:!!current,staleTime:60000});
   const difference=current?score(current)-score(previous):0;
   return <div className="nc-history space-y-5">
     <header><p className="eyebrow">Evolução da conta</p>
       <h2 className="font-display mt-2 text-3xl font-bold">Histórico de simulados</h2>
-      <p>{items.length} {items.length===1?"tentativa registrada":"tentativas registradas"}. Selecione duas para comparar.</p>
+      <p>{total} {total===1?"tentativa registrada":"tentativas registradas"}. Selecione duas para comparar.</p>
     </header>
     {current&&<section className="shell-card space-y-3 p-5" aria-label="Comparação das tentativas">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -44,7 +60,7 @@ export function AttemptHistory({items,formatTime}:{items:SimulationRecord[];form
           </table>
         </details>}
     </section>}
-    {items.length===0?<section className="shell-card space-y-3 p-6">
+    {total===0?<section className="shell-card space-y-3 p-6">
       <History/><h3 className="text-xl font-bold">Seu histórico começa no primeiro simulado</h3>
       <p>Consulte aqui o tempo e o desempenho por bloco e disciplina assim que concluir uma prova.</p>
     </section>:<ol className="space-y-3">
@@ -52,9 +68,9 @@ export function AttemptHistory({items,formatTime}:{items:SimulationRecord[];form
         const selected=chosen.includes(item.id);
         return <li key={item.id} className="shell-card">
           <div className="nc-record">
-            <label><input type="checkbox" aria-label={"Comparar tentativa "+(items.length-index)} checked={selected}
+            <label><input type="checkbox" aria-label={"Comparar tentativa "+(total-index)} checked={selected}
               disabled={!selected&&chosen.length===2} onChange={()=>setChosen(selected?chosen.filter(id=>id!==item.id):[...chosen,item.id])}/>
-              <span><strong>Simulado {items.length-index}</strong><small>{day(item.date)}</small></span>
+              <span><strong>Simulado {total-index}</strong><small>{day(item.date)}</small></span>
             </label>
             <div><strong>{item.correct} / {item.total}</strong><small>Acertos</small></div>
             <div><strong>{formatTime(item.elapsedSeconds)}</strong><small>Tempo</small></div>
@@ -68,7 +84,8 @@ export function AttemptHistory({items,formatTime}:{items:SimulationRecord[];form
         </li>;
       })}
     </ol>}
-    {recent.length>limit&&<button className="ghost-button" onClick={()=>setLimit(limit+12)}>Ver mais tentativas</button>}
+    {error&&<p role="alert">Histórico indisponível. Tente novamente ou recarregue a página.</p>}
+    {total>limit&&<button className="ghost-button" disabled={loading} onClick={more}>{loading?"Consultando…":"Ver mais tentativas"}</button>}
   </div>;
 }
 

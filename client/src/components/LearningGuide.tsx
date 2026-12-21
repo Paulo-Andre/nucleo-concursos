@@ -1,4 +1,5 @@
-import {focusSummary,loadFocus} from "@/lib/focusTimer";
+import {useFocusHistory} from "@/lib/useFocusHistory";
+import {loadFocus} from "@/lib/focusTimer";
 import {useStudyPreference} from "@/lib/useStudyPreference";
 import {StudyToday,type TodayProps} from "./StudyToday";
 import { useMemo, useState } from "react";
@@ -19,6 +20,7 @@ type Context<T extends StudyItem> = {
 export function LearningGuide<T extends StudyItem>({ state, questions, scope, courseId, start, due, review, expanded, ranking, daily }: Context<T> & {
   courseId:string; daily: TodayProps; due: number; review: () => void; expanded?: boolean; ranking?: number | null;
 }) {
+  const focus=useFocusHistory(courseId,loadFocus(scope));
   const [exam, setExam, examSync] = useStudyPreference(scope,courseId,"exam");
   const [goal, setGoal, goalSync] = useStudyPreference(scope,courseId,"goal", "10");
   const [minutes, setMinutes, timeSync] = useStudyPreference(scope,courseId,"minutes", "30");
@@ -46,7 +48,7 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, co
     };
   }, [questions, state.answers, today]);
   const session = planSession(topics, Number(minutes));
-  const elapsed = state.simulations.reduce((sum, sim) => sum + sim.elapsedSeconds, 0);
+  const elapsed = state.simulationSeconds??state.simulations.reduce((sum, sim) => sum + sim.elapsedSeconds, 0);
   const filtered = topics.filter(t => (t.discipline + " " + t.subject).toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
   const [assessmentKey,setAssessmentKey]=useState("");
   const assessment=expanded ? filtered.find(topic=>topic.key===assessmentKey) ?? filtered[0] : undefined;
@@ -77,7 +79,7 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, co
         <p className="mt-1">{stats.count} {stats.count === 1 ? "questão" : "questões distintas"} {stats.count >= Number(goal) ? "· Meta alcançada" : ""}</p>
       </div>
       <div><p>Acertos em 7 e 30 dias</p><strong className="mt-2 block">{stats.week} / {stats.month}</strong></div>
-      <div><p>Tempo em simulados da conta</p><strong className="mt-2 block">{elapsed < 60 ? elapsed + "s" : Math.floor(elapsed / 3600) + "h " + Math.floor(elapsed / 60) % 60 + "min"}</strong><p>Foco concluído hoje · {focusSummary(loadFocus(scope),today)} min neste navegador</p></div>
+      <div><p>Tempo em simulados da conta</p><strong className="mt-2 block">{elapsed < 60 ? elapsed + "s" : Math.floor(elapsed / 3600) + "h " + Math.floor(elapsed / 60) % 60 + "min"}</strong><p>Foco concluído hoje · {focus.minutes} min{focus.failed?" · sincronização pendente":""}</p></div>
       <div><p>Posição geral</p><strong>{ranking ? ranking + "º" : "Sem classificação"}</strong>
         <button type="button" className="ml-2 min-h-11 text-primary underline" onClick={review}>{due} {due===1 ? "revisão" : "revisões"} para hoje</button>
       </div>
