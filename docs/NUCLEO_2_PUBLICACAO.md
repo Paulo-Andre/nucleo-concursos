@@ -36,3 +36,15 @@ curl --fail --silent http://127.0.0.1:3000/api/trpc/platform.settings >/dev/null
 - Conferir entrada do aluno e do ROOT, biblioteca, progresso, matrícula, vitrine e filas de pagamento. Reconciliar contagens com os eventos legítimos da janela. Não substituir banco, uploads, Git ou Compose durante o retorno por imagem. Qualquer restauração de dados requer autorização separada, nova cópia do estado atual, restauração isolada e plano de reconciliação das escritas posteriores.
 
 A reversão real do contêiner de produção não foi acionada. Não houve alteração dos outros projetos.
+
+## Ensaio de reconciliação de 21/12
+
+O ensaio novo substitui o limite anterior de verificação até a 0030 apenas para a cópia. O histórico da instalação continua divergente. Usar no diretório do projeto um snapshot privado e íntegro gerado no mesmo formato de 21/12, com banco, arquivos locais, fonte e ID da imagem. O script usa a imagem local Node do Núcleo, MySQL 8.4 em memória temporária sem rede externa e o manifesto versionado. Não aceita conexão parametrizada ao banco ativo. O conjunto esperado foi fixado em 15 entradas de origem e 32 de destino. Qualquer outro cenário exige revisão.
+
+```bash
+bash scripts/rehearse-history.sh "$SNAPSHOT"
+QA_CANDIDATE_DIST="$BUILD_QA/dist" QA_CANDIDATE_MODULES="$BUILD_QA/node_modules" \
+  bash scripts/rehearse-history.sh "$SNAPSHOT"
+```
+
+O segundo comando também inicia o build candidato e a imagem antiga em sequência, com permissão SELECT na cópia, bootstrap desligado e sem portas externas. Em 21/12 os dois responderam na raiz e na consulta pública de configurações. Essa passagem entre versões não substitui o ensaio de tráfego e do Compose da produção. O snapshot restaurado é descartado ao fim do ensaio. Não transplantar seu banco ou seu histórico para a instalação.

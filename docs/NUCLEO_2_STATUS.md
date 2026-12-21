@@ -86,3 +86,7 @@ O teste de seleção mostrou que o nome do assunto ficava truncado no seletor em
 ### Ponto de retomada • aplicação bf29d4c
 
 Ver relatório em [NUCLEO_2_REDESIGN.md](NUCLEO_2_REDESIGN.md) e galeria em [evidencias/2026-12-16/index.html](evidencias/2026-12-16/index.html). A regressão com a prova de domínio passou em 23 jornadas e a matriz de larguras foi executada uma vez. A alteração final no texto do seletor foi revalidada em ambas as jornadas afetadas. Persistem os bloqueios de publicação do histórico de migrações e as lacunas na matriz de 23 seções. Preservar os cinco itens locais originais. Não usar as bases descartáveis como fonte de dados reais.
+
+### Segunda rodada de 21/12 • controle de migrações
+
+Revisão de partida 2c50587. O novo backup privado de 21/12 fica no diretório Git, fora do controle de versão. A consulta de leitura manteve 15 registros. O ensaio scripts/rehearse-history.sh confirmou as assinaturas de origem, a equivalência lógica até 0030, os vínculos e a ausência de duplicações. Reverteu a transação experimental antes de recuperar os 16 registros ausentes na cópia. Aplicou somente a coluna opcional de 0031 em seguida. CHECK TABLE retornou OK nas 39 tabelas antes e depois. A comparação dos valores originais conferiu 2.971 linhas de 38 tabelas de aplicação. Execução ativa sem escrita. A próxima etapa é validar as duas versões da aplicação sobre essa estrutura.
