@@ -31,9 +31,10 @@ export default function AccessGate({ identity,onAuthenticated, initialMode = "lo
   const [messageTone, setMessageTone] = useState<"success" | "error" | null>(null);
   const [form, setForm] = useState({ name: "", username: "", email: "", cpf: "", identifier: "", password: "", confirmation: "", resetPassword: "", resetConfirmation: "" });
   const [resetToken] = useState(() => new URLSearchParams(window.location.search).get("reset") ?? "");
-  const utils = trpc.useUtils();
-  const login = trpc.auth.login.useMutation({ onSuccess: async result => { utils.auth.me.setData(undefined, result.user); await utils.auth.me.invalidate(); onAuthenticated(result.hadActiveSession); } });
-  const register = trpc.auth.register.useMutation({ onSuccess: async result => { utils.auth.me.setData(undefined, result.user); await utils.auth.me.invalidate(); onAuthenticated(result.hadActiveSession); } });
+  // Home recarrega o documento para iniciar a sessão. Atualizar o cache antes
+  // da navegação montaria um painel transitório e duplicaria a consulta da conta.
+  const login = trpc.auth.login.useMutation({ onSuccess: result => onAuthenticated(result.hadActiveSession) });
+  const register = trpc.auth.register.useMutation({ onSuccess: result => onAuthenticated(result.hadActiveSession) });
   const requestReset = trpc.auth.requestPasswordReset.useMutation();
   const resetPassword = trpc.auth.resetPassword.useMutation();
   const pending = login.isPending || register.isPending || requestReset.isPending || resetPassword.isPending;

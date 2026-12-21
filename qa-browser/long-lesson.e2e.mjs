@@ -39,8 +39,16 @@ test("aula extensa com tabela, sumário e notas após filtro vazio",async({page}
   await page.getByRole("button",{name:/entrar|acessar/i}).first().click();
   await page.getByRole("textbox",{name:/Usuário ou e-mail/i}).fill("paulo");
   await page.locator('input[type="password"]').fill(process.env.ROOT_INITIAL_PASSWORD);
-  await button("Entrar na plataforma").click();
+  // A troca de sessão recarrega a página. Só o documento final deve consultar a conta.
+  const accountReads=[];
+  const record=request=>{
+    if(new URL(request.url()).pathname.split("/").pop().split(",").includes("auth.me"))accountReads.push(request.method());
+  };
+  page.on("request",record);
+  await Promise.all([page.waitForEvent("domcontentloaded"),button("Entrar na plataforma").click()]);
   await expect(page.locator("#area-de-estudos")).toBeVisible({timeout:15000});
+  page.off("request",record);
+  expect(accountReads).toEqual(["GET"]);
   if(info.project.name.includes("mobile"))await button("Abrir navegação").click();
   await button("Biblioteca").click();
   await page.getByLabel("Pesquisar conteúdo").fill("inexistente-aula-qa-126");
