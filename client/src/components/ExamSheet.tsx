@@ -21,13 +21,13 @@ export function ExamSheet({ attempt, change, finish, cancel, saving }: {
   const options = current.questionType === "multipla_escolha" ? current.options : [true,false];
   return <section className="shell-card space-y-6 p-5 sm:p-8">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="font-display text-xl font-bold">Modo prova</h2>
+      <h2 className="font-display text-xl font-bold">{attempt.mastery?"Prova de domínio":"Modo prova"}</h2>
       <span role="timer" className="font-mono">{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span>
       <button type="button" disabled={saving} className="ghost-button" onClick={cancel}>Abandonar</button>
     </div>
     <p className="text-sm">Questão {index+1} de {questions.length} · {answered} respondidas · {marks.length} marcadas</p>
     <fieldset disabled={saving} className="min-w-0 space-y-4">
-      <legend className="mb-2 text-sm font-semibold">{current.discipline} · {current.source}</legend>
+      <legend className="mb-2 text-sm font-semibold">{current.discipline} · {attempt.mastery?current.subject+" · ":""}{current.source}</legend>
       <QuestionStatement statement={current.statement} passage={current.passage} questionType={current.questionType}/>
       {options.map((option,i)=>{
         const key = current.id + ":" + i;
@@ -64,6 +64,13 @@ const display = (answer: SimulationQuestion["answer"]) => typeof answer === "str
 export function AnswerKey({attempt,scope}: {attempt: Attempt;scope:string}) {
   return <section className="shell-card mx-auto mt-5 max-w-5xl p-5">
     <h2 className="font-display text-xl font-bold">Gabarito comentado</h2>
+    {attempt.mastery && <section aria-label="Recomendação após a prova" className="rounded-xl bg-secondary p-4 text-secondary-foreground">
+      <h3 className="font-semibold">Prova de domínio · {attempt.questions[0].subject}</h3>
+      <p className="mt-1 text-sm">{attempt.questions.every(q=>attempt.answers[q.id]===q.answer)
+        ? "Você acertou a rodada inteira. Faça uma nova rodada em outro dia para verificar a retenção."
+        : "Abra os erros abaixo, explique cada correção com suas palavras e refaça o assunto em outro dia."}</p>
+      <p className="mt-2 text-sm">Confira no mapa a evolução das questões distintas e dos dias de prática.</p>
+    </section>}
     <ScoreCalculator attempt={attempt} scope={scope}/>
     {attempt.questions.map((q,i)=><details key={q.id} className="border-b py-3">
       <summary className="cursor-pointer font-semibold">Questão {i+1} · {attempt.answers[q.id]===q.answer ? "Acerto" : "Erro"} · {q.discipline}</summary>

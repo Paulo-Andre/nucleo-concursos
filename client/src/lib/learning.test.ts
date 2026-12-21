@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missionProgress, analyzeTopics, examDays, matchQuestions, questionKey, planSession } from "./learning";
+import { masterySession, missionProgress, analyzeTopics, examDays, matchQuestions, questionKey, planSession } from "./learning";
 
 const now = Date.parse("2026-12-15T18:00:00Z");
 const questions = Array.from({ length: 10 }, (_, i) => ({
@@ -57,4 +57,23 @@ it("treino adaptativo recupera erros, intercala assuntos e ajusta dificuldade",a
   const remedial=adaptiveSession(bank,[{...answers[0],correct:false}],2,now);
   expect(remedial[0].id).toBe(bank[0].id);
   expect(new Set(remedial.map(q=>q.id)).size).toBe(2);
+});
+
+describe("prova de domínio",()=>{
+  const topic=analyzeTopics(questions,[],now)[0];
+  it("separa o assunto, considera erros recentes e não repete a mesma questão",()=>{
+    const bank=[{...questions[1],id:"outra",subject:"Geometria"},...questions,{...questions[0],id:"1"}];
+    const selected=masterySession(bank,topic,[
+      {...answers[4],correct:false},answers[0],{...answers[8],correct:false},
+      {...answers[8],answeredAt:answers[0].answeredAt,correct:true},
+    ]);
+    expect(selected.map(q=>q.id)).toEqual(["central-5","central-2","central-3","central-4","central-6"]);
+    expect(bank[0].id).toBe("outra");
+  });
+  it("aceita bancos curtos sem inventar evidência ou consolidar em uma única sessão",()=>{
+    const bank=[questions[0],{...questions[0],id:"1"},questions[1]];
+    expect(masterySession(bank,topic,answers)).toHaveLength(2);
+    expect(masterySession([],topic,answers)).toEqual([]);
+    expect(analyzeTopics(questions,answers.map(a=>({...a,answeredAt:answers[0].answeredAt})),now)[0].days).toBe(1);
+  });
 });

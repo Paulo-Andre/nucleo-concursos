@@ -4,14 +4,14 @@ import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Award, BookOpen, ChevronRight, Target, Timer, Star } from "lucide-react";
 import { brazilStudyDayKey } from "@shared/brazilStudyDay";
-import { adaptiveSession, missionProgress, analyzeTopics, examDays, matchQuestions, planSession, questionKey, type Filters, type StudyItem } from "@/lib/learning";
+import { masterySession, adaptiveSession, missionProgress, analyzeTopics, examDays, matchQuestions, planSession, questionKey, type Filters, type StudyItem } from "@/lib/learning";
 import type { StudyState } from "@/lib/studyEngine";
 
 type Context<T extends StudyItem> = {
   questions: T[];
   state: StudyState;
   scope: string;
-  start: (questions: T[], exam: boolean) => void;
+  start: (questions: T[], exam: boolean, mastery?: boolean) => void;
 };
 
 function usePreference(key: string, fallback = "") {
@@ -56,6 +56,10 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, st
   const session = planSession(topics, Number(minutes));
   const elapsed = state.simulations.reduce((sum, sim) => sum + sim.elapsedSeconds, 0);
   const filtered = topics.filter(t => (t.discipline + " " + t.subject).toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
+  const [assessmentKey,setAssessmentKey]=useState("");
+  const assessment=expanded ? filtered.find(topic=>topic.key===assessmentKey) ?? filtered[0] : undefined;
+  const round=useMemo(()=>assessment ? masterySession(questions,assessment,state.answers) : [],
+    [assessment,questions,state.answers]);
   const practice = (key: string) => {
     const ids = new Set(topics.find(t => t.key === key)?.items.map(q => q.id));
     const items = questions.filter(item => ids.has(item.id));
@@ -114,6 +118,28 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, st
     {expanded && <>
       <p className="text-sm">A prioridade considera erros e tempo desde a última prática. Para consolidar um assunto, alcance 90% em pelo menos dez questões distintas, distribuídas por três dias. Consideramos a resposta mais recente de cada questão.</p>
       <input className="filter-control" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Filtrar disciplinas e assuntos" aria-label="Filtrar disciplinas e assuntos"/>
+      {assessment && <section className="nc-assessment rounded-2xl border bg-secondary p-4 text-secondary-foreground sm:p-5" aria-labelledby="assessment-title">
+        <h3 id="assessment-title" className="font-display text-lg font-bold">Prova de domínio</h3>
+        <p className="mt-1 text-sm">Responda sem consultar o material. Confira o gabarito no final e volte em outro dia para testar a retenção.</p>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="min-w-0 flex-1 basis-64 text-sm font-semibold">Assunto da prova
+            <select className="mt-1 block w-full rounded-lg border bg-card px-3 text-foreground"
+              value={assessment.key} onChange={event=>setAssessmentKey(event.target.value)}>
+              {filtered.map(topic=><option key={topic.key} value={topic.key}>{topic.discipline} · {topic.subject}</option>)}
+            </select>
+          </label>
+          <button type="button" className="action-button" onClick={()=>start(round,true,true)}>
+            <Target size={17}/>Iniciar prova · {round.length} {round.length===1?"questão":"questões"}
+          </button>
+        </div>
+        <div className="mt-3 text-sm" role="status">
+          <strong className="block">{assessment.subject}</strong>
+          {assessment.total
+            ? <p>{assessment.level} · {assessment.correct} de {assessment.total} acertos · {assessment.days} {assessment.days===1?"dia registrado":"dias registrados"}</p>
+            : <p>Faça a primeira rodada para iniciar o diagnóstico.</p>}
+        </div>
+        {assessment.items.length<10 && <p className="mt-1 text-sm">Este assunto ainda tem menos de dez questões disponíveis. A prova serve para diagnóstico parcial.</p>}
+      </section>}
       <div className="nc-map max-h-[65vh] divide-y overflow-y-auto">
         {filtered.map(topic=><button type="button" key={topic.key} data-level={topic.level} className="grid w-full items-center gap-2 rounded-lg p-3 text-left hover:bg-secondary md:grid-cols-[1fr_12rem]" onClick={()=>practice(topic.key)}>
           <span className="min-w-0"><strong className="text-sm">{topic.discipline}</strong><span className="block break-words">{topic.subject}</span><small>{topic.reason}</small></span>

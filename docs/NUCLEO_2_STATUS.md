@@ -74,3 +74,11 @@ No banco descartável, o gerador não encontrou mudança pendente e o Drizzle ap
 ### Retomada em 21/12
 
 Retomada na revisão 86c07d6, na branch feat/nucleo-concursos-2. Os logs de 16/12 registram 26 estados sem violações automáticas nos perfis móvel e desktop e uma falha de navegação na aula longa em celular. As capturas válidas foram recuperadas. A execução funcional esperou o botão Biblioteca enquanto o documento era recarregado. Um teste adicional confirmou duas consultas auth.me logo após enviar as credenciais. O AccessGate atualizava a conta em cache, invalidava a consulta e recarregava a página. A correção deixa que o documento definitivo carregue a conta, preservando o aviso de troca de sessão e o plano de compra escolhido. Em QA isolado as 32 migrações, TypeScript e compilação passaram. O teste inicial de consulta duplicada falhou conforme esperado. Aguardar o resultado da regressão antes de concluir a galeria.
+
+### 21/12 • continuação após reinício
+
+5f8f05d passou em 320 testes com duas verificações externas omitidas. Playwright registrou 21 aprovações, uma repetição deliberadamente omitida da matriz móvel e nenhuma falha, em 3,7 minutos. As duas aulas extensas passaram, inclusive a recuperação do texto após falha de gravação. As nove larguras estão em docs/evidencias/2026-12-16/larguras.
+
+No mapa faltava uma avaliação sem mostrar a solução antes da entrega. O desenvolvimento seguinte inclui seleção por assunto, prova curta com até cinco questões únicas, retomada, correção e orientação de revisão no gabarito. O limite de cinco é uma escolha para diagnóstico breve. Mantidos os critérios de consolidação e o cálculo do servidor. Três testes falharam antes da implementação e os 13 testes dos dois arquivos passaram após a alteração. Em avaliação a suíte completa e as capturas do mapa.
+
+O teste de seleção mostrou que o nome do assunto ficava truncado no seletor em algumas larguras. O diagnóstico agora apresenta também o assunto completo e uma orientação para o primeiro uso. A prova passou no celular e computador após a correção, com retomada, envio, recomendação e verificação axe do mapa nos temas claro e escuro. A galeria final passou com 28 telas e recortes, 80 imagens e nove capturas de largura. A suíte de integração e unidade teve 323 aprovações e duas omissões de serviços externos.

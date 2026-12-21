@@ -1,7 +1,7 @@
 import type { StudyQuestion } from "@/data/pfStudyData";
 
 export type SimulationQuestion = Omit<StudyQuestion, "answer"> & { answer: boolean | string; questionType: "certo_errado" | "multipla_escolha"; options: string[]; passage?: string | null; banca?: string | null; year?: number | null; persistentQuestionId?: number };
-export type Attempt = { questions: SimulationQuestion[]; index: number; answers: Record<string, boolean | string>; startedAt: number; exam?: boolean; marks?: string[] };
+export type Attempt = { questions: SimulationQuestion[]; index: number; answers: Record<string, boolean | string>; startedAt: number; exam?: boolean; mastery?: boolean; marks?: string[] };
 
 // Detecta edições entre sessões. A autorização e a correção continuam no servidor.
 function revision(q: SimulationQuestion) {
@@ -21,7 +21,7 @@ export function serializeAttempt(attempt: Attempt) {
 
 export function restoreAttempt(raw: string, bank: SimulationQuestion[]): Attempt | null {
   try {
-    const {entries,startedAt,index,exam,marks} = JSON.parse(raw);
+    const {entries,startedAt,index,exam,marks,mastery} = JSON.parse(raw);
     if (!Array.isArray(entries) || !entries.length || entries.length > 250 ||
         !Number.isInteger(index) || index < 0 || index >= entries.length ||
         !Number.isSafeInteger(startedAt) || startedAt > Date.now() || startedAt < Date.now() - 7*86400000) return null;
@@ -40,6 +40,8 @@ export function restoreAttempt(raw: string, bank: SimulationQuestion[]): Attempt
       } else if (typeof option === "boolean") answers[id] = option;
       else return null;
     }
-    return {questions,answers,index,startedAt,exam:exam===true,marks:questions.filter(q=>Array.isArray(marks)&&marks.includes(q.id)).map(q=>q.id)};
+    if(mastery===true && (exam!==true || questions.length>5 || questions.some(q=>
+      q.subject!==questions[0].subject || q.discipline!==questions[0].discipline)))return null;
+    return {questions,answers,index,startedAt,exam:exam===true,...(mastery===true?{mastery:true}:{}),marks:questions.filter(q=>Array.isArray(marks)&&marks.includes(q.id)).map(q=>q.id)};
   } catch { return null; }
 }

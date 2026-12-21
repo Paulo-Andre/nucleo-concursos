@@ -28,7 +28,7 @@ export function matchQuestions<T extends StudyItem>(questions: T[], filters: Fil
 }
 
 // Uma questão fornece um voto, mesmo se o aluno a repetir várias vezes.
-export function analyzeTopics(questions: StudyItem[], answers: AnswerRecord[], now = Date.now()) {
+function latestAnswers(answers: AnswerRecord[]) {
   const latest = new Map<string, AnswerRecord>();
   for (const answer of answers) {
     const id = questionKey(answer.questionId);
@@ -36,8 +36,37 @@ export function analyzeTopics(questions: StudyItem[], answers: AnswerRecord[], n
     if (Number.isFinite(Date.parse(answer.answeredAt)) && (!previous || previous.answeredAt <= answer.answeredAt))
       latest.set(id, answer);
   }
+  return latest;
+}
+
+// O diagnóstico não depende de o aluno ter estudado o assunto antes.
+export function masterySession<T extends StudyItem>(
+  bank: T[], topic: Pick<StudyItem, "subject" | "discipline">, answers: AnswerRecord[],
+) {
+  const latest = latestAnswers(answers);
+  const unique = new Map<string,T>();
+  for(const item of bank){
+    if(item.subject!==topic.subject || item.discipline!==topic.discipline)continue;
+    const id=questionKey(item.id);
+    if(!unique.has(id))unique.set(id,item);
+  }
+  // Erros ainda não corrigidos, itens inéditos e, por fim, acertos mais antigos.
+  const priority=(answer?:AnswerRecord)=>!answer?1:answer.correct?2:0;
+  return [...unique.entries()].sort(([a],[b])=>{
+    const left=latest.get(a), right=latest.get(b);
+    return priority(left)-priority(right) ||
+      (left && right ? Date.parse(left.answeredAt)-Date.parse(right.answeredAt) : 0);
+  }).slice(0,5).map(([,q])=>q);
+}
+
+export function analyzeTopics(questions: StudyItem[], answers: AnswerRecord[], now = Date.now()) {
+  const latest = latestAnswers(answers);
   const topics = new Map<string, StudyItem[]>();
+  const seen = new Set<string>();
   for (const question of questions) {
+    const id = questionKey(question.id);
+    if (seen.has(id)) continue;
+    seen.add(id);
     const key = JSON.stringify([question.discipline, question.subject]);
     const items = topics.get(key) ?? [];
     items.push(question);
@@ -59,7 +88,7 @@ export function analyzeTopics(questions: StudyItem[], answers: AnswerRecord[], n
     const priority = overdue ? 3 : !total ? 1 : 2 * (1 - score) + 1 / (1 + total);
     const reason = overdue ? "Última prática há " + age + " dias" : !total ? "Ainda sem respostas"
       : correct + (correct === 1 ? " acerto em " : " acertos em ") + total + (total === 1 ? " questão" : " questões distintas");
-    return { key, subject, discipline, total, correct, level, priority, reason, items };
+    return { key, subject, discipline, total, correct, days, level, priority, reason, items };
   }).sort((a,b) => b.priority - a.priority || a.subject.localeCompare(b.subject, "pt-BR"));
 }
 export type Topic = ReturnType<typeof analyzeTopics>[number];

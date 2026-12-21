@@ -35,3 +35,9 @@ Em configurações gerais, ajustar o nome, a assinatura, o endereço do logotipo
 ## Verificação para novas telas
 
 Repetir navegação por Tab, Shift+Tab, Enter e Escape. Testar foco após fechamento, texto ampliado, ausência de dados, erro recuperável e conteúdo longo. Rodar TypeScript, Vitest e Playwright em banco separado. Usar a matriz de larguras e a auditoria em qa-browser. Registrar telas e divergências em NUCLEO_2_TESTES.md. WCAG 2.2 AA é a meta de projeto. A avaliação manual com tecnologia assistiva ainda é necessária.
+
+## Avaliação por assunto
+
+No mapa de domínio, o filtro limita a lista de assuntos. A prova usa o assunto selecionado e até cinco questões distintas do curso. Prioriza erros da tentativa mais recente, questões ainda não resolvidas e acertos mais antigos. A folha de respostas permite marcar questões e navegar sem revelar o gabarito. Após o envio, a devolutiva sugere explicar os erros ou testar a retenção em outro dia.
+
+Uma rodada perfeita não concede domínio automaticamente. O mapa avalia a última resposta de cada questão e verifica o desempenho e a distribuição por dias. Exige pelo menos dez questões distintas, 90% de acertos e três dias representados. Quando a biblioteca não permite chegar a dez itens, o painel identifica o diagnóstico parcial. A retomada da prova depende do rascunho na aba e da disponibilidade das questões no mesmo assunto.

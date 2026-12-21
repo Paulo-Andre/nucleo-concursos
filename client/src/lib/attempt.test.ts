@@ -21,3 +21,9 @@ it("recusa retomada após alteração das alternativas ou do enunciado", () => {
   expect(restoreAttempt(raw, [{...bank[0], options: [...bank[0].options].reverse()}, bank[1]])).toBeNull();
   expect(restoreAttempt(raw, [bank[0], {...bank[1], statement:"Outro enunciado"}])).toBeNull();
 });
+it("retoma a prova de domínio somente se os itens ainda pertencerem ao mesmo assunto",()=>{
+  const items=bank.map(q=>({...q,discipline:"Matemática",subject:"Frações"}));
+  const raw=serializeAttempt({...attempt,questions:items,mastery:true});
+  expect(restoreAttempt(raw,items)?.mastery).toBe(true);
+  expect(restoreAttempt(raw,[items[0],{...items[1],subject:"Geometria"}])).toBeNull();
+});
