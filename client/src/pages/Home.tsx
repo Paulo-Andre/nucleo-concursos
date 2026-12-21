@@ -483,7 +483,7 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
     finishAttempt();
   }
 
-  function finishAttempt() {
+  function finishAttempt(activeMs?:number[]) {
     if (!simulation || simulationMutation.isPending) return;
     const nextAnswers = simulation.answers;
     if (!simulation.questions.every(q => Object.hasOwn(nextAnswers, q.id))) return;
@@ -505,12 +505,12 @@ function StudyWorkspace({ user, logout, initialView, initialCommercePlanId, onCo
     simulationMutation.mutate({
       id: result.id, total: result.total, correct: result.correct, errors: result.errors,
       elapsedSeconds: result.elapsedSeconds, byDiscipline, byBlock,
-      answers: answerRecords.map(answer => ({ questionId: answer.questionId, submittedAnswer: nextAnswers[answer.questionId] })),
+      answers: answerRecords.map((answer,index) => ({ activeMs:activeMs?.[index], questionId: answer.questionId, submittedAnswer: nextAnswers[answer.questionId] })),
       questionIds: simulation.questions.map(item => item.id),
     }, {
       onSuccess: serverState => {
         setState(serverState as StudyState);
-        setSubmitted(simulation);
+        setSubmitted({...simulation,activeMs});
         clearAttempt();
         const saved = serverState.simulations.find(item => item.id === result.id);
         if (saved) setSimulationResult(saved as SimulationRecord);

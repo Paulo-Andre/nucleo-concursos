@@ -96,3 +96,5 @@ Revisão de partida 2c50587. O novo backup privado de 21/12 fica no diretório G
 Metas, data de prova, tempo disponível e favoritas passam a ser gravados por conta e curso ao editar. Chaves antigas continuam como alternativa local. O histórico conserva até 60 avaliações por cartão ou questão a partir desta versão. Salvar de novo a mesma questão preserva o agendamento. Sem alteração estrutural no banco.
 
 No QA isolado, 324 testes passaram e dois externos foram ignorados. Três jornadas no Chromium restauraram meta e favoritas após apagar o armazenamento local do perfil efêmero. As 24 inspeções automáticas nessas jornadas não detectaram violações nos critérios selecionados. Próxima etapa em teste com duas falhas reproduzidas antes da implementação, para tempo por questão e comparação entre tentativas.
+
+Comparação por versão entregue no histórico. As provas novas medem tempo visível por questão no modo prova e na prova de domínio. Registros legados sem detalhes suficientes não recebem equivalência presumida. Próximo incremento em validação para agenda semanal.

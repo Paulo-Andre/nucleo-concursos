@@ -27,3 +27,9 @@ it("retoma a prova de domínio somente se os itens ainda pertencerem ao mesmo as
   expect(restoreAttempt(raw,items)?.mastery).toBe(true);
   expect(restoreAttempt(raw,[items[0],{...items[1],subject:"Geometria"}])).toBeNull();
 });
+it("retoma o tempo ativo por questão e rejeita durações inválidas",()=>{
+  const raw=serializeAttempt({...attempt,activeMs:[1300,700]});
+  expect(restoreAttempt(raw,bank)?.activeMs).toEqual([1300,700]);
+  for(const activeMs of [[-1,0],[1],[0,604800001],["4",1]])
+    expect(restoreAttempt(JSON.stringify({...JSON.parse(raw),activeMs}),bank)).toBeNull();
+});

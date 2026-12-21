@@ -100,3 +100,8 @@ O segundo comando usa a mesma configuração dos testes funcionais e executa ape
 A regressão com a prova de domínio concluiu com 23 jornadas aprovadas em 4,0 minutos, sem falhas. Um caso foi omitido por duplicar a matriz de larguras. Antes do último ajuste de apresentação, o teste adicional de exibição do nome completo do assunto falhou. Com a correção foram repetidos o build, o TypeScript e os dois cenários da prova em Chromium, incluindo o mapa em modo claro e escuro, a retomada e o gabarito. Ambos passaram em 33,7 segundos. O último ajuste de apresentação não teve uma segunda execução das demais jornadas.
 
 A galeria final de 28 telas e recortes passou na verificação de abertura, seleção, modos de comparação e decodificação de 89 PNG, incluindo nove larguras. Os 24 pares antes e depois têm dimensões correspondentes e arquivos distintos. Conferidos os 21 links locais do relatório. Os relatórios JSON registram a rodada de 16/12. As capturas atualizadas do mapa e a prova de domínio são da rodada de 21/12.
+
+### 21/12 • preferências, revisão e prova
+
+- Primeira suíte com sincronização e histórico de revisão, 324 aprovações e dois testes externos ignorados. As três jornadas com oito estados cada foram aprovadas no Chromium com axe e dados de QA.
+- Dois testes novos reproduziram a ausência da comparação e da retomada do tempo. Após o ajuste, sete testes dos dois arquivos passaram, inclusive a recusa para outro titular. TypeScript e build passaram. A jornada de uma questão com recarga, nova tentativa e tabela de comparação passou nas duas larguras. Durações são estimativas da aba visível e não alteram XP ou nota.

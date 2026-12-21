@@ -1,10 +1,10 @@
 import { ScoreCalculator } from "./ScoreCalculator";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { QuestionStatement } from "./QuestionStatement";
 import type { SimulationQuestion, Attempt } from "@/lib/attempt";
 
-export function ExamSheet({ attempt, change, finish, cancel, saving }: {
-  attempt: Attempt; change: (next: Attempt) => void; finish: () => void;
+export function ExamSheet({ attempt, change:commit, finish, cancel, saving }: {
+  attempt: Attempt; change: (next: Attempt) => void; finish: (activeMs:number[]) => void;
   cancel: () => void; saving: boolean;
 }) {
   const [time, setTime] = useState(Date.now);
@@ -15,6 +15,28 @@ export function ExamSheet({ attempt, change, finish, cancel, saving }: {
   }, []);
   const elapsed = Math.max(0, Math.floor((time - attempt.startedAt) / 1000));
   const { questions, index, answers, marks = [] } = attempt;
+  const times=useRef(attempt.activeMs??questions.map(()=>0));
+  const since=useRef<number|null>(null);
+  function snapshot(){
+    const now=performance.now();
+    const next=[...times.current];
+    if(!saving&&since.current!==null){
+      next[index]=Math.min(604800000,next[index]+Math.max(0,Math.round(now-since.current)));
+    }
+    since.current=document.hidden?null:now;
+    times.current=next;
+    return next;
+  }
+  function change(next:Attempt){commit({...next,activeMs:snapshot()});}
+  useEffect(()=>{
+    const onVisibility=()=>{
+      if(document.hidden&&!saving)change(attempt);
+      else since.current=document.hidden?null:performance.now();
+    };
+    document.addEventListener("visibilitychange",onVisibility);
+    return ()=>document.removeEventListener("visibilitychange",onVisibility);
+  },[attempt,commit,saving]);
+  useEffect(()=>{since.current=saving||document.hidden?null:performance.now();},[saving]);
   const current = questions[index];
   const marked = marks.includes(current.id);
   const answered = Object.keys(answers).length;
@@ -54,7 +76,7 @@ export function ExamSheet({ attempt, change, finish, cancel, saving }: {
       <div className="flex flex-wrap gap-3">
         {index>0 && <button type="button" className="ghost-button" onClick={()=>change({...attempt,index:index-1})}>Anterior</button>}
         {index+1<questions.length && <button type="button" className="action-button" onClick={()=>change({...attempt,index:index+1})}>Próxima</button>}
-        <button type="button" disabled={answered!==questions.length} className="action-button disabled:opacity-50" onClick={finish}>{saving ? "Salvando…" : "Finalizar prova"}</button>
+        <button type="button" disabled={answered!==questions.length} className="action-button disabled:opacity-50" onClick={()=>finish(snapshot())}>{saving ? "Salvando…" : "Finalizar prova"}</button>
       </div>
     </fieldset>
   </section>;
@@ -73,7 +95,7 @@ export function AnswerKey({attempt,scope}: {attempt: Attempt;scope:string}) {
     </section>}
     <ScoreCalculator attempt={attempt} scope={scope}/>
     {attempt.questions.map((q,i)=><details key={q.id} className="border-b py-3">
-      <summary className="cursor-pointer font-semibold">Questão {i+1} · {attempt.answers[q.id]===q.answer ? "Acerto" : "Erro"} · {q.discipline}</summary>
+      <summary className="cursor-pointer font-semibold">Questão {i+1} · {attempt.answers[q.id]===q.answer ? "Acerto" : "Erro"} · {q.discipline}{attempt.activeMs&&" · Tempo ativo "+(attempt.activeMs[i]/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" s"}</summary>
       <QuestionStatement statement={q.statement} passage={q.passage} questionType={q.questionType}/>
       <p>Sua resposta — {display(attempt.answers[q.id])}</p>
       <p className="font-bold">Gabarito — {display(q.answer)}</p>

@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {reviewHistory, type ReviewEvent} from "../shared/spacedRepetition";
 import { and, desc, eq, gt, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
@@ -90,7 +91,7 @@ type SimulationInput = {
   elapsedSeconds: number;
   byDiscipline: Record<string, { correct: number; total: number }>;
   byBlock: Record<string, { correct: number; total: number }>;
-  answers: { questionId: string; submittedAnswer: boolean | string }[];
+  answers: { questionId: string; submittedAnswer: boolean | string; activeMs?: number }[];
   questionIds: string[];
   persistentAnswers?: { questionId: number; correct: boolean; snapshot: Record<string, unknown> }[];
 };
@@ -1503,6 +1504,37 @@ export async function completeStudyModule(userId: number, moduleId: string, isAd
   return getStudyState(userId);
 }
 
+// O cliente recebe só o resultado e a duração, mesmo quando a questão já saiu do catálogo.
+export async function compareSimulationItems(userId:number,beforeId:string,afterId:string){
+  const db=await getDb();
+  if(!db) throw Error("Banco de dados indisponível");
+  if(beforeId===afterId)return null;
+  const rows=await db.select({
+    id:simulationRecords.id,total:simulationRecords.total,question:simulationQuestions.questionId,
+    position:simulationQuestions.position,correct:simulationQuestions.answeredCorrectly,
+    snapshot:simulationQuestions.snapshotJson,
+  }).from(simulationRecords).innerJoin(simulationQuestions,eq(simulationRecords.id,simulationQuestions.simulationId))
+    .where(and(eq(simulationRecords.userId,userId),inArray(simulationRecords.id,[beforeId,afterId])))
+    .orderBy(simulationQuestions.position).limit(500);
+  const before=rows.filter(row=>row.id===beforeId);
+  const after=rows.filter(row=>row.id===afterId);
+  if(!before.length||!after.length)return null;
+  const first=new Map(before.map(row=>[row.question,row]));
+  const duration=(ms:unknown)=>typeof ms==="number"&&Number.isSafeInteger(ms)&&ms>=0&&ms<=604800000?ms:null;
+  const items=after.flatMap(row=>{
+    const old=first.get(row.question);
+    if(!old)return [];
+    try{
+      const a=JSON.parse(old.snapshot),b=JSON.parse(row.snapshot);
+      if(!a.statement || a.statement!==b.statement || a.answer!==b.answer || a.type!==b.type ||
+        a.passage!==b.passage || (a.type==="multipla_escolha"&&(!a.optionsHash||a.optionsHash!==b.optionsHash)))return [];
+      return [{position:row.position,previousPosition:old.position,beforeMs:duration(a.activeMs),
+        afterMs:duration(b.activeMs),beforeCorrect:old.correct,afterCorrect:row.correct}];
+    }catch{return [];}
+  });
+  return {sameSet:items.length===before[0].total&&items.length===after[0].total,items};
+}
+
 export async function recordSimulation(userId: number, input: SimulationInput, isAdmin = false) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
@@ -1533,6 +1565,8 @@ export async function recordSimulation(userId: number, input: SimulationInput, i
         statement: question.statement,
         passage: question.passage,
         type: question.questionType,
+        optionsHash: question.questionType==="multipla_escolha"
+          ? createHash("sha256").update(JSON.stringify(question.options)).digest("hex") : undefined,
         answer: question.answer,
         explanation: question.explanation,
         discipline: question.discipline,
@@ -1575,9 +1609,10 @@ export async function recordSimulation(userId: number, input: SimulationInput, i
       byBlockJson: JSON.stringify(scored.byBlock),
     });
     if (scored.answers.length) await tx.insert(studyAnswers).values(scored.answers.map(answer => ({ ...answer, userId })));
+    const times=new Map(input.answers.map(item=>[item.questionId.replace(/^central-/,""),item.activeMs]));
     if (scored.persistent.length) await tx.insert(simulationQuestions).values(scored.persistent.map((answer, position) => ({
       simulationId: input.id, questionId: answer.questionId, position: position + 1,
-      answeredCorrectly: answer.correct, snapshotJson: JSON.stringify(answer.snapshot),
+      answeredCorrectly: answer.correct, snapshotJson: JSON.stringify({...answer.snapshot,activeMs:times.get(String(answer.questionId))}),
     })));
     await applyStudyActivity(tx, userId, scored.correct * 8 + 15, submittedIds);
   });

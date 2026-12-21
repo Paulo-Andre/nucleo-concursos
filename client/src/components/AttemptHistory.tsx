@@ -1,3 +1,4 @@
+import { trpc } from "@/lib/trpc";
 import { useState } from "react";
 import { Check, History } from "lucide-react";
 import type { SimulationRecord } from "@/lib/studyEngine";
@@ -11,6 +12,7 @@ export function AttemptHistory({items,formatTime}:{items:SimulationRecord[];form
   const recent=[...items].reverse();
   const comparing=items.filter(item=>chosen.includes(item.id));
   const [previous,current]=comparing;
+  const comparison=trpc.study.compare.useQuery({beforeId:previous?.id??"",afterId:current?.id??""},{enabled:!!current,staleTime:60000});
   const difference=current?score(current)-score(previous):0;
   return <div className="nc-history space-y-5">
     <header><p className="eyebrow">Evolução da conta</p>
@@ -27,6 +29,20 @@ export function AttemptHistory({items,formatTime}:{items:SimulationRecord[];form
         <progress aria-label={"Aproveitamento em "+day(item.date)} value={score(item)} max={100}/><b>{score(item)}%</b>
       </div>)}
       <p>{difference===0?"Mesmo percentual de acertos.":(difference>0?"Aumento":"Queda")+" de "+Math.abs(difference)+" pontos percentuais na tentativa mais recente."} Os conteúdos e a dificuldade das provas podem variar.</p>
+      {comparison.isFetching?<p role="status">Conferindo as questões…</p>:comparison.isError?
+        <button type="button" className="ghost-button" onClick={()=>void comparison.refetch()}>Tentar comparar itens novamente</button>:
+        !comparison.data?.items.length?<p>Sem questões com versão equivalente confirmada.</p>:
+        <details className="rounded-xl border p-3">
+          <summary className="cursor-pointer font-semibold">{comparison.data.sameSet?"Mesmo conjunto de questões":"Questões em comum"} · {comparison.data.items.length}</summary>
+          <p className="my-3 text-sm">Tempo com a questão em tela no modo prova. A duração total também inclui pausas.</p>
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Posição, resultado e tempo ativo por tentativa</caption>
+            <thead><tr><th scope="col">Item</th><th scope="col">Anterior</th><th scope="col">Recente</th></tr></thead>
+            <tbody>{comparison.data.items.map(({position,previousPosition,beforeMs,afterMs,beforeCorrect,afterCorrect})=>
+              <tr className="border-t" key={position}><th scope="row">{previousPosition===position?position:previousPosition+" → "+position}</th>
+              <Result correct={beforeCorrect} ms={beforeMs}/><Result correct={afterCorrect} ms={afterMs}/></tr>)}</tbody>
+          </table>
+        </details>}
     </section>}
     {items.length===0?<section className="shell-card space-y-3 p-6">
       <History/><h3 className="text-xl font-bold">Seu histórico começa no primeiro simulado</h3>
@@ -54,4 +70,11 @@ export function AttemptHistory({items,formatTime}:{items:SimulationRecord[];form
     </ol>}
     {recent.length>limit&&<button className="ghost-button" onClick={()=>setLimit(limit+12)}>Ver mais tentativas</button>}
   </div>;
+}
+
+function Result({correct,ms}:{correct:boolean|null;ms:number|null}){
+  return <td className="py-3">
+    {correct===null?"Sem nota":correct?"Acerto":"Erro"}
+    <small className="block tabular-nums">{ms===null?"Sem tempo":(ms/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" s"}</small>
+  </td>;
 }

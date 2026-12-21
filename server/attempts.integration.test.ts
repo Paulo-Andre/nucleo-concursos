@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getUserByUsername, listStudyQuestions, recordSimulation, getStudyState, createCompetitionRound } from "./db";
+import { getUserByUsername, listStudyQuestions, recordSimulation, getStudyState, compareSimulationItems, createCompetitionRound } from "./db";
 
 describe.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("integridade das tentativas em QA", () => {
   it("a repetição do envio não duplica XP nem respostas", async () => {
@@ -9,7 +9,7 @@ describe.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("integridade 
     const data = {
       id: "qa-" + crypto.randomUUID(), total: 1, correct: 0, errors: 1, elapsedSeconds: 4,
       byDiscipline: {}, byBlock: {}, questionIds: [questionId],
-      answers: [{ questionId, submittedAnswer: item.answer }],
+      answers: [{ questionId, submittedAnswer: item.answer, activeMs:3200 }],
     };
     const initial = await getStudyState(root.id);
     const first = await recordSimulation(root.id, data, true);
@@ -17,6 +17,12 @@ describe.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("integridade 
     expect(first.xp).toBe(initial.xp + 23);
     expect(retry.xp).toBe(first.xp);
     expect(retry.answers).toHaveLength(initial.answers.length + 1);
+    const again={...data,id:"qa-"+crypto.randomUUID(),answers:[{...data.answers[0],activeMs:900}]};
+    await recordSimulation(root.id,again,true);
+    expect(await compareSimulationItems(root.id,data.id,again.id)).toMatchObject({
+      sameSet:true,items:[{position:1,beforeMs:3200,afterMs:900,beforeCorrect:true,afterCorrect:true}]
+    });
+    expect(await compareSimulationItems(-1,data.id,again.id)).toBeNull();
     const other = (await listStudyQuestions(root.id, true)).questions.find(q=>q.id!==item.id)!;
     const otherKey="central-"+other.id;
     await expect(recordSimulation(root.id,{
