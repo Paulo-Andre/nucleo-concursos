@@ -1,56 +1,31 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock3, Pause, Play, RotateCcw } from "lucide-react";
-import { focusRemainingSeconds, focusTimeLabel } from "@/lib/focusTimer";
+import { focusTimeLabel, focusSummary, loadFocus, readFocus } from "@/lib/focusTimer";
 
-export function StudyFocusTimer() {
-  const [minutes, setMinutes] = useState<15 | 25 | 40 | 60>(25);
-  const [remaining, setRemaining] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
-  const [started, setStarted] = useState(false);
-  const [complete, setComplete] = useState(false);
-  const deadline = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (!running) return;
-    const update = () => {
-      if (deadline.current === null) return;
-      const next = focusRemainingSeconds(deadline.current);
-      setRemaining(next);
-      if (next === 0) {
-        deadline.current = null;
-        setRunning(false);
-        setStarted(false);
-        setComplete(true);
-      }
-    };
-    update();
-    const interval = window.setInterval(update, 500);
-    return () => window.clearInterval(interval);
-  }, [running]);
-
-  const start = () => {
-    if (remaining === 0) {
-      setRemaining(minutes * 60);
-      deadline.current = Date.now() + minutes * 60_000;
-    } else {
-      deadline.current = Date.now() + remaining * 1000;
-    }
-    setComplete(false);
-    setStarted(true);
-    setRunning(true);
-  };
-  const pause = () => {
-    if (deadline.current !== null) setRemaining(focusRemainingSeconds(deadline.current));
-    deadline.current = null;
-    setRunning(false);
-  };
-  const reset = (nextMinutes = minutes) => {
-    deadline.current = null;
-    setRunning(false);
-    setStarted(false);
-    setComplete(false);
-    setRemaining(nextMinutes * 60);
-  };
+export function StudyFocusTimer({scope}:{scope:string}) {
+  const [data,setData]=useState(()=>loadFocus(scope));
+  const [warning,warn]=useState(false);
+  const {minutes,remaining,deadline}=data;
+  const running=deadline!==null;
+  const complete=remaining===0;
+  const started=remaining>0&&(remaining<minutes*60||!!data.paused);
+  const key=scope+":focus-v2";
+  useEffect(()=>{
+    function sync(event:StorageEvent){if(event.key===key)setData(loadFocus(scope));}
+    window.addEventListener("storage",sync);
+    return ()=>window.removeEventListener("storage",sync);
+  },[key,scope]);
+  useEffect(()=>{
+    try{localStorage.setItem(key,JSON.stringify(data));warn(false);}catch{warn(true);}
+    if(data.deadline===null)return;
+    const interval=window.setInterval(()=>{
+      setData(current=>readFocus(JSON.stringify(current)));
+    },1000);
+    return ()=>window.clearInterval(interval);
+  },[key,deadline,minutes,data.history.length,running?null:remaining]);
+  const start=()=>setData({...data,paused:false,remaining:remaining||minutes*60,deadline:Date.now()+(remaining||minutes*60)*1000});
+  const pause=()=>setData({...readFocus(JSON.stringify(data)),deadline:null,paused:true});
+  const reset=(nextMinutes=minutes)=>setData({...data,paused:false,minutes:nextMinutes,remaining:nextMinutes*60,deadline:null});
 
   return <section aria-label="Modo foco" className="shell-card p-5 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -59,7 +34,7 @@ export function StudyFocusTimer() {
         <p className="mt-2 max-w-lg text-sm leading-6 text-[#52666f]">Escolha uma sessão sem distrações, inicie o cronômetro e faça uma pequena pausa ao terminar.</p>
       </div>
       <label className="text-sm font-semibold text-[#254751]">Duração
-        <select aria-label="Duração do modo foco" value={minutes} onChange={event=>{const value=Number(event.target.value) as 15|25|40|60;setMinutes(value);reset(value);}} className="filter-control mt-1.5">
+        <select aria-label="Duração do modo foco" value={minutes} onChange={event=>{const value=Number(event.target.value) as 15|25|40|60;reset(value);}} className="filter-control mt-1.5">
           <option value={15}>15 minutos</option><option value={25}>25 minutos</option><option value={40}>40 minutos</option><option value={60}>60 minutos</option>
         </select>
       </label>
@@ -72,6 +47,8 @@ export function StudyFocusTimer() {
         <button type="button" onClick={()=>reset()} className="ghost-button inline-flex min-h-11 items-center gap-2"><RotateCcw className="h-4 w-4" aria-hidden="true"/>Reiniciar</button>
       </div>
     </div>
+    <p className="mt-3 text-sm">Hoje · {focusSummary(data)} min em sessões completas neste navegador. A contagem continua ao navegar entre aulas. Pause ao sair para um intervalo.</p>
+    {warning&&<p role="alert">O navegador não permitiu salvar o cronômetro.</p>}
     {complete && <p role="status" className="mt-4 rounded-lg bg-[#e2f2eb] p-3 text-sm font-semibold text-[#17644e]">Sessão concluída! Faça uma pausa breve e depois continue seu roteiro.</p>}
   </section>;
 }

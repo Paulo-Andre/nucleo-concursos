@@ -116,3 +116,7 @@ Estado inicial 9b502dc. Reaproveitados os dois ambientes descartáveis anteriore
 Adicionada anulação editorial com justificativa, transação, histórico e bloqueio de envio repetido. Uma questão anulada mantém o cadastro inativo. Listagem por lotes de até 1.000 identificadores, paginação visual de 20 e inventário por filtro. O ensaio de concorrência, permissões e preservação passou em MySQL sintético após reproduzir a falta da rotina.
 
 O primeiro Firefox revelou falta de fontes na rede isolada e falha em 320 px. O primeiro WebKit encontrou cinco falhas de visibilidade ou interação. Integradas as fontes locais variáveis e uma fonte de reserva no QA. Nova rodada em andamento. Em desenvolvimento o índice pessoal de PDF e a continuidade do cronômetro.
+
+### 21/12 • 18h38
+
+Os backups privados de 15 e 21 foram restaurados separadamente. Ambos com 2.971 registros preservados, histórico reconciliado na cópia e testes de leitura das duas versões. O ensaio do WebKit mediu os mesmos 9.704 px antes e depois da reabertura da aula com 32 capítulos. O teste espera a remontagem das tabelas e mede o deslocamento. Ele e a retomada do cronômetro passaram. Os testes de índice pessoal da apostila e horário de Brasília passaram. O índice não altera o PDF original. Próxima etapa de sincronização de editais com teste falhando pela ausência da rota.

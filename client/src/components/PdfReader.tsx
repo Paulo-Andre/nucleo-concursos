@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from "react";
-import { lookupReading, readingKey, togglePage, visit, zoomLevels } from "@/lib/reading";
+import { lookupReading, pageNote, readingKey, togglePage, visit, zoomLevels } from "@/lib/reading";
 import { ReadingScope } from "./ReadingScope";
 
 export function PdfReader({material,title}:{material:string;title:string}) {
@@ -20,6 +20,7 @@ export function PdfReader({material,title}:{material:string;title:string}) {
     catch { setWarning("O navegador não pôde salvar a posição. Os marcadores durarão até fechar o leitor."); }
   }
   function open(page:number) { save(visit(data,page,data.zoom)); }
+  const note=data.notes?.find(n=>n.page===data.page);
   return <div ref={reader} className="mt-4 flex flex-col gap-3 overflow-auto rounded-xl bg-card p-3 text-foreground">
     <div className="flex flex-wrap items-center gap-3 text-sm">
       <form className="flex flex-wrap items-center gap-2" onSubmit={e=>{e.preventDefault();open(Number(input));}}>
@@ -43,6 +44,29 @@ export function PdfReader({material,title}:{material:string;title:string}) {
           {pages.length ? pages.map(n=><button className="ghost-button" type="button" key={n} onClick={()=>open(n)}>Página {n}</button>) : "Nenhuma página"}
         </div>)}
     </details>
+    {key&&<details className="space-y-3 rounded-xl border p-3 text-sm">
+      <summary className="cursor-pointer font-semibold">Índice pessoal e destaques ({data.notes?.length??0})</summary>
+      <p>Use o controle de página acima para indicar a origem do trecho. Estes registros ficam neste navegador.</p>
+      <form className="space-y-3" key={data.page} onSubmit={e=>{
+        e.preventDefault();
+        const form=new FormData(e.currentTarget);
+        save(pageNote(data,String(form.get("title")??""),String(form.get("quote")??"")));
+      }}>
+        <label className="block">Título da página {data.page}
+          <input name="title" className="filter-control" maxLength={120} defaultValue={note?.title}/>
+        </label>
+        <label className="block">Trecho ou comentário
+          <textarea name="quote" className="block w-full rounded-lg border p-2" maxLength={2000} defaultValue={note?.quote}/>
+        </label>
+        <button className="ghost-button" type="submit">Salvar no índice</button>
+      </form>
+      <ol className="divide-y" aria-live="polite">{data.notes?.map(entry=><li className="py-2" key={entry.page}>
+        <button className="min-h-11 text-left font-semibold underline" type="button" onClick={()=>open(entry.page)}>
+          Página {entry.page} · {entry.title||"Destaque"}
+        </button>
+        {entry.quote&&<blockquote className="whitespace-pre-wrap break-words border-l-4 pl-3">{entry.quote}</blockquote>}
+      </li>)}</ol>
+    </details>}
     {warning && <p role="status">{warning}</p>}
     <iframe className="h-[65vh] w-full flex-auto rounded-lg border" title={"Apostila de " + title} src={material+"#page="+data.page+"&zoom="+data.zoom}/>
     <a href={material} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">Se o navegador não exibir a apostila, abrir em nova aba</a>

@@ -69,11 +69,16 @@ test("aula extensa com tabela, sumário e notas após filtro vazio",async({page}
   release();
   await expect(page.locator("dialog [role=alert]")).toContainText("Gravação indisponível");
   await expect(page.getByLabel("Seu resumo desta aula")).toHaveValue(note);
+  const saved=page.waitForResponse(r=>r.url().includes("study.saveNote")&&r.request().method()==="POST");
   await button("Salvar anotação").click();
-  await expect(page.getByText(/caracteres · Salvo/)).toBeVisible();
+  expect((await saved).ok()).toBe(true);
+  await expect(page.getByText(/caracteres · Salvo/)).toBeVisible({timeout:15000});
+  const before=await page.locator(".reader-scroll").evaluate(el=>el.scrollTop);
   await button("Fechar aula").click();
   await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
-  await expect(page.getByRole("heading",{name:"Capítulo 22",exact:true})).toBeInViewport();
+  await expect(page.locator(".lesson-article table")).toHaveCount(32,{timeout:15000});
+  await expect(page.getByRole("heading",{name:"Capítulo 22",exact:true})).toBeInViewport({timeout:15000});
+  await expect.poll(()=>page.locator(".reader-scroll").evaluate((el,y)=>Math.abs(el.scrollTop-y),before)).toBeLessThan(40);
   await button("Anotações").click();
   await expect(page.getByLabel("Seu resumo desta aula")).toHaveValue(note);
 });

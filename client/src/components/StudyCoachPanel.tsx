@@ -11,8 +11,8 @@ type ContentOption = { id: number; title: string; disciplineName: string; progre
 const reasonLabels: Record<string,string> = {nao_classificado:"Não classificado", desatencao:"Desatenção",conteudo:"Falta de domínio", interpretacao:"Interpretação",tempo:"Tempo"};
 const ratingLabels: Record<string,string> = {again:"Não lembrei",hard:"Difícil",good:"Lembrei",easy:"Muito fácil"};
 
-export function StudyCoachPanel({courseId, contents, questions, onOpenContent, onPracticeQuestion}:{
-  courseId: string; contents: ContentOption[]; questions: StudyQuestion[];
+export function StudyCoachPanel({scope,courseId, contents, questions, onOpenContent, onPracticeQuestion}:{
+  scope:string; courseId: string; contents: ContentOption[]; questions: StudyQuestion[];
   onOpenContent: (id: number) => void;
   onPracticeQuestion: (question: StudyQuestion) => void;
 }) {
@@ -49,7 +49,7 @@ export function StudyCoachPanel({courseId, contents, questions, onOpenContent, o
        }}>{name}</a>)}
    </nav>
    <StudyGlobalSearchPanel lessons={contents} questions={questions} onOpenLesson={onOpenContent} onPracticeQuestion={onPracticeQuestion}/>
-   <StudyFocusTimer/>
+   <StudyFocusTimer key={scope} scope={scope}/>
    {notice&&<p role="status" className="rounded-xl border border-[#bcd8d0] bg-[#edf7f4] p-3 text-sm text-[#245c5c]">{notice}</p>}
    {(overview.isError||cards.isError||errors.isError)&&<div role="alert" className="rounded-xl border border-[#e7b2a7] bg-[#fff5ee] p-4 text-sm text-[#903b2a]">Não foi possível carregar alguns recursos. <button type="button" className="font-bold underline" onClick={()=>{void overview.refetch();void cards.refetch();void errors.refetch();}}>Tentar novamente</button></div>}
    <section className="shell-card p-5 sm:p-6" tabIndex={-1} id="coach-0" aria-label="Plano diário">

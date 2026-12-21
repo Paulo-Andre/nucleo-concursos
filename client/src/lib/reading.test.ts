@@ -24,3 +24,13 @@ it("descarta posições inválidas e registros malformados",()=>{
   expect(lookupReading("broken")).toEqual(lookupReading(null));
   expect(lookupReading('{"page":-7,"zoom":80,"recent":[],"marks":[0]}')).toEqual(lookupReading(null));
 });
+
+import {pageNote} from "./reading";
+it("mantém o índice pessoal de páginas separado dos marcadores e aceita dados legados",()=>{
+  const legacy=lookupReading('{"page":10,"zoom":125,"recent":[10],"marks":[2]}');
+  const next=pageNote(legacy,"Princípios","Trecho em destaque");
+  const other=pageNote(visit(next,3,125),"Introdução","");
+  expect(lookupReading(JSON.stringify(other)).notes?.map(n=>n.page)).toEqual([3,10]);
+  expect(pageNote(other,"","").notes).toEqual([{page:10,title:"Princípios",quote:"Trecho em destaque"}]);
+  expect(other.marks).toEqual([2]);
+});

@@ -1,3 +1,4 @@
+import {focusSummary,loadFocus} from "@/lib/focusTimer";
 import {useStudyPreference} from "@/lib/useStudyPreference";
 import {StudyToday,type TodayProps} from "./StudyToday";
 import { useMemo, useState } from "react";
@@ -76,7 +77,7 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, co
         <p className="mt-1">{stats.count} {stats.count === 1 ? "questão" : "questões distintas"} {stats.count >= Number(goal) ? "· Meta alcançada" : ""}</p>
       </div>
       <div><p>Acertos em 7 e 30 dias</p><strong className="mt-2 block">{stats.week} / {stats.month}</strong></div>
-      <div><p>Tempo em simulados da conta</p><strong className="mt-2 block">{elapsed < 60 ? elapsed + "s" : Math.floor(elapsed / 3600) + "h " + Math.floor(elapsed / 60) % 60 + "min"}</strong></div>
+      <div><p>Tempo em simulados da conta</p><strong className="mt-2 block">{elapsed < 60 ? elapsed + "s" : Math.floor(elapsed / 3600) + "h " + Math.floor(elapsed / 60) % 60 + "min"}</strong><p>Foco concluído hoje · {focusSummary(loadFocus(scope),today)} min neste navegador</p></div>
       <div><p>Posição geral</p><strong>{ranking ? ranking + "º" : "Sem classificação"}</strong>
         <button type="button" className="ml-2 min-h-11 text-primary underline" onClick={review}>{due} {due===1 ? "revisão" : "revisões"} para hoje</button>
       </div>

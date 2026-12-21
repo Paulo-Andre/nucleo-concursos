@@ -9,7 +9,7 @@ test("C01 Treinador oferece busca integrada e cronômetro acessível", async ({ 
   await expect(page.locator("#area-de-estudos")).toBeVisible({ timeout: 20_000 });
 
   const drawer = page.getByRole("button", { name: "Abrir navegação" });
-  if (test.info().project.name === "chromium-mobile") { await expect(drawer).toBeVisible({ timeout: 20_000 }); await drawer.click(); }
+  if (test.info().project.name.endsWith("-mobile")) { await expect(drawer).toBeVisible({ timeout: 20_000 }); await drawer.click(); }
   await page.getByRole("button", { name: /Treinador/i }).first().click();
 
   const checklist = page.getByRole("region", { name: "Checklist de conteúdos do curso" });
@@ -25,12 +25,18 @@ test("C01 Treinador oferece busca integrada e cronômetro acessível", async ({ 
   await expect(search.getByRole("listitem").first()).toBeVisible({ timeout: 20_000 });
 
   const focus = page.getByRole("region", { name: "Modo foco" });
+  await focus.getByRole("button",{name:"Reiniciar"}).click();
   await focus.getByRole("combobox", { name: "Duração do modo foco" }).selectOption("15");
   await expect(focus.getByRole("timer")).toHaveText("15:00");
   await focus.getByRole("button", { name: "Iniciar foco" }).click();
   await expect(focus.getByRole("button", { name: "Pausar" })).toBeVisible();
   await focus.getByRole("button", { name: "Pausar" }).click();
   await expect(focus.getByRole("button", { name: "Continuar" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#area-de-estudos")).toBeVisible({timeout:15000});
+  if(test.info().project.name.endsWith("-mobile"))await drawer.click();
+  await page.getByRole("button",{name:/Treinador/i}).first().click();
+  await expect(focus.getByRole("button",{name:"Continuar"})).toBeVisible();
   await focus.getByRole("button", { name: "Reiniciar" }).click();
   await expect(focus.getByRole("timer")).toHaveText("15:00");
 
