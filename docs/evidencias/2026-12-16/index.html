@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Antes e depois • Núcleo Concursos 2.0</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fc;color:#132949;font:1rem/1.5 system-ui,sans-serif}
+header{padding:1.6rem 4vw;background:#0d2244;color:white}
+header p{color:#9af5d6;font-weight:700;letter-spacing:.07em;margin:0}
+h1{font-size:clamp(1.4rem,3vw,2rem);margin:.35rem 0}
+main{padding:1.3rem 4vw 3rem;max-width:2200px;margin:auto}
+nav{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}
+label{font-weight:650;max-width:100%}
+select,a{color:#1546ba}
+select{display:block;font:inherit;padding:.55rem;border:1px solid #6a80a8;border-radius:.6rem;background:white;max-width:100%;margin-top:.25rem}
+:focus-visible{outline:3px solid #1757ff;outline-offset:3px}
+#pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,31rem),1fr));gap:1rem}
+#pair.phone{max-width:58rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))}
+figure{margin:0;min-width:0}
+img{display:block;width:100%;max-width:1440px;height:auto;border-radius:.7rem;border:1px solid #bccce6;background:white}
+.phone img{max-width:420px}
+figcaption{font-weight:bold;margin-bottom:.6rem}
+small{display:block;max-width:86ch;margin:1rem 0}
+</style>
+<header><p>NÚCLEO CONCURSOS 2.0</p><h1>Antes e depois do redesign</h1>16 e 21 de dezembro de 2026 · Chromium em ambiente de teste</header>
+<main>
+<nav aria-label="Escolher capturas">
+<label>Tela<select id="screen"></select></label>
+<label>Dispositivo<select id="device"><option value="desktop">Computador · 1440 px</option><option value="mobile">Celular · 390 px</option></select></label>
+<label>Exibição<select id="mode"><option value="pair">Lado a lado</option><option value="after">Depois</option><option value="before">Antes</option></select></label>
+</nav>
+<p id="description" role="status"></p>
+<div id="pair"></div>
+<small>Selecione uma imagem para ver o PNG original. A referência é a revisão b4747ad. A conta, os vínculos e as respostas são de teste. Horários, progresso e quantidade de tentativas podem variar. As telas adicionais têm somente a captura atual.</small>
+<h2>Painel nas nove larguras</h2>
+<nav aria-label="Larguras testadas" id="widths"></nav>
+</main>
+<script>
+const views=[
+ ["painel","Painel","A aula pendente, a meta e a revisão aparecem antes das estatísticas."],
+ ["aula","Leitor","As ferramentas de leitura, as anotações e a navegação ficam no mesmo ambiente."],
+ ["biblioteca","Biblioteca","Filtros e aulas agrupadas por disciplina."],
+ ["questoes","Banco de questões","Pesquisa, cadernos e escolha do tipo de prática."],
+ ["dominio","Mapa de domínio","Evidências de aprendizagem e ações de estudo."],
+ ["agenda","Plano de estudos","Organização das disciplinas por dia."],
+ ["treinador","Treinador de erros","Atalhos para os recursos de prática."],
+ ["simulados","Simulados","Escolha da extensão da tentativa."],
+ ["historico","Histórico","Resultados em cartões, seleção e comparação de tentativas."],
+ ["edital","Radar de edital","Versões, fontes e tópicos de estudo."],
+ ["gestao","Gestão","Acesso às categorias e aos indicadores administrativos."],
+ ["inicio","Página pública","Apresentação da plataforma e entrada."],
+ ["aula-extensa","Aula com 32 capítulos"],["dominio-selecao","Prova de domínio · seleção do assunto"],["escuro","Mapa no tema escuro"],
+ ["revisao","Revisão inteligente"],["ranking","Competição e ranking"],
+ ["acessos","Meus acessos"],["cursos","Cursos para comprar"],["perfil","Configurações da conta"],
+ ["usuarios","Contas e auditoria"],["catalogo","Catálogo"],["conteudos","Conteúdos"],
+ ["avisos","Alertas"],["competicao","Gestão da competição"],["contatos","Contatos"],
+ ["marca","Identidade visual"],["backup","Cópias de segurança"]
+];
+const el=id=>document.getElementById(id);
+const screenSelect=el('screen'),device=el('device'),mode=el('mode');
+for(const [id,label] of views)screenSelect.add(new Option(label,id));
+function render(){
+ const [id,name,details]=views.find(v=>v[0]===screenSelect.value);
+ mode.disabled=!details;
+ if(!details)mode.value="pair";
+ el("description").textContent=details||name+" · Captura adicional da versão atual.";
+ const pair=el("pair");
+ pair.className=device.value==="mobile"?"phone":"";
+ pair.replaceChildren();
+ for(const [path,title] of [["antes","Antes"],["depois","Depois"]]){
+   if(path==="antes"&&(!details||mode.value==="after")||path==="depois"&&mode.value==="before")continue;
+   const f=document.createElement("figure"),c=document.createElement("figcaption"),a=document.createElement("a"),img=new Image();
+   c.textContent=title+" · "+name;
+   img.alt=c.textContent+" em "+device.selectedOptions[0].text;
+   a.href=img.src=path+"/"+device.value+"/"+id+".png";
+   a.append(img);f.append(c,a);pair.append(f);
+ }
+}
+for(const select of [screenSelect,device,mode])select.onchange=render;
+for(const width of [320,360,390,414,768,1024,1280,1440,1920]){
+ const a=document.createElement('a');a.href="larguras/painel-"+width+".png";a.textContent=width+" px";el("widths").append(a);
+}
+render();
+</script>
+</html>

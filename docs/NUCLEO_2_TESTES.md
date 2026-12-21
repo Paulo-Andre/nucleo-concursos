@@ -72,3 +72,31 @@ Em b4747ad, QA capturou 12 telas por perfil. Foram reproduzidos botão de fecham
 - Em 16/12, a auditoria de 26 estados por perfil em 86c07d6 passou nos dois perfis. As 52 amostras têm largura excedente zero e nenhuma violação nas regras axe selecionadas. Os JSON por perfil ficam junto às capturas recentes. A execução funcional de 16/12 registrou 20 aprovações, um cenário omitido e uma falha no cenário de aula extensa em celular.
 - Na reprodução em 21/12 o teste mediu dois GET de auth.me depois de enviar o formulário. O navegador podia montar o painel entre a atualização do cache e a recarga, descartando a interação com a gaveta. O teste passou a esperar a carga do documento autenticado e conferir o número de consultas antes de abrir a biblioteca.
 - Após a alteração a entrada JavaScript tem 1.191,79 kB ou 349,99 kB gzip. O pacote do leitor tem 1.171,43 kB ou 357,00 kB gzip. O build do Vite levou 25,27 s. O bundle do servidor tem 645,2 kB. Em 30 amostras por rota, descartando uma requisição de aquecimento, as medianas e p95 foram de 2,9 e 12,8 ms na raiz, 1,5 e 1,7 ms em /api/ready e 3,3 e 15,7 ms em /api/trpc/platform.settings. Pico de memória residente de 474.928 KiB no processo de QA. Rede local isolada, sem simular concorrência ou latência externa.
+
+### Prova de domínio e regressão final em 21/12
+
+As três regressões novas falharam no código anterior. As 13 verificações de learning e attempt passaram com a seleção de questões e a retomada implementadas. Uma nova suíte Vitest em base isolada passou em 323 testes, 121 arquivos, 66,22 s, com dois testes externos omitidos por dependerem de credenciais de Mercado Pago e Resend. A verificação do TypeScript terminou sem erro. A compilação de produção com o ajuste do estado inicial do diagnóstico levou 27,16 s. A medição local foi feita durante a execução da outra suíte em contêiner separado.
+
+| Medição final | Resultado |
+| --- | --- |
+| Entrada JS minificada e gzip | 1.195,84 kB e 351,08 kB |
+| Leitor carregado sob demanda e gzip | 1.171,43 kB e 357,01 kB |
+| Página inicial, mediana e p95 | 3,3 e 8,1 ms |
+| Prontidão, mediana e p95 | 1,7 e 4,4 ms |
+| Configurações públicas, mediana e p95 | 4,7 e 15,5 ms |
+| Pico de memória residente do servidor de QA | 475.256 KiB |
+
+Em 5f8f05d a execução funcional completa passou em 21 jornadas em 3,7 minutos. A execução duplicada da matriz de larguras foi omitida no segundo perfil. O HTML local da galeria abriu em Chromium. As verificações selecionaram as 27 telas nos dois perfis, alternaram a comparação e decodificaram os 78 PNG e os nove painéis adicionais. A matriz verificou painel, menu e banco de questões em 320, 360, 390, 414, 768, 1024, 1280, 1440 e 1920 px. Não é uma cobertura de todas as combinações de páginas e larguras.
+
+Para repetir, preparar uma base descartável como na etapa de QA do workflow, com contas sintéticas, variáveis de teste, build de produção e Playwright com Chromium e axe instalados no ambiente. Não executar com o banco da instalação. Os perfis devem ser executados em série porque a conta de teste admite uma única sessão. A porta do servidor deve estar livre no ambiente isolado.
+
+```bash
+pnpm exec playwright test --config=playwright.config.mjs
+VISUAL_DIR=test-results/design pnpm exec playwright test --config=playwright.visual.config.mjs
+```
+
+O segundo comando usa a mesma configuração dos testes funcionais e executa apenas a auditoria de 26 telas por perfil, com captura e relatório JSON. Nos contêineres sem rede deste ensaio, o executável do Chromium e os módulos de QA foram montados separadamente. A aplicação foi iniciada pelo arquivo compilado dist/index.js.
+
+A regressão com a prova de domínio concluiu com 23 jornadas aprovadas em 4,0 minutos, sem falhas. Um caso foi omitido por duplicar a matriz de larguras. Antes do último ajuste de apresentação, o teste adicional de exibição do nome completo do assunto falhou. Com a correção foram repetidos o build, o TypeScript e os dois cenários da prova em Chromium, incluindo o mapa em modo claro e escuro, a retomada e o gabarito. Ambos passaram em 33,7 segundos. O último ajuste de apresentação não teve uma segunda execução das demais jornadas.
+
+A galeria final de 28 telas e recortes passou na verificação de abertura, seleção, modos de comparação e decodificação de 89 PNG, incluindo nove larguras. Os 24 pares antes e depois têm dimensões correspondentes e arquivos distintos. Conferidos os 21 links locais do relatório. Os relatórios JSON registram a rodada de 16/12. As capturas atualizadas do mapa e a prova de domínio são da rodada de 21/12.

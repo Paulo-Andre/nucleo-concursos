@@ -1,0 +1,109 @@
+{
+  "reports": {
+    "inicio": {
+      "overflow": 0,
+      "violations": []
+    },
+    "painel": {
+      "overflow": 0,
+      "violations": []
+    },
+    "biblioteca": {
+      "overflow": 0,
+      "violations": []
+    },
+    "aula": {
+      "overflow": 0,
+      "violations": []
+    },
+    "questoes": {
+      "overflow": 0,
+      "violations": []
+    },
+    "dominio": {
+      "overflow": 0,
+      "violations": []
+    },
+    "escuro": {
+      "overflow": 0,
+      "violations": []
+    },
+    "agenda": {
+      "overflow": 0,
+      "violations": []
+    },
+    "treinador": {
+      "overflow": 0,
+      "violations": []
+    },
+    "simulados": {
+      "overflow": 0,
+      "violations": []
+    },
+    "historico": {
+      "overflow": 0,
+      "violations": []
+    },
+    "edital": {
+      "overflow": 0,
+      "violations": []
+    },
+    "revisao": {
+      "overflow": 0,
+      "violations": []
+    },
+    "ranking": {
+      "overflow": 0,
+      "violations": []
+    },
+    "acessos": {
+      "overflow": 0,
+      "violations": []
+    },
+    "cursos": {
+      "overflow": 0,
+      "violations": []
+    },
+    "gestao": {
+      "overflow": 0,
+      "violations": []
+    },
+    "usuarios": {
+      "overflow": 0,
+      "violations": []
+    },
+    "catalogo": {
+      "overflow": 0,
+      "violations": []
+    },
+    "conteudos": {
+      "overflow": 0,
+      "violations": []
+    },
+    "avisos": {
+      "overflow": 0,
+      "violations": []
+    },
+    "competicao": {
+      "overflow": 0,
+      "violations": []
+    },
+    "contatos": {
+      "overflow": 0,
+      "violations": []
+    },
+    "marca": {
+      "overflow": 0,
+      "violations": []
+    },
+    "backup": {
+      "overflow": 0,
+      "violations": []
+    },
+    "perfil": {
+      "overflow": 0,
+      "violations": []
+    }
+  },
+  "errors": []
+}
