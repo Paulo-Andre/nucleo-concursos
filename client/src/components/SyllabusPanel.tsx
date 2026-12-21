@@ -1,3 +1,4 @@
+import {trpc} from "@/lib/trpc";
 import {readStudyWeek} from "@shared/studyWeek";
 import {useStudyPreference} from "@/lib/useStudyPreference";
 import { useMemo, useState } from "react";
@@ -26,6 +27,16 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
 }) {
   const key = scope + ":edital";
   const [versions,setVersions]=useState(()=>readVersions(key));
+  const [showArchive,show]=useState(false);
+  const archive=trpc.study.editions.list.useQuery({courseId},{enabled:showArchive,refetchOnWindowFocus:false});
+  const send=trpc.study.editions.add.useMutation({onSuccess:async()=>{await archive.refetch();}});
+  function restoreVersion(version:Version){
+    const next=[{source:version.source,text:version.text},...versions];
+    try{
+      localStorage.setItem(key,JSON.stringify(next));
+      setVersions(next);setError("");
+    }catch{setError("Sem espaço para guardar esta versão no navegador.");}
+  }
   const [source,setSource]=useState("");
   const [text,setText]=useState("");
   const [error,setError]=useState("");
@@ -71,7 +82,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
   return <div className="space-y-6">
     <section className="shell-card space-y-4 p-5">
       <h2 className="font-display text-2xl font-bold">Radar de Edital Vivo</h2>
-      <p className="text-sm">Registre os tópicos com a fonte oficial. O vínculo com aulas é sugerido pelo nome da disciplina e pelo título. Confira a correspondência no edital. As versões ficam neste navegador.</p>
+      <p className="text-sm">Registre os tópicos com a fonte oficial. O vínculo com aulas é sugerido pelo nome da disciplina e pelo título. Confira a correspondência no edital. As versões ficam neste navegador. Use o arquivo da conta para levar uma versão a outro dispositivo.</p>
       <details className="rounded-xl border p-4">
         <summary className="cursor-pointer font-bold">Registrar versão do edital</summary>
         <label className="mt-4 block">Endereço público da fonte<input type="url" value={source} onChange={e=>setSource(e.target.value)} className="filter-control" placeholder="https://"/></label>
@@ -79,8 +90,30 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
           <textarea value={text} onChange={e=>setText(e.target.value)} maxLength={60000} className="mt-2 block min-h-32 w-full rounded-xl border bg-card p-3" placeholder="Língua Portuguesa | Concordância | 2"/>
         </label>
         <p className="my-3 text-sm">Use pesos maiores que zero e até 100. Sem peso informado, usamos 1.</p>
-        {error && <p role="alert">{error}</p>}
+
         <button className="action-button" onClick={save}>Salvar versão</button>
+      </details>
+      {error&&<p role="alert">{error}</p>}
+      <details className="rounded-xl border p-4" onToggle={e=>show(e.currentTarget.open)}>
+        <summary className="cursor-pointer font-semibold">Arquivo de editais da conta</summary>
+        <p className="my-3 text-sm">Últimas dez versões enviadas neste curso. Envie apenas endereços públicos, sem credenciais. Ao usar uma versão, o histórico deste navegador é mantido.</p>
+        {versions.length>0&&<button className="action-button" disabled={send.isPending||archive.isLoading} onClick={()=>send.mutate({courseId,...versions[0]})}>
+          {send.isPending?"Enviando…":"Enviar versão atual para a conta"}
+        </button>}
+        {send.isSuccess&&<p role="status">Versão disponível na conta.</p>}
+        {send.isError&&<p role="alert">Não foi possível enviar. Confira a fonte e a conexão.</p>}
+        {archive.isLoading&&<p role="status">Consultando arquivo…</p>}
+        {archive.isError&&<button className="ghost-button" onClick={()=>void archive.refetch()}>Consultar novamente</button>}
+        {archive.data?.length===0&&<p>Nenhuma versão enviada neste curso.</p>}
+        {archive.data?.map(row=>{
+          const active=row.source===versions[0]?.source&&row.text===versions[0]?.text;
+          return <article key={row.id} className="mt-3 space-y-2 border-t pt-3">
+            <a href={row.source} target="_blank" rel="noreferrer" className="break-all font-semibold underline">{row.source}</a>
+            <p className="text-sm">{new Date(row.createdAt).toLocaleDateString("pt-BR")} · {row.text.split("\n").length} tópicos</p>
+            <details><summary>Ver tópicos</summary><p className="max-h-60 overflow-auto whitespace-pre-wrap">{row.text}</p></details>
+            <button disabled={active} className="ghost-button" onClick={()=>restoreVersion(row)}>{active?"Versão em uso":"Usar esta versão"}</button>
+          </article>;
+        })}
       </details>
       {editions.length>1&&<details className="rounded-xl border p-4">
         <summary className="cursor-pointer font-semibold">Histórico de versões ({editions.length})</summary>

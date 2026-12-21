@@ -120,3 +120,7 @@ O primeiro Firefox revelou falta de fontes na rede isolada e falha em 320 px. O 
 ### 21/12 • 18h38
 
 Os backups privados de 15 e 21 foram restaurados separadamente. Ambos com 2.971 registros preservados, histórico reconciliado na cópia e testes de leitura das duas versões. O ensaio do WebKit mediu os mesmos 9.704 px antes e depois da reabertura da aula com 32 capítulos. O teste espera a remontagem das tabelas e mede o deslocamento. Ele e a retomada do cronômetro passaram. Os testes de índice pessoal da apostila e horário de Brasília passaram. O índice não altera o PDF original. Próxima etapa de sincronização de editais com teste falhando pela ausência da rota.
+
+### 21/12 • arquivo pessoal de editais
+
+A revisão 5bad18b contém o leitor, o cronômetro e a retomada. O incremento seguinte oferece envio explícito da edição atual para a mesma conta e curso. O navegador mantém o histórico anterior e recebe uma cópia local ao escolher uma versão do arquivo. Até dez versões recentes são apresentadas de cada vez. O servidor confirma a matrícula, valida fonte HTTPS e estrutura de tópicos e não acessa a URL informada. A validação de formato não atesta a origem oficial. O registro transacional por versão usa o espaço reservado nas notas privadas e mantém versões maiores que uma coluna TEXT divididas em partes.

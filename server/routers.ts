@@ -1,3 +1,4 @@
+import {addEdition,listEditions} from "./editionArchive";
 import {loadPreferences,preferenceInput,setPreference} from "./studySettings";
 import { safeIcon } from "../shared/brand";
 import { createNotebook, listNotebooks, notebookSchema } from "./notebooks";
@@ -422,6 +423,12 @@ export const appRouter = router({
       list: enrollmentRequiredProcedure.input(z.object({ courseId: courseIdSchema })).query(({ input, ctx }) => listStudyRoadmap(ctx.user.id, input.courseId, ctx.user.role === "admin")),
       save: enrollmentRequiredProcedure.input(z.object({ courseId: courseIdSchema, disciplineId: entityIdSchema, weekday: z.number().int().min(0).max(6), isActive: z.boolean().default(true) })).mutation(({ input, ctx }) => saveStudyRoadmapItem(ctx.user.id, input, ctx.user.role === "admin")),
       remove: enrollmentRequiredProcedure.input(z.object({ id: entityIdSchema })).mutation(({ input, ctx }) => removeStudyRoadmapItem(ctx.user.id, input.id)),
+    }),
+    editions: router({
+      list:contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema}))
+        .query(({ctx,input})=>listEditions(ctx.user.id,input.courseId,ctx.user.role==="admin")),
+      add:contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema,source:z.string().trim().max(2048),text:z.string().trim().min(1).max(60000)}))
+        .mutation(({ctx,input})=>addEdition(ctx.user.id,input,ctx.user.role==="admin")),
     }),
     preferences: router({
       list: contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema}))

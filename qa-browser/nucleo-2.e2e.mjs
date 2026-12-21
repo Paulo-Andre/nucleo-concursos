@@ -24,6 +24,10 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await page.getByLabel(/Uma linha por tópico/).fill("Língua Portuguesa | Conectivos | 2");
   await button("Salvar versão").click();
   await expect(page.getByRole("link",{name:"Consultar fonte da versão 1"})).toBeVisible();
+  await page.getByText("Arquivo de editais da conta").click();
+  await button("Enviar versão atual para a conta").click();
+  await expect(page.getByText("Versão disponível na conta.")).toBeVisible();
+  await expect(button("Versão em uso")).toBeDisabled();
   await openMenu();
   await button("Alternar tema").click();
   await expect(page.locator("html")).toHaveClass(/dark/);
