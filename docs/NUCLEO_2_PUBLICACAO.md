@@ -48,3 +48,11 @@ QA_CANDIDATE_DIST="$BUILD_QA/dist" QA_CANDIDATE_MODULES="$BUILD_QA/node_modules"
 ```
 
 O segundo comando também inicia o build candidato e a imagem antiga em sequência, com permissão SELECT na cópia, bootstrap desligado e sem portas externas. Em 21/12 os dois responderam na raiz e na consulta pública de configurações. Essa passagem entre versões não substitui o ensaio de tráfego e do Compose da produção. O snapshot restaurado é descartado ao fim do ensaio. Não transplantar seu banco ou seu histórico para a instalação.
+
+### Verificação das cópias e limites em 21/12, à noite
+
+As cópias privadas de 15/12 e 21/12 foram testadas individualmente com o build do leitor e do cronômetro. Em cada servidor temporário, 39 tabelas verificadas, incluindo o controle do Drizzle. Os 2.971 registros das 38 tabelas da aplicação mantiveram os valores dos campos originais. As somas de arquivos foram verificadas e o arquivo de uploads pôde ser lido. Isso não comprova a recuperação de cada mídia pelo navegador.
+
+A conferência apenas de leitura em produção identificou 15 registros, diante dos 32 exigidos. O comando de verificação recusou a implantação com código 1. Preservar esse bloqueio. Antes de autorizar qualquer escrita, verificar o estado do banco novamente, pois o serviço continuou recebendo acessos. Não utilizar a cópia da manhã para substituir uma instalação em uso. A janela de manutenção, a suspensão de escritas, a cópia externa protegida e a autorização para o histórico e a 0031 permanecem pendentes.
+
+Para voltar após eventual publicação, aplicar o procedimento por imagem acima e conferir a raiz, prontidão e configurações. Não desfazer automaticamente colunas, dados novos ou histórico já confirmado. Se dados precisarem de recuperação, restaurar primeiro em servidor separado e definir como incorporar as escritas posteriores com o responsável pela operação.

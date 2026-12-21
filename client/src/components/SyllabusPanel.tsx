@@ -3,12 +3,16 @@ import {readStudyWeek} from "@shared/studyWeek";
 import {useStudyPreference} from "@/lib/useStudyPreference";
 import { useMemo, useState } from "react";
 import { brazilStudyDayKey } from "@shared/brazilStudyDay";
-import { compareEditions, normalize, parseEdition, weeklyPlan, reschedule } from "@/lib/syllabus";
+import { compareEditions, normalize, parseEdition, linkLessons, weeklyPlan, reschedule } from "@/lib/syllabus";
 import { analyzeTopics, examDays, questionKey } from "@/lib/learning";
 import type { SimulationQuestion } from "@/lib/attempt";
 import type { StudyState } from "@/lib/studyEngine";
 import type { EdictChecklistContent } from "@/lib/editalChecklist";
 import { StudyEditalChecklist } from "./StudyEditalChecklist";
+
+function quantity(n:number,singular:string,plural:string){
+  return n+" "+(n===1?singular:plural);
+}
 
 type Version = {source:string; text:string};
 function readVersions(key:string):Version[] {
@@ -27,6 +31,26 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
 }) {
   const key = scope + ":edital";
   const [versions,setVersions]=useState(()=>readVersions(key));
+  const [search,filter]=useState("");
+  const [limit,showMore]=useState(20);
+  const linkKey=key+":links";
+  const [links,setLinks]=useState<Map<string,number>>(()=>{
+    try{
+      const values=JSON.parse(localStorage.getItem(linkKey)??"[]");
+      const result=new Map<string,number>();
+      for(const [topic,id] of values)if(typeof topic==="string"&&Number.isSafeInteger(id)&&id>=0)result.set(topic,id);
+      return result;
+    }catch{return new Map();}
+  });
+  const [choosing,setChoosing]=useState("");
+  function choose(topic:string,choice:string){
+    const next=new Map(links);
+    if(choice==="")next.delete(topic);
+    else next.set(topic,Number(choice));
+    setLinks(next);
+    try{localStorage.setItem(linkKey,JSON.stringify(Array.from(next)));setError("");}
+    catch{setError("O ajuste do vínculo ficará disponível somente nesta tela.");}
+  }
   const [showArchive,show]=useState(false);
   const archive=trpc.study.editions.list.useQuery({courseId},{enabled:showArchive,refetchOnWindowFocus:false});
   const send=trpc.study.editions.add.useMutation({onSuccess:async()=>{await archive.refetch();}});
@@ -50,6 +74,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
   const topics=useMemo(()=>analyzeTopics(questions,state.answers),[questions,state.answers]);
   const editions=useMemo(()=>versions.map(v=>parseEdition(v.source,v.text)),[versions]);
   const [current,previous]=editions;
+  const filtered=current?.items.filter(item=>item.key.replace("|"," ").includes(normalize(search)))??[];
   const changes=previous && compareEditions(previous,current);
   function save(){
     try {
@@ -109,7 +134,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
           const active=row.source===versions[0]?.source&&row.text===versions[0]?.text;
           return <article key={row.id} className="mt-3 space-y-2 border-t pt-3">
             <a href={row.source} target="_blank" rel="noreferrer" className="break-all font-semibold underline">{row.source}</a>
-            <p className="text-sm">{new Date(row.createdAt).toLocaleDateString("pt-BR")} · {row.text.split("\n").length} tópicos</p>
+            <p className="text-sm">{new Date(row.createdAt).toLocaleDateString("pt-BR")} · {quantity(row.text.split("\n").length,"tópico","tópicos")}</p>
             <details><summary>Ver tópicos</summary><p className="max-h-60 overflow-auto whitespace-pre-wrap">{row.text}</p></details>
             <button disabled={active} className="ghost-button" onClick={()=>restoreVersion(row)}>{active?"Versão em uso":"Usar esta versão"}</button>
           </article>;
@@ -118,7 +143,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
       {editions.length>1&&<details className="rounded-xl border p-4">
         <summary className="cursor-pointer font-semibold">Histórico de versões ({editions.length})</summary>
         {editions.map((edition,i)=><details className="border-b py-3" key={i}>
-          <summary>Versão {editions.length-i} · {edition.items.length} tópicos</summary>
+          <summary>Versão {editions.length-i} · {quantity(edition.items.length,"tópico","tópicos")}</summary>
           <a href={edition.source} target="_blank" rel="noreferrer" className="underline">Abrir fonte</a>
           <ol>{edition.items.map(item=><li key={item.key}>{item.discipline} · {item.subject} · peso {item.weight}</li>)}</ol>
         </details>)}
@@ -132,21 +157,42 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
               {list.map(t=><p key={t.key}>{t.discipline} · {t.subject} · peso {t.weight}</p>)}
             </details>)}
         </div>}
-        <div className="max-h-96 divide-y overflow-y-auto">{current.items.map(t=>{
-          const matches=lessons.filter(l=>normalize(l.disciplineName)===normalize(t.discipline)&&normalize(l.title).includes(normalize(t.subject)));
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="min-w-0 flex-1 basis-60 text-sm font-semibold">Buscar no edital
+            <input className="filter-control mt-1" value={search} onChange={e=>{filter(e.target.value);showMore(20);}} placeholder="Disciplina ou tópico"/>
+          </label>
+          <span className="text-sm" role="status">{quantity(filtered.length,"tópico","tópicos")}</span>
+        </div>
+        {!filtered.length&&<button className="ghost-button" onClick={()=>filter("")}>Mostrar todos os tópicos</button>}
+        <div className="max-h-96 divide-y overflow-y-auto">{filtered.slice(0,limit).map(t=>{
+          const correction=links.get(t.key);
+          const available=correction===0||lessons.some(l=>l.id===correction);
+          const matches=linkLessons(lessons,t,correction);
           const related=questions.filter(q=>normalize(q.discipline)===normalize(t.discipline)&&normalize(q.subject).includes(normalize(t.subject)));
           const evidence=topics.filter(topic=>normalize(topic.discipline)===normalize(t.discipline)&&normalize(topic.subject).includes(normalize(t.subject)));
           const due=pending(related);
           const lastReview=related.flatMap(item=>reviewByKey.get(questionKey(item.id))?.reviewedAt??[]).sort().at(-1);
-          return <details key={t.key} className="py-3"><summary className="cursor-pointer break-words">{t.discipline} · {t.subject} · peso {t.weight} · {matches.length} aulas · {related.length} questões</summary>
-            <p className="my-2 text-sm">{matches.filter(l=>l.progress?.status==="completed").length} aulas concluídas · {due} revisões pendentes{lastReview && " · Última revisão em "+new Date(lastReview).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})}</p>
+          return <details key={t.key} className="py-3"><summary className="cursor-pointer break-words">{t.discipline} · {t.subject} · peso {t.weight} · {quantity(matches.length,"aula","aulas")} · {quantity(related.length,"questão","questões")}{available&&" · Vínculo revisado"}</summary>
+            <p className="my-2 text-sm">{quantity(matches.filter(l=>l.progress?.status==="completed").length,"aula concluída","aulas concluídas")} · {quantity(due,"revisão pendente","revisões pendentes")}{lastReview && " · Última revisão em "+new Date(lastReview).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})}</p>
             {evidence.map(topic=><p className="text-sm" key={topic.key}>{topic.subject} · {topic.level} · {topic.reason}</p>)}
             {due>0 && <button className="ghost-button" onClick={review}>Abrir revisões</button>}
-            {!matches.length && <p>Sem aula correspondente pelo título.</p>}
+            {!matches.length&&<p>{correction===0?"Sem vínculo por sua escolha.":"Sem aula correspondente pelo título."}</p>}
+            {correction!==undefined&&!available&&<p>A aula escolhida deixou de estar disponível. Voltamos à sugestão automática.</p>}
+            <button type="button" className="ghost-button" aria-expanded={choosing===t.key}
+              onClick={()=>setChoosing(choosing===t.key?"":t.key)}>Revisar vínculo</button>
+            {choosing===t.key&&<label className="my-3 block text-sm">Aula deste tópico
+              <select className="filter-control" value={available?correction:""} onChange={e=>choose(t.key,e.target.value)}>
+                <option value="">Usar sugestão pelo título</option>
+                <option value="0">Nenhuma aula corresponde</option>
+                {lessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.disciplineName} · {lesson.title}</option>)}
+              </select>
+              O ajuste vale para este tópico nas versões do curso neste navegador.
+            </label>}
             {matches.map(l=><button className="ghost-button" key={l.id} onClick={()=>open(l.id)}>{l.progress?.status==="completed" ? "✓ " : ""}{l.title}</button>)}
             {!!related.length && <button className="action-button" onClick={()=>practice(related.slice(0,10),false)}>Praticar assunto</button>}
           </details>;
         })}</div>
+        {limit<filtered.length&&<button className="ghost-button" onClick={()=>showMore(limit+20)}>Exibir mais tópicos</button>}
       </>}
     </section>
     <section className="shell-card space-y-4 p-5">

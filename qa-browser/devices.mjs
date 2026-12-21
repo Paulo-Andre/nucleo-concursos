@@ -87,6 +87,16 @@ test("continuidade da conta e telas adaptativas",async({page},info)=>{
   await archive.click();
   await page.evaluate(()=>window.scrollTo(0,0));
   await capture("edital");
+  await page.getByLabel("Buscar no edital").fill("aplicacao");
+  const topic=page.locator("summary").filter({hasText:"Direito Penal · Aplicação"});
+  await expect(topic).toContainText("1 aula · 1 questão");
+  await topic.click();
+  await button("Revisar vínculo").click();
+  const choice=page.getByLabel("Aula deste tópico");
+  await choice.selectOption("0");
+  await expect(topic).toContainText("0 aulas");
+  await choice.selectOption("");
+  await expect(topic).toContainText("1 aula · 1 questão");
   await nav("Biblioteca");
   await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
   await expect(page.locator(".lesson-article")).toBeVisible();

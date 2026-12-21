@@ -34,3 +34,14 @@ export function reschedule<T extends {name:string;done:boolean}>(tasks:T[],start
     return {...task,initial,date:available[next++]??null};
   });
 }
+
+import {normalize} from "@shared/edition";
+export function linkLessons<T extends {id:number;disciplineName:string;title:string}>(
+  lessons:T[],topic:{discipline:string;subject:string},choice?:number,
+){
+  if(choice===0)return [];
+  const selected=lessons.find(lesson=>lesson.id===choice);
+  if(selected)return [selected];
+  const discipline=normalize(topic.discipline),subject=normalize(topic.subject);
+  return lessons.filter(lesson=>normalize(lesson.disciplineName)===discipline&&normalize(lesson.title).includes(subject));
+}

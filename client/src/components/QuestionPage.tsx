@@ -24,7 +24,7 @@ export function QuestionPage<T extends Row>({rows,children}:{rows:T[];children:(
       Somente anuladas
     </label>
     <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Páginas de questões">
-      <span role="status">{result.length} itens · Página {page+1} de {count}</span>
+      <span role="status">{result.length} {result.length===1?"item":"itens"} · Página {page+1} de {count}</span>
       <button className="ghost-button" disabled={!page} onClick={()=>select(page-1)}>Anterior</button>
       <button className="ghost-button" disabled={page+1>=count} onClick={()=>select(page+1)}>Próxima</button>
       <button className="ghost-button" disabled={!result.length} onClick={download}>Exportar inventário CSV</button>

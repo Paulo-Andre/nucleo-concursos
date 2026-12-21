@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { compareEditions, parseEdition, reschedule, weeklyPlan } from "./syllabus";
+import { compareEditions, parseEdition, linkLessons, reschedule, weeklyPlan } from "./syllabus";
 
 it("requer fonte HTTPS, recusa pesos inválidos e não duplica tópicos", () => {
   expect(()=>parseEdition("","Gramática | Verbos")).toThrow();
@@ -40,4 +40,13 @@ it("remarca pendências em dias disponíveis sem ultrapassar a data da prova nem
   expect(agenda.map(row=>row.date)).toEqual(["2026-12-23",null,"2026-12-25"]);
   expect(reschedule(tasks,"2026-12-21","2026-12-23","135",2)[2].date).toBeNull();
   expect(reschedule(tasks,"2026-12-21","2026-12-21","135",7)[2].date).toBe("2026-12-25");
+});
+
+it("respeita um vínculo revisado e ignora aulas que deixaram o curso",()=>{
+  const lessons=[{id:3,disciplineName:"Direito",title:"Aula 1. Atos"},{id:4,disciplineName:"Direito",title:"Aula 2. Administração"}];
+  const topic={discipline:"Direito",subject:"Atos"};
+  expect(linkLessons(lessons,topic).map(row=>row.id)).toEqual([3]);
+  expect(linkLessons(lessons,topic,4).map(row=>row.id)).toEqual([4]);
+  expect(linkLessons(lessons,topic,5).map(row=>row.id)).toEqual([3]);
+  expect(linkLessons(lessons,topic,0)).toEqual([]);
 });

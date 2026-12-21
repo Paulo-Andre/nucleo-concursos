@@ -45,3 +45,9 @@ Uma rodada perfeita não concede domínio automaticamente. O mapa avalia a últi
 ## Prática e escolhas de estudo
 
 Em 21/12 o banco ganhou o contêiner responsivo .nc-bank. Quando a área disponível cai abaixo de 34 rem, o enunciado ocupa a linha inteira e as ações passam para baixo. A busca fica visível e o botão de filtros expõe aria-expanded e aria-controls. Favoritas e erros usam caixas de seleção nativas. A situação de cada item vem escrita junto à disciplina. A comparação de provas usa colunas com cabeçalhos explícitos, tempo em segundos e valores indisponíveis identificados por texto. Na semana sugerida, dias usam aria-pressed e cada bloco possui um nome acessível com disciplina e posição.
+
+### Fontes e componentes de 21/12
+
+DM Sans atende ao corpo e Sora aos títulos. Os dois arquivos variáveis latinos ficam em client/public/fonts com as respectivas licenças. A entrada antecipa apenas a fonte de corpo e usa font-display swap. Manter nomes de produtos e letras acentuadas nas verificações de 320 px.
+
+O cartão editorial de questão aceita quebra do cabeçalho antes de comprimir o enunciado. Os comandos de edição e registro de anulação têm altura mínima de 44 px. O inventário exporta o resultado completo do filtro, com identificadores e situação, sem nome de usuário, respostas ou texto livre. No Radar, a busca normaliza acentos e os tópicos são apresentados em grupos de 20. A indicação de vínculo revisado também aparece em texto.

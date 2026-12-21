@@ -124,3 +124,7 @@ Os backups privados de 15 e 21 foram restaurados separadamente. Ambos com 2.971 
 ### 21/12 • arquivo pessoal de editais
 
 A revisão 5bad18b contém o leitor, o cronômetro e a retomada. O incremento seguinte oferece envio explícito da edição atual para a mesma conta e curso. O navegador mantém o histórico anterior e recebe uma cópia local ao escolher uma versão do arquivo. Até dez versões recentes são apresentadas de cada vez. O servidor confirma a matrícula, valida fonte HTTPS e estrutura de tópicos e não acessa a URL informada. A validação de formato não atesta a origem oficial. O registro transacional por versão usa o espaço reservado nas notas privadas e mantém versões maiores que uma coluna TEXT divididas em partes.
+
+### 21/12 • vínculos do Radar e revisão do inventário
+
+A jornada de recuperação do edital e a abertura do inventário passaram nos três perfis do Chromium, com dez telas em cada. O teste separado de envio pelo formulário passou em desktop e celular. A leitura das capturas revelou erros de plural nos resultados do edital e texto pequeno nas ações de questões. Ajustados os rótulos e o cartão de gestão. A busca do Radar e a escolha local da aula agora aceitam uma correção manual ou nenhum vínculo. A escolha é restrita aos itens ativos do curso. Os sete testes de vínculo, arquivo e agenda passaram. Um erro de importação detectado no TypeScript foi corrigido antes do build. A verificação final dessas telas está em andamento.
