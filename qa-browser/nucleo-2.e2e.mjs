@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) => {
+  test.setTimeout(80000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.name));
   await page.goto("/");
@@ -70,9 +71,10 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   if(info.project.name==="chromium-mobile") await page.locator("#root-section-select").selectOption("contents");
   else await page.getByRole("button",{name:/^Conteúdos/}).first().click();
   await button("Importar Excel").click();
-  await page.getByLabel(/Planilha .xlsx ou .csv/).setInputFiles({
+  await page.getByLabel(/Planilha .xlsx ou .csv/).setInputFiles([{
     name:"teste.csv", mimeType:"text/csv",buffer:Buffer.from("Nome da aula;disciplina_ids\nAula de teste;999999999\n")
-  });
+  },{name:"segundo.csv",mimeType:"text/csv",buffer:Buffer.from("titulo;disciplina_ids\nOutro teste;999999998\n")}]);
+  await expect(page.getByText("0 de 2 confirmados · 0%")).toBeVisible();
   await button("Validar e visualizar").click();
   await expect(page.getByText(/campo obrigatório em branco/i)).toBeVisible();
   await page.getByText("Mapear colunas do arquivo").click();
@@ -81,5 +83,10 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await button("Validar e visualizar").click();
   await expect(page.getByText(/ID de disciplina não encontrado/)).toBeVisible();
   await expect(page.getByRole("button",{name:/^Confirmar:/})).toHaveCount(0);
+  await button("Analisar segundo.csv").click();
+  await expect(page.getByText("Prévia da importação")).toHaveCount(0);
+  await expect(button("Analisar teste.csv")).toBeVisible();
+  await button("Validar e visualizar").click();
+  await expect(page.getByText(/ID de disciplina não encontrado/)).toBeVisible();
   expect(errors).toEqual([]);
 });
