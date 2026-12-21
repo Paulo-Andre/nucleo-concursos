@@ -54,7 +54,7 @@ import {
   listManagedCourses,
   listManagedContents,
   listManagedDisciplines,
-  listManagedQuestions,
+  listManagedQuestions, annulQuestion,
   listStudyQuestions,
   listStudyCourseCatalog,
   listManagedUsers,
@@ -713,6 +713,8 @@ export const appRouter = router({
     }),
     questions: router({
       list: adminProcedure.input(z.object({ search: z.string().trim().max(200).optional(), status: knowledgeStatusSchema.optional(), contentId: entityIdSchema.optional() })).query(({ input }) => listManagedQuestions(input)),
+      annul: adminProcedure.input(z.object({id:entityIdSchema,reason:z.string().trim().min(8).max(1000)}))
+        .mutation(({input,ctx})=>annulQuestion(ctx.user.id,input.id,input.reason)),
       create: adminProcedure.input(questionSchema).mutation(({ input, ctx }) => createManagedQuestion(ctx.user.id, input)),
       update: adminProcedure.input(z.object({ id: entityIdSchema, data: questionSchema })).mutation(({ input, ctx }) => updateManagedQuestion(ctx.user.id, input.id, input.data)),
       remove: adminProcedure.input(z.object({ id: entityIdSchema })).mutation(({ input, ctx }) => deleteManagedQuestion(ctx.user.id, input.id)),

@@ -108,3 +108,11 @@ Semana fixada na conta, dias selecionáveis e blocos com conclusão explícita. 
 Fila de até dez arquivos com limite de 3 MB cada, confirmação separada, retomada na aba por assinatura e porcentagem de arquivos confirmados. A aplicação guarda até 100 comprovantes por administrador e tipo, sem armazenar o conteúdo ou o nome do arquivo em sessionStorage. Uma nova confirmação sempre depende de prévia atual e da revalidação pelo servidor. A retomada entre recargas depende de contexto seguro e armazenamento disponível.
 
 O catálogo /cursos mantinha a lista ao escolher um plano sem estar autenticado. A transição para o cadastro agora mantém o plano escolhido. A área autenticada é carregada sob demanda. Os pacotes de JavaScript da vitrine e da área de estudos são separados.
+
+### 21/12 • retomada às 18h27
+
+Estado inicial 9b502dc. Reaproveitados os dois ambientes descartáveis anteriores depois de confirmar seus identificadores e o isolamento de rede. A suíte desse ponto passou em 328 testes, dois serviços externos omitidos. Recuperados os registros com 23 jornadas e uma repetição omitida de Chromium, duas jornadas de catálogo e três perfis de dispositivo.
+
+Adicionada anulação editorial com justificativa, transação, histórico e bloqueio de envio repetido. Uma questão anulada mantém o cadastro inativo. Listagem por lotes de até 1.000 identificadores, paginação visual de 20 e inventário por filtro. O ensaio de concorrência, permissões e preservação passou em MySQL sintético após reproduzir a falta da rotina.
+
+O primeiro Firefox revelou falta de fontes na rede isolada e falha em 320 px. O primeiro WebKit encontrou cinco falhas de visibilidade ou interação. Integradas as fontes locais variáveis e uma fonte de reserva no QA. Nova rodada em andamento. Em desenvolvimento o índice pessoal de PDF e a continuidade do cronômetro.

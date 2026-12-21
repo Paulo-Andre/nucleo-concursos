@@ -2750,19 +2750,63 @@ export async function syncContentDisciplineLinks(actorUserId: number, contentId:
   }
 }
 
-export async function listManagedQuestions(input: { search?: string; status?: KnowledgeStatus; contentId?: number } = {}) {
+export async function annulQuestion(actorUserId:number,id:number,reason:string){
+  const db=await getDb();
+  if(!db)throw Error("Banco de dados indisponível");
+  return db.transaction(async tx=>{
+    const [item]=await tx.select({status:questions.status}).from(questions)
+      .where(eq(questions.id,id)).for("update");
+    if(!item||item.status!=="published")throw Error("Somente questões publicadas podem ser anuladas. Atualize a lista.");
+    const [pending]=await tx.select({id:reviewQueue.id}).from(reviewQueue).where(and(
+      eq(reviewQueue.itemType,"question"),eq(reviewQueue.itemId,id),eq(reviewQueue.status,"pending"))).limit(1);
+    if(pending)throw Error("Conclua primeiro a revisão editorial pendente.");
+    await tx.update(questions).set({status:"inactive",updatedByUserId:actorUserId}).where(eq(questions.id,id));
+    await tx.insert(questionChangelog).values([
+      {questionId:id,actorUserId,changedField:"status",oldValue:JSON.stringify(item.status),newValue:JSON.stringify("inactive")},
+      {questionId:id,actorUserId,changedField:"annulment",oldValue:null,newValue:JSON.stringify(reason)},
+    ]);
+    await tx.insert(adminAuditLogs).values({actorUserId,action:"ANULACAO_DE_QUESTAO",detail:"Questão "+id+" anulada. "+reason});
+    return {id};
+  });
+}
+
+export async function listManagedQuestions(input: { search?: string; status?: KnowledgeStatus; contentId?: number; id?:number } = {}) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  let rows;
-  if (input.status && input.search) rows = await db.select().from(questions).where(and(eq(questions.status, input.status), like(questions.statement, `%${input.search.trim()}%`))).orderBy(desc(questions.updatedAt));
-  else if (input.status) rows = await db.select().from(questions).where(eq(questions.status, input.status)).orderBy(desc(questions.updatedAt));
-  else if (input.search?.trim()) rows = await db.select().from(questions).where(like(questions.statement, `%${input.search.trim()}%`)).orderBy(desc(questions.updatedAt));
-  else rows = await db.select().from(questions).orderBy(desc(questions.updatedAt));
-  const enriched = await Promise.all(rows.map(async question => {
-    const links = await db.select({ id: contents.id, title: contents.title, status: contents.status }).from(questionContentLinks).innerJoin(contents, eq(questionContentLinks.contentId, contents.id)).where(eq(questionContentLinks.questionId, question.id));
-    return { ...question, contentIds: links.map(link => link.id), contents: links, options: question.optionsJson ? JSON.parse(question.optionsJson) : [], answer: JSON.parse(question.answerJson) };
-  }));
-  return input.contentId ? enriched.filter(question => question.contentIds.includes(input.contentId!)) : enriched;
+  const rows=await db.select().from(questions).where(and(
+    input.id?eq(questions.id,input.id):undefined,
+    input.status?eq(questions.status,input.status):undefined,
+    input.search?.trim()?like(questions.statement,`%${input.search.trim()}%`):undefined,
+    input.contentId?inArray(questions.id,db.select({id:questionContentLinks.questionId}).from(questionContentLinks)
+      .where(eq(questionContentLinks.contentId,input.contentId))):undefined,
+  )).orderBy(desc(questions.updatedAt),desc(questions.id));
+  const links=new Map<number,{id:number;title:string;status:KnowledgeStatus}[]>();
+  const reasons=new Map<number,string|null>();
+  // O filtro de aula seleciona questões sem ocultar os demais vínculos de cada uma.
+  for(let start=0;start<rows.length;start+=1000){
+    const batch=rows.slice(start,start+1000);
+    const related=await db.select({qid:questionContentLinks.questionId,id:contents.id,title:contents.title,status:contents.status})
+      .from(questionContentLinks).innerJoin(contents,eq(questionContentLinks.contentId,contents.id))
+      .where(inArray(questionContentLinks.questionId,batch.map(row=>row.id))).orderBy(questionContentLinks.id);
+    for(const {qid,...link} of related){
+      const group=links.get(qid)??[];
+      group.push(link);
+      links.set(qid,group);
+    }
+    const inactive=batch.filter(row=>row.status==="inactive").map(row=>row.id);
+    if(!inactive.length)continue;
+    const changes=await db.select({qid:questionChangelog.questionId,field:questionChangelog.changedField,value:questionChangelog.newValue})
+      .from(questionChangelog).where(and(inArray(questionChangelog.questionId,inactive),
+        inArray(questionChangelog.changedField,["status","annulment","reviewDecision"]))).orderBy(desc(questionChangelog.id));
+    for(const {qid,field,value} of changes){
+      if(!reasons.has(qid))reasons.set(qid,field==="annulment"&&value?JSON.parse(value):null);
+    }
+  }
+  return rows.map(question=>{
+    const related=links.get(question.id)??[];
+    return {...question,annulment:reasons.get(question.id)??null,contentIds:related.map(link=>link.id),
+      contents:related,options:question.optionsJson?JSON.parse(question.optionsJson):[],answer:JSON.parse(question.answerJson)};
+  });
 }
 
 /** Projeção para alunos: respeita o modo simples e a revisão configurável, sem duplicar a questão por conteúdo. */
@@ -2818,8 +2862,8 @@ export async function listStudyQuestions(userId: number, isAdmin = false) {
 }
 
 async function getManagedQuestionById(questionId: number) {
-  const rows = await listManagedQuestions();
-  return rows.find(question => question.id === questionId);
+  const rows = await listManagedQuestions({id:questionId});
+  return rows[0];
 }
 
 export async function createManagedQuestion(actorUserId: number, input: ManagedQuestionInput) {

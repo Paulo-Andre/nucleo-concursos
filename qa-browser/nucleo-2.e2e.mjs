@@ -68,8 +68,20 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await openMenu();
   await button("Gestão ROOT").click();
   await expect(page.getByRole("dialog").first()).toBeVisible();
-  if(info.project.name==="chromium-mobile") await page.locator("#root-section-select").selectOption("contents");
+  if(info.project.name.endsWith("-mobile")) await page.locator("#root-section-select").selectOption("contents");
   else await page.getByRole("button",{name:/^Conteúdos/}).first().click();
+  await button("Todas as questões").click();
+  const pages=page.getByRole("navigation",{name:"Páginas de questões"});
+  await expect(pages).toContainText("Página 1 de");
+  await pages.getByRole("button",{name:"Próxima"}).click();
+  await expect(pages).toContainText("Página 2 de");
+  await page.getByText("Registrar anulação",{exact:true}).first().click();
+  await expect(button("Confirmar anulação").first()).toBeDisabled();
+  const download=page.waitForEvent("download");
+  await button("Exportar inventário CSV").click();
+  expect((await download).suggestedFilename()).toBe("inventario-questoes.csv");
+  await page.getByLabel("Somente anuladas").check();
+  await expect(page.getByText("Nenhuma questão anulada nos filtros atuais.")).toBeVisible();
   await button("Importar Excel").click();
   await page.getByLabel(/Planilha .xlsx ou .csv/).setInputFiles([{
     name:"teste.csv", mimeType:"text/csv",buffer:Buffer.from("Nome da aula;disciplina_ids\nAula de teste;999999999\n")
