@@ -113,3 +113,9 @@ O teste novo de remarcação reproduziu a falta da função antes do desenvolvim
 ### 21/12 • importador e vitrine
 
 Fila verificada por dois testes unitários de assinatura, reenvio corrigido e limites. Em duas jornadas Chromium, a troca para a segunda planilha inválida limpou a prévia anterior e exigiu nova validação. Nenhuma confirmação desses arquivos foi feita. Na vitrine, criado um plano exclusivamente em nucleo_qa. Antes da correção o botão de aquisição não mostrava o formulário em /cursos. Depois o cadastro abriu em celular e desktop, com o plano selecionado e zero POST em tRPC. TypeScript e build passaram.
+
+### 21/12 • Firefox e WebKit
+
+Retomada às 18h27. O primeiro Firefox teve 11 aprovações, uma espera pelo carregamento e um desvio visual no painel a 320 px. Na rede isolada não havia fonte utilizável nesse navegador. Após incluir DM Sans e Sora locais e disponibilizar DejaVu Sans como reserva no QA, a nova seleção passou em seis jornadas, inclusive as duas que falharam e a paginação, inventário e validação das planilhas.
+
+No WebKit móvel, a primeira passagem teve sete aprovações, cinco falhas e a repetição da matriz omitida. Após o ajuste das fontes, 11 aprovações, uma falha ao reabrir a aula longa e a repetição omitida. As três inspeções axe em cada motor voltaram sem violações nos critérios selecionados. As fontes variáveis latinas vêm de @fontsource-variable/dm-sans e @fontsource-variable/sora 5.3.1, com licenças OFL incluídas em client/public/fonts. Os pacotes foram verificados com os valores de integridade do registro antes da extração.

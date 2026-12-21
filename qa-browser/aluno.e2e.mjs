@@ -7,7 +7,7 @@ test("aluno salva questão da checagem e reencontra a revisão",async({page},inf
   page.on("pageerror",error=>errors.push(error.name));
   await page.goto("/");
   await page.getByRole("button",{name:/entrar|acessar/i}).first().click();
-  await page.getByRole("textbox",{name:/Usuário ou e-mail/i}).fill("qa-aluno-"+(info.project.name==="chromium-mobile"?"mobile":"desktop"));
+  await page.getByRole("textbox",{name:/Usuário ou e-mail/i}).fill("qa-aluno-"+(info.project.name.endsWith("-mobile")?"mobile":"desktop"));
   await page.locator('input[type="password"]').fill(process.env.QA_STUDENT_PASSWORD);
   await button("Entrar na plataforma").click();
   await expect(page.locator("#area-de-estudos")).toBeVisible({timeout:15000});
@@ -18,7 +18,7 @@ test("aluno salva questão da checagem e reencontra a revisão",async({page},inf
   await expect(button("Guardada na minha revisão")).toBeVisible();
   await page.reload();
   await expect(page.locator("#area-de-estudos")).toBeVisible();
-  if(info.project.name==="chromium-mobile") await button("Abrir navegação").click();
+  if(info.project.name.endsWith("-mobile")) await button("Abrir navegação").click();
   await expect(button("Gestão ROOT")).toHaveCount(0);
   await button("Revisão inteligente").click();
   await expect(button("Refazer agora").first()).toBeVisible();

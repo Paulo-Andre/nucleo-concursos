@@ -22,7 +22,7 @@ test("indicadores e acessibilidade",async ({page,request},info)=>{
   await page.getByRole("button",{name:"Entrar na plataforma"}).click();
   await expect(page.getByRole("heading",{name:"Seu estudo de hoje"})).toBeVisible({timeout:12000});
   await check("dashboard");
-  if(info.project.name==="chromium-mobile")await page.getByRole("button",{name:"Abrir navegação"}).click();
+  if(info.project.name.endsWith("-mobile"))await page.getByRole("button",{name:"Abrir navegação"}).click();
   await page.getByRole("button",{name:"Alternar tema"}).click();
   await page.getByRole("button",{name:"Mapa de domínio"}).click();
   await expect(page.getByRole("heading",{name:"Mapa de domínio",level:2})).toBeVisible();

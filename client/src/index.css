@@ -4,6 +4,10 @@
 @import "katex/dist/katex.min.css";
 @source "../../node_modules/streamdown/dist/*.js";
 
+/* Fontsource Variable 5.3.1. Licenças OFL em public/fonts. */
+@font-face {font-family:"DM Sans";font-style:normal;font-weight:100 1000;font-display:swap;src:url("/fonts/dm-sans-latin.woff2") format("woff2")}
+@font-face {font-family:"Sora";font-style:normal;font-weight:100 800;font-display:swap;src:url("/fonts/sora-latin.woff2") format("woff2")}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

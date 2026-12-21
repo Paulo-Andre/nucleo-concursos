@@ -3,7 +3,7 @@ test("leitor, destaques, navegação e retomada",async({page},info)=>{
   test.setTimeout(60000);
   const button=name=>page.getByRole("button",{name,exact:true});
   const open=async()=>{
-    if(info.project.name==="chromium-mobile")await button("Abrir navegação").click();
+    if(info.project.name.endsWith("-mobile"))await button("Abrir navegação").click();
     await button("Biblioteca").click();
     await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
     await expect(button("Fechar aula")).toBeVisible();
