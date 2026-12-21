@@ -59,3 +59,7 @@ Usar junto com o status e as evidências de testes. A execução de uma fase nã
 | 22 e 23 | Procedimento de publicação atualizado com a etapa da coluna opcional de favicon. | Publicação bloqueada, sem alteração da aplicação ativa. |
 
 As demais pendências da tabela de 15/12 continuam válidas.
+
+## Fechamento da rodada de 21/12
+
+A [matriz atualizada das 23 seções e dez fases](NUCLEO_2_HOMOLOGACAO_2026-12-21.md) registra entregas, testes, correções e condições abertas por seção. O aceite de produção continua bloqueado.

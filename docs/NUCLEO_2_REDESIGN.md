@@ -51,3 +51,9 @@ A entrada JavaScript com gzip passou de 815,95 para 351,08 kB, redução de 57,0
 ## Validação da entrega local
 
 A versão de aplicação bf29d4c inclui a prova de domínio. A suíte unitária e de integração teve 323 aprovações e duas omissões de serviços externos. No Chromium, 23 jornadas passaram e uma repetição da matriz de larguras foi omitida. Após o último ajuste de apresentação do assunto, o TypeScript, o build e as duas jornadas afetadas passaram novamente. Os registros detalham as versões testadas e os limites de cobertura. A galeria final abriu 89 imagens, incluindo as nove larguras.
+
+## Rodada de 21/12 à noite
+
+[Galeria atual com 47 capturas e sete comparações](evidencias/2026-12-21/index.html) · [Resultados e pendências](NUCLEO_2_HOMOLOGACAO_2026-12-21.md)
+
+O banco de questões separa a escolha de filtros do início da prova e sinaliza a última resposta. A ficha do inventário ganhou botões maiores e paginação. O Radar agora permite procurar e revisar vínculos. O índice da apostila aceita trechos registrados pelo aluno. O modo foco recupera uma sessão interrompida. As fontes variáveis passaram a ser locais para manter a leitura mesmo quando o navegador não alcança os serviços de fontes externas.

@@ -128,3 +128,7 @@ A revisão 5bad18b contém o leitor, o cronômetro e a retomada. O incremento se
 ### 21/12 • vínculos do Radar e revisão do inventário
 
 A jornada de recuperação do edital e a abertura do inventário passaram nos três perfis do Chromium, com dez telas em cada. O teste separado de envio pelo formulário passou em desktop e celular. A leitura das capturas revelou erros de plural nos resultados do edital e texto pequeno nas ações de questões. Ajustados os rótulos e o cartão de gestão. A busca do Radar e a escolha local da aula agora aceitam uma correção manual ou nenhum vínculo. A escolha é restrita aos itens ativos do curso. Os sete testes de vínculo, arquivo e agenda passaram. Um erro de importação detectado no TypeScript foi corrigido antes do build. A verificação final dessas telas está em andamento.
+
+### Ponto de retomada • 820df26
+
+Código de referência da rodada de 21/12. Testes, build, galeria, matriz, desempenho e condições de publicação em [NUCLEO_2_HOMOLOGACAO_2026-12-21.md](NUCLEO_2_HOMOLOGACAO_2026-12-21.md). As duas telas ajustadas passaram nos três perfis. As alterações seguintes nesta rodada são documentais. O comando de conferência de implantação recusou a divergência 15/32. Nenhuma autorização de intervenção crítica foi presumida. O ambiente de teste é descartável e os backups privados ficam fora dos arquivos versionados.
