@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test";
+
+test("Paginação de questões e aulas com edição do item completo", async ({page}, info) => {
+  test.setTimeout(80000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.name));
+  await page.goto("/");
+  const button = name => page.getByRole("button",{name, exact:true});
+  const openMenu = async () => {
+    if (await button("Abrir navegação").isVisible()) await button("Abrir navegação").click();
+  };
+  await page.getByRole("button",{name:/entrar|acessar/i}).first().click();
+  await page.getByRole("textbox",{name:/Usuário ou e-mail/i}).fill("paulo");
+  await page.locator('input[type="password"]').fill(process.env.ROOT_INITIAL_PASSWORD ?? "");
+  await button("Entrar na plataforma").click();
+  await expect(page.locator("#area-de-estudos")).toBeVisible({timeout:15000});
+  await openMenu();
+  await button("Gestão ROOT").click();
+  if(info.project.name.endsWith("-mobile"))await page.locator("#root-section-select").selectOption("contents");
+  else await page.getByRole("button",{name:/^Conteúdos/}).first().click();
+  await button("Todas as questões").click();
+  const inventory=page.locator(".nc-question-card");
+  await expect(inventory).toHaveCount(20);
+  await button("Selecionar página").click();
+  const nav=page.getByRole("navigation",{name:"Páginas de questões"});
+  await nav.getByRole("button",{name:"Próxima"}).click();
+  await expect(nav).toContainText("Página 2");
+  await expect(inventory).toHaveCount(20);
+  await expect(page.getByText("20 na seleção",{exact:true})).toBeVisible();
+  await page.getByLabel("Somente anuladas").check();
+  await expect(inventory).toHaveCount(0);
+  await button("Conteúdos").click();
+  const contents=page.getByRole("navigation",{name:"Páginas de conteúdos"});
+  await contents.getByRole("button",{name:"Próxima"}).click({timeout:6500});
+  await expect(contents).toContainText("Página 2");
+  await expect(button("Editar")).toHaveCount(12);
+  await button("Editar").first().click();
+  await expect(page.getByRole("heading",{name:/Editar conteúdo #/})).toBeVisible();
+  expect(errors).toEqual([]);
+});

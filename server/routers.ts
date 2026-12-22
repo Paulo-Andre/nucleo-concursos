@@ -53,7 +53,7 @@ import {
   listAdminAuditLogs,
   listContentChangelog,
   listManagedCourses,
-  listManagedContents,
+  listManagedContents,contentInventory,questionInventory,
   listManagedDisciplines,
   listManagedQuestions, annulQuestion,
   listStudyQuestions,
@@ -655,7 +655,8 @@ export const appRouter = router({
 
     }),
     contents: router({
-      list: adminProcedure.query(() => listManagedContents()),
+      inventory:adminProcedure.query(()=>contentInventory()),
+      list:adminProcedure.input(z.object({ids:z.array(entityIdSchema).min(1).max(20)}).optional()).query(({input})=>listManagedContents(input?.ids)),
       uploadImage: adminProcedure.input(contentImageSchema).mutation(async ({ input, ctx }) => {
         const base64 = input.base64.replace(/\s/g, "");
         if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw new TRPCError({ code: "BAD_REQUEST", message: "A imagem enviada não está em um formato válido." });
@@ -722,7 +723,8 @@ export const appRouter = router({
         .mutation(({input,ctx})=>importSpreadsheet(ctx.user.id,input,input.expectedCount,false,input.mode,input.expectedUpdates,input.expectedLinks)),
     }),
     questions: router({
-      list: adminProcedure.input(z.object({ search: z.string().trim().max(200).optional(), status: knowledgeStatusSchema.optional(), contentId: entityIdSchema.optional() })).query(({ input }) => listManagedQuestions(input)),
+      inventory:adminProcedure.input(z.object({search:z.string().trim().max(200).optional(),status:knowledgeStatusSchema.optional()})).query(({input})=>questionInventory(input)),
+      list: adminProcedure.input(z.object({ ids:z.array(entityIdSchema).min(1).max(20).optional(), search: z.string().trim().max(200).optional(), status: knowledgeStatusSchema.optional(), contentId: entityIdSchema.optional() })).query(({ input }) => listManagedQuestions(input)),
       annul: adminProcedure.input(z.object({id:entityIdSchema,reason:z.string().trim().min(8).max(1000)}))
         .mutation(({input,ctx})=>annulQuestion(ctx.user.id,input.id,input.reason)),
       create: adminProcedure.input(questionSchema).mutation(({ input, ctx }) => createManagedQuestion(ctx.user.id, input)),

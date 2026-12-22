@@ -2665,14 +2665,38 @@ export async function syncDisciplineContentLinks(actorUserId: number, discipline
   }
 }
 
-export async function listManagedContents() {
+async function attachDisciplines<T extends {id:number}>(rows:T[]){
+  const db=await getDb();
+  if(!db)throw Error("Banco indisponível");
+  const groups=new Map<number,number[]>();
+  for(let offset=0;offset<rows.length;offset+=1000){
+    const ids=rows.slice(offset,offset+1000).map(item=>item.id);
+    const links=await db.select({id:disciplineContents.contentId,discipline:disciplineContents.disciplineId})
+      .from(disciplineContents).where(inArray(disciplineContents.contentId,ids)).orderBy(disciplineContents.id);
+    for(const link of links){
+      const group=groups.get(link.id)??[];
+      group.push(link.discipline);
+      groups.set(link.id,group);
+    }
+  }
+  return rows.map(item=>({...item,disciplineIds:groups.get(item.id)??[]}));
+}
+
+export async function contentInventory(){
+  const db=await getDb();
+  if(!db)throw Error("Banco indisponível");
+  const {id,title,status,description,objective}=contents;
+  const rows=await db.select({id,title,status,description,objective}).from(contents)
+    .orderBy(desc(contents.updatedAt),desc(contents.id));
+  return attachDisciplines(rows);
+}
+
+export async function listManagedContents(ids?:number[]) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  const rows = await db.select().from(contents).orderBy(desc(contents.updatedAt));
-  return Promise.all(rows.map(async content => {
-    const links = await db.select({ disciplineId: disciplineContents.disciplineId }).from(disciplineContents).where(eq(disciplineContents.contentId, content.id));
-    return { ...content, disciplineIds: links.map(link => link.disciplineId) };
-  }));
+  const rows=await db.select().from(contents).where(ids?inArray(contents.id,ids):undefined)
+    .orderBy(desc(contents.updatedAt),desc(contents.id));
+  return attachDisciplines(rows);
 }
 
 async function getManagedContentById(contentId: number) {
@@ -2800,10 +2824,53 @@ export async function annulQuestion(actorUserId:number,id:number,reason:string){
   });
 }
 
-export async function listManagedQuestions(input: { search?: string; status?: KnowledgeStatus; contentId?: number; id?:number } = {}) {
+type QuestionIndexRow=Pick<typeof questions.$inferSelect,"id"|"status">;
+async function annulmentReasons(rows:QuestionIndexRow[]){
+  const db=await getDb();
+  if(!db)throw Error("Banco indisponível");
+  const reasons=new Map<number,string|null>();
+  for(let start=0;start<rows.length;start+=1000){
+    const inactive=rows.slice(start,start+1000).filter(row=>row.status==="inactive").map(row=>row.id);
+    if(!inactive.length)continue;
+    const changes=await db.select({qid:questionChangelog.questionId,field:questionChangelog.changedField,value:questionChangelog.newValue})
+      .from(questionChangelog).where(and(inArray(questionChangelog.questionId,inactive),
+        inArray(questionChangelog.changedField,["status","annulment","reviewDecision"]))).orderBy(desc(questionChangelog.id));
+    for(const {qid,field,value} of changes){
+      if(!reasons.has(qid))reasons.set(qid,field==="annulment"&&value?JSON.parse(value):null);
+    }
+  }
+  return reasons;
+}
+
+export async function questionInventory(input:{search?:string;status?:KnowledgeStatus}){
+  const db=await getDb();
+  if(!db)throw Error("Banco indisponível");
+  const {id,status,year,questionType}=questions;
+  const rows=await db.select({id,status,year,questionType}).from(questions).where(and(
+    input.status?eq(status,input.status):undefined,
+    input.search?.trim()?like(questions.statement,`%${input.search.trim()}%`):undefined,
+  )).orderBy(desc(questions.updatedAt),desc(id));
+  const reasons=await annulmentReasons(rows);
+  const groups=new Map<number,number[]>();
+  for(let start=0;start<rows.length;start+=1000){
+    const ids=rows.slice(start,start+1000).map(item=>item.id);
+    const links=await db.select({qid:questionContentLinks.questionId,cid:contents.id})
+      .from(questionContentLinks).innerJoin(contents,eq(questionContentLinks.contentId,contents.id))
+      .where(inArray(questionContentLinks.questionId,ids)).orderBy(questionContentLinks.id);
+    for(const {qid,cid} of links){
+      const group=groups.get(qid)??[];
+      group.push(cid);
+      groups.set(qid,group);
+    }
+  }
+  return rows.map(q=>({...q,annulment:reasons.get(q.id)??null,contentIds:groups.get(q.id)??[]}));
+}
+
+export async function listManagedQuestions(input: { search?: string; status?: KnowledgeStatus; contentId?: number; id?:number;ids?:number[] } = {}) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
   const rows=await db.select().from(questions).where(and(
+    input.ids?inArray(questions.id,input.ids):undefined,
     input.id?eq(questions.id,input.id):undefined,
     input.status?eq(questions.status,input.status):undefined,
     input.search?.trim()?like(questions.statement,`%${input.search.trim()}%`):undefined,
@@ -2811,7 +2878,7 @@ export async function listManagedQuestions(input: { search?: string; status?: Kn
       .where(eq(questionContentLinks.contentId,input.contentId))):undefined,
   )).orderBy(desc(questions.updatedAt),desc(questions.id));
   const links=new Map<number,{id:number;title:string;status:KnowledgeStatus}[]>();
-  const reasons=new Map<number,string|null>();
+  const reasons=await annulmentReasons(rows);
   // O filtro de aula seleciona questões sem ocultar os demais vínculos de cada uma.
   for(let start=0;start<rows.length;start+=1000){
     const batch=rows.slice(start,start+1000);
@@ -2822,14 +2889,6 @@ export async function listManagedQuestions(input: { search?: string; status?: Kn
       const group=links.get(qid)??[];
       group.push(link);
       links.set(qid,group);
-    }
-    const inactive=batch.filter(row=>row.status==="inactive").map(row=>row.id);
-    if(!inactive.length)continue;
-    const changes=await db.select({qid:questionChangelog.questionId,field:questionChangelog.changedField,value:questionChangelog.newValue})
-      .from(questionChangelog).where(and(inArray(questionChangelog.questionId,inactive),
-        inArray(questionChangelog.changedField,["status","annulment","reviewDecision"]))).orderBy(desc(questionChangelog.id));
-    for(const {qid,field,value} of changes){
-      if(!reasons.has(qid))reasons.set(qid,field==="annulment"&&value?JSON.parse(value):null);
     }
   }
   return rows.map(question=>{

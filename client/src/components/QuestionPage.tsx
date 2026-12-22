@@ -1,9 +1,10 @@
+import type {Question} from "./KnowledgeBaseManager";
 import {useState,type ReactNode} from "react";
 import {trpc} from "@/lib/trpc";
 import {toast} from "sonner";
 
 type Row={id:number;status:string;year:number|null;contentIds:number[];annulment?:string|null};
-export function QuestionPage<T extends Row>({rows,children}:{rows:T[];children:(row:T)=>ReactNode}){
+export function QuestionPage<T extends Row>({rows,children}:{rows:T[];children:(row:Question)=>ReactNode}){
   const [index,select]=useState(0);
   const [annulled,filter]=useState(false);
   const result=annulled?rows.filter(row=>row.annulment):rows;
@@ -11,6 +12,7 @@ export function QuestionPage<T extends Row>({rows,children}:{rows:T[];children:(
   const page=Math.min(index,count-1);
   const [selection,setSelection]=useState<number[]>([]);
   const visible=result.slice(page*20,page*20+20);
+  const details=trpc.admin.questions.list.useQuery({ids:visible.map(q=>q.id)},{enabled:visible.length>0});
   const selected=result.filter(q=>selection.includes(q.id));
   const all=visible.length>0&&visible.every(q=>selection.includes(q.id));
   const published=result.filter(q=>q.status==="published"&&!q.annulment).length;
@@ -48,12 +50,14 @@ export function QuestionPage<T extends Row>({rows,children}:{rows:T[];children:(
       <p role="status">{selected.length} na seleção</p>
     </section>}
     {result.length===0?<p>Nenhuma questão anulada nos filtros atuais.</p>:
-      visible.map(q=><div key={q.id} className="min-w-0">
+      details.isLoading?<p role="status">Carregando questões…</p>:details.isError?
+      <button className="ghost-button" onClick={()=>void details.refetch()}>Tentar carregar questões novamente</button>:
+      (details.data??[]).map(q=><div key={q.id} className="min-w-0">
         <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
           <input type="checkbox" checked={selection.includes(q.id)} onChange={e=>setSelection(e.target.checked?[...selection,q.id]:selection.filter(id=>id!==q.id))}/>
           Selecionar questão #{q.id}
         </label>
-        {children(q)}
+        {children(q as Question)}
       </div>)}
   </>;
 }

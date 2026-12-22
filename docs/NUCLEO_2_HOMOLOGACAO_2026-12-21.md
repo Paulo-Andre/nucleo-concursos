@@ -33,7 +33,7 @@ A coluna de evidência reúne o que foi observado no histórico do projeto e nos
 | 12 · Domínio | 5 | Mapa por evidências, prova por assunto e devolutiva | Validação longitudinal dos limiares |
 | 13 · Competição | 6 | Meta principal e duas medalhas mensais adicionais configuráveis, restritas à administração | Aceite das regras e dos limites pedagógicos |
 | 14 · Agenda | 5 | Agenda com detecção de escrita sobre versão desatualizada, dias disponíveis e reagendamento | Validação longitudinal |
-| 15 · Administração | 7 | Paginação de usuários e auditoria no servidor, busca por ação, indicador de publicação e exportação CSV em lote entre páginas | Listas administrativas de conteúdo e questões ainda carregam o conjunto filtrado |
+| 15 · Administração | 7 | Paginação de usuários e auditoria no servidor, busca por ação, indicador de publicação e exportação CSV em lote entre páginas | Detalhes em lotes de 12 aulas ou 20 questões validados. Medir índices em acervo maior |
 | 16 · Importação | 7 | Retomada após fechamento da aba com hashes locais, relatórios, revalidação e substituição de arquivos | Seleção por linha com prévia obrigatória validada em QA. Conferir arquivos legados autorizados |
 | 17 · Comércio | 7 | Fluxos locais de pagamento e e-mail, erros do Resend sem dados pessoais, consulta de domínios HTTP 401 | Credenciais de sandbox e comprovação externa |
 | 18 · Segurança | 8 | Permissões, isolamento entre titulares, transações e auditoria | Revisão independente do histórico completo e das integrações |

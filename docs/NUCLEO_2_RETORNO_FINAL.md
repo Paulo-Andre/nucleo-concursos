@@ -25,3 +25,9 @@ O script scripts/measure-study-qa.mjs usou duas contas sintéticas em MySQL isol
 | study.state | 16,8 | 66,5 |
 | study.questions.list | 49,3 | 83,9 |
 | study.preferences.list | 13,2 | 16,3 |
+
+## Biblioteca administrativa
+
+Os filtros e a exportação usam índices sem corpos de aula, respostas ou enunciados. A edição recebe os registros completos sob autorização administrativa. As consultas do inventário trazem até 20 questões ou 12 aulas por página, com limite de 20 IDs por chamada. Os vínculos de disciplina são consultados em lotes de mil, eliminando uma consulta por conteúdo. A visão específica de questões por conteúdo ainda requer a coleção para agrupamento e só carrega ao ser escolhida.
+
+Três testes de integração passaram, incluindo projeção de campos, autorização, anulação e pesquisa de vínculos. TypeScript e build passaram. Dois percursos Chromium em computador e celular verificaram segunda página, seleção entre páginas, filtro de anuladas e edição da aula completa.
