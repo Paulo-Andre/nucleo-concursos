@@ -2,6 +2,12 @@
 
 **Decisão de publicação bloqueada.** A revisão inicial de referência foi 820df26. Consulte também a [validação complementar](NUCLEO_2_RETORNO_FINAL.md) na branch local `feat/nucleo-concursos-2`. O trabalho de desenvolvimento, as capturas e os testes usam cópias descartáveis. Nenhuma troca de serviço, alteração de dados ativos, envio remoto ou cobrança foi executada.
 
+## Atualização de 22/12/2026
+
+A entrega permanece bloqueada. As tabelas de resultados de 21/12 abaixo são a referência histórica. A [regressão incremental](NUCLEO_2_RETORNO_FINAL.md) registrou 339 testes aprovados e dois externos omitidos após atualizar as dependências. A rodada específica do ajuste de autenticação passou no teste de chave pública, TypeScript, build e migração de uma base vazia. O erro de primeira conexão com mysql2 3.27.0 foi corrigido em be3e719. O passo comum de CI de fd3898a foi validado localmente nos quatro arquivos de fluxo.
+
+O [ensaio f60b1d8](RECUPERACAO_PROTEGIDA_2.md) confirmou o acesso de leitura com as duas versões em três estados de origem. O caso de 15 entradas preservou 2.971 registros. A referência ao banco ativo abaixo corresponde à consulta anterior de 21/12. Em 22/12 a validação usou somente cópias. O [procedimento de liberação](NUCLEO_2_PUBLICACAO.md) inclui os requisitos de autenticação, retorno e janela autorizada.
+
 ## Uso da versão
 
 - No painel, meta, data de prova e tempo de estudo acompanham a conta e o curso depois de uma edição. Preferências locais anteriores permanecem disponíveis. A contagem de foco em curso permanece local. O histórico concluído é sincronizado ao abrir o painel ou treinador, até 100 sessões em 30 dias. Ele mede o tempo do cronômetro e continua em outras telas, inclusive em segundo plano.
@@ -38,7 +44,7 @@ A coluna de evidência reúne o que foi observado no histórico do projeto e nos
 | 17 · Comércio | 7 | Fluxos locais de pagamento e e-mail, erros do Resend sem dados pessoais, consulta de domínios HTTP 401 | Credenciais de sandbox e comprovação externa |
 | 18 · Segurança | 8 | Permissões, isolamento entre titulares, transações e auditoria | Revisão independente do histórico completo e das integrações |
 | 19 · Desempenho | 8 | Fórmulas sob demanda e 12 registros por consulta de histórico com agregados globais | Ampliar a amostra de duas contas de QA para o perfil real de demanda |
-| 20 · Banco e cópias | 1 e 8 | Cópia cifrada restaurada, ensaio até 32 migrações, 2.971 registros preservados, rollback e leituras pelas duas versões | Ativo com 15 entradas na última leitura anterior. Exige nova cópia protegida e janela autorizada |
+| 20 · Banco e cópias | 1 e 8 | Cópia cifrada restaurada, ensaio até 32 migrações, 2.971 registros preservados, rollback e leituras pelas duas versões | Ensaios com 15, 31 e 32 aprovados. Ativo com 15 na última leitura. Exige TLS ou chave pública confiável, nova cópia externa e janela autorizada |
 | 21 · QA | 9 | Testes incrementais de teclado, árvore de acessibilidade, axe, integração e regressão em navegadores | Orca e AT-SPI com três focos confirmados. Faltam avaliação humana, dispositivos físicos, sandbox externo e revisão do artefato final |
 | 22 · Retomada | 10 | Commits locais por incremento, testes e evidências nesta pasta | Atualizar os registros ao executar os itens externos |
 | 23 · Publicação | 10 | Procedimento de retorno e ensaios em cópia | Bloqueada até saneamento, janela autorizada e aceite final |
@@ -49,7 +55,7 @@ O banco em uso foi consultado em transação de leitura. A conferência de publi
 
 Seguir o [procedimento de publicação e retorno](NUCLEO_2_PUBLICACAO.md). Antes de intervir, obter autorização explícita para a manutenção, suspender escritas, gerar e conferir nova cópia externa e repetir a verificação de equivalência. Parar se qualquer assinatura, dado ou estrutura divergir. A troca depende da verificação de publicação sem falhas e do aceite funcional. Em regressão, usar a imagem anterior identificada no backup, conferir serviço e dados, e investigar qualquer necessidade de recuperação em servidor separado.
 
-## Resultados registrados
+## Resultados registrados em 21/12
 
 Consulte o [extrato dos testes e das medições](evidencias/2026-12-21/resultados.txt). A regressão foi incremental. As quantidades de rodadas sobrepostas não devem ser somadas como casos distintos.
 
