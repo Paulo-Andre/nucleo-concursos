@@ -65,3 +65,11 @@ O ensaio scripts/measure-inventory-qa.ts, habilitado apenas na base sintética c
 ## Autenticação nas verificações contínuas
 
 Os quatro fluxos de CI com MySQL 8.4 obtêm a chave pública diretamente do serviço descartável antes da migração. A validação local conferiu o YAML, executou o passo comum e verificou a chave com OpenSSL. A execução remota permanece vinculada à revisão do commit de entrega.
+
+## Integrações na preparação final
+
+O fluxo manual qa-external-integrations usa segredos somente na etapa de cada provedor. Mercado Pago requer QA_MP_SANDBOX_ACCESS_TOKEN de teste com prefixo TEST-, QA_MP_ACCOUNT_ID da conta correspondente e QA_MP_SANDBOX_WEBHOOK_SECRET do endpoint de teste. Consulta somente GET /users/me e valida a identidade. O webhook é exercitado localmente com HMAC e chamada de pagamento interceptada. A entrega do evento de teste no endereço público de homologação ainda precisa de comprovação.
+
+Resend requer QA_RESEND_API_KEY autorizada a consultar GET /domains e QA_RESEND_DOMAIN correspondente a um domínio verificado na resposta. Chave exclusiva de envio não comprova essa leitura. O ensaio não envia mensagens. O último retorno externo conhecido foi HTTP 401. O fluxo falha se faltarem os dados ou a identidade divergir.
+
+Dois testes com HTTP interceptado passaram incluindo 401, domínio pendente, conta divergente e recusa de token de produção. Os cinco testes locais de assinatura e contrato passaram com credenciais sintéticas e rede desabilitada. A primeira execução isolada sem token sintético falhou na inicialização do cliente e foi corrigida no ambiente de teste. TypeScript passou. Nenhum dos dois provedores foi consultado nesta etapa.

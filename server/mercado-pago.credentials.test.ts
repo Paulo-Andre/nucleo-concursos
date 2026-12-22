@@ -1,18 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { it } from "vitest";
+import { checkPayment } from "./externalCredentials.qa";
 
-describe("credenciais do Mercado Pago", () => {
-  it.skipIf(!process.env.MERCADO_PAGO_ACCESS_TOKEN || process.env.RUN_EXTERNAL_PAYMENTS_TESTS !== "1")("autentica o Access Token de servidor sem expor seu valor", async () => {
-    const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
-    expect(accessToken).toBeTruthy();
-
-    const response = await fetch("https://api.mercadopago.com/users/me", {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
-
-    expect(response.ok).toBe(true);
-    const account = (await response.json()) as { id?: number };
-    expect(account.id).toEqual(expect.any(Number));
-  }, 20_000);
-});
+it.skipIf(process.env.RUN_EXTERNAL_PAYMENTS_TESTS !== "1")("confere a conta sandbox do Mercado Pago sem cobrança", async () => {
+  await checkPayment(process.env.MERCADO_PAGO_ACCESS_TOKEN, process.env.QA_MP_ACCOUNT_ID);
+}, 20_000);
