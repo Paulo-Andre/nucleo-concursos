@@ -56,3 +56,14 @@ As cópias privadas de 15/12 e 21/12 foram testadas individualmente com o build 
 A conferência apenas de leitura em produção identificou 15 registros, diante dos 32 exigidos. O comando de verificação recusou a implantação com código 1. Preservar esse bloqueio. Antes de autorizar qualquer escrita, verificar o estado do banco novamente, pois o serviço continuou recebendo acessos. Não utilizar a cópia da manhã para substituir uma instalação em uso. A janela de manutenção, a suspensão de escritas, a cópia externa protegida e a autorização para o histórico e a 0031 permanecem pendentes.
 
 Para voltar após eventual publicação, aplicar o procedimento por imagem acima e conferir a raiz, prontidão e configurações. Não desfazer automaticamente colunas, dados novos ou histórico já confirmado. Se dados precisarem de recuperação, restaurar primeiro em servidor separado e definir como incorporar as escritas posteriores com o responsável pela operação.
+
+## Conexão MySQL do candidato • 22/12/2026
+
+A atualização para mysql2 3.27.0 exige validar uma primeira autenticação com a conta de serviço antes da janela de troca. Uma sessão já autenticada pode ocultar falha na primeira conexão. Na cópia descartável a conta de leitura nova recebeu PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED. O ensaio passou com a chave pública conhecida do servidor.
+
+1. Preferir conexão TLS validada com a identidade correta do servidor. Quando a rede privada depender da chave de autenticação do MySQL, obter o arquivo público RSA em formato PEM de origem administrativa confiável, conferir com o responsável e montar somente para leitura. A chave de autenticação por si só não cifra todo o tráfego da sessão.
+2. No processo do app e do migrador definir MYSQL_SERVER_PUBLIC_KEY_FILE com o caminho interno do arquivo conferido. Não usar a chave da cópia, chaves privadas ou recuperação automática de chaves pela rede. A aplicação e drizzle.config.ts utilizam o mesmo carregador. Um terminador NUL do arquivo gerado pelo MySQL 8.4 é removido ao ler, sem alterar o arquivo. Arquivo ausente ou inválido com variável definida bloqueia a conexão.
+3. No ambiente isolado testar com usuário de leitura novo, a raiz, /api/ready e /api/trpc/platform.settings. Conferir os valores armazenados, o histórico e o resultado das consultas antes de aceitar o artefato. Em rotação de chave, validar a nova montagem no candidato e o acesso da imagem de retorno antes da troca.
+4. Guardar no cofre as referências da configuração anterior. Se a versão candidata falhar, manter a versão anterior e suas configurações. Nunca desabilitar a verificação da conexão para contornar falha de homologação.
+
+Seguir o [procedimento da cópia protegida](RECUPERACAO_PROTEGIDA_2.md) para congelamento, cópia, ensaio isolado e retorno. A recuperação de metadados não é executada na inicialização da aplicação.

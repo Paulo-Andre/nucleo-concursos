@@ -12,7 +12,8 @@ db=$(docker run --rm --pull never -d --network none --memory 640m --cpus 0.9 \
   --tmpfs /var/lib/mysql:rw,size=360m -e MYSQL_ALLOW_EMPTY_PASSWORD=yes \
   -e MYSQL_DATABASE=restore_qa mysql:8.4 --bind-address=127.0.0.1 \
   --performance-schema=OFF --innodb-buffer-pool-size=64M)
-trap 'docker stop "$db" >/dev/null' EXIT
+keydir=$(mktemp -d)
+trap 'docker stop "$db" >/dev/null; rm -f "$keydir/public.pem"; rmdir "$keydir"' EXIT
 test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$db")" = none
 sql(){ docker exec -i "$db" mysql -uroot -NB restore_qa "$@"; }
 for i in {1..90};do
@@ -30,9 +31,16 @@ check_tables(){
   [[ $(grep -c $'\tstatus\tOK$' <<<"$result") = 39 ]]
 }
 check_tables
+# Ensaia também a versão efetiva do driver e do migrador que acompanharão o candidato.
+driver=()
+if [[ -n "${QA_CANDIDATE_MODULES:-}" ]];then
+  modules=$(realpath "$QA_CANDIDATE_MODULES")
+  test -f "$modules/mysql2/package.json" && test -f "$modules/drizzle-orm/package.json"
+  driver=(-v "$modules:/app/node_modules:ro")
+fi
 docker run --rm --pull never --network "container:$db" --memory 512m --cpus 1 \
   -v "$PWD/drizzle:/manifest:ro" -v "$PWD/scripts/rehearse-history.mjs:/app/rehearse.mjs:ro" \
-  --entrypoint node "$image" /app/rehearse.mjs
+  "${driver[@]}" --entrypoint node "$image" /app/rehearse.mjs
 sql -e 'SELECT created_at,hash FROM __drizzle_migrations ORDER BY id' | python3 scripts/check-migration-history.py
 check_tables
 echo "Cópia reconciliada e verificada no servidor temporário."
@@ -42,31 +50,25 @@ if [[ -n "${QA_CANDIDATE_DIST:-}" ]]; then
   dist=$(realpath "$QA_CANDIDATE_DIST")
   test -f "$dist/index.js" && test -f "$dist/public/index.html"
   sql -e "CREATE USER 'viewer'@'%' IDENTIFIED BY 'only_isolated_rehearsal'; GRANT SELECT ON restore_qa.* TO 'viewer'@'%';"
+  # Origem da chave limitada ao contêiner descartável recém-criado.
+  docker exec "$db" cat /var/lib/mysql/public_key.pem > "$keydir/public.pem"
+  grep -q '^-----BEGIN PUBLIC KEY-----' "$keydir/public.pem"
+  chmod 644 "$keydir/public.pem"
   for version in candidato anterior;do
     mounts=()
     if [[ "$version" == candidato ]]; then
       mounts=(-v "$dist:/app/dist:ro")
-      if [[ -n "${QA_CANDIDATE_MODULES:-}" ]];then
-        mounts+=(-v "$(realpath "$QA_CANDIDATE_MODULES"):/app/node_modules:ro")
-      fi
+      mounts+=("${driver[@]}" -v "$keydir/public.pem:/qa-mysql-public.pem:ro" -e MYSQL_SERVER_PUBLIC_KEY_FILE=/qa-mysql-public.pem)
     fi
     docker run --rm --pull never --network "container:$db" --memory 1200m --cpus 1.3 \
-      "${mounts[@]}" --workdir /app --entrypoint sh -e NODE_ENV=production \
+      -v "$PWD/scripts/check-restored-app.mjs:/app/check.mjs:ro" "${mounts[@]}" --workdir /app --entrypoint sh -e NODE_ENV=production \
       -e DATABASE_URL=mysql://viewer:only_isolated_rehearsal@127.0.0.1:3306/restore_qa \
       -e JWT_SECRET=restricted_to_loopback_rehearsal_no_external_requests \
       -e ROOT_INITIAL_PASSWORD= "$image" -ec '
         node dist/index.js >/tmp/app.log 2>&1 &
         pid=$!
         trap "kill $pid 2>/dev/null || true" EXIT
-        node -e "const check=async()=>{
-          let response;
-          for(let n=0;n<55;n++){
-            try {response=await fetch(\"http://127.0.0.1:3000/\");break}catch{await new Promise(r=>setTimeout(r,300))}
-          }
-          if(!response?.ok||!(await response.text()).includes(\"<html\"))throw Error(\"Inicialização indisponível\");
-          const settings=await fetch(\"http://127.0.0.1:3000/api/trpc/platform.settings\");
-          if(!settings.ok||!(await settings.json()).result)throw Error(\"Configurações indisponíveis\");
-        };check();"
+        node check.mjs
       '
     echo "Aplicação $version respondeu na raiz e nas configurações com acesso somente de leitura."
   done

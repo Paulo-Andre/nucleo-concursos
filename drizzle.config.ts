@@ -1,3 +1,4 @@
+import {mysqlUrl} from "./server/mysqlConfig";
 import { defineConfig } from "drizzle-kit";
 
 const connectionString = process.env.DATABASE_URL;
@@ -10,6 +11,6 @@ export default defineConfig({
   out: "./drizzle",
   dialect: "mysql",
   dbCredentials: {
-    url: connectionString,
+    url: mysqlUrl(connectionString),
   },
 });

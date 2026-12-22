@@ -1,3 +1,4 @@
+import {mysqlUrl} from "./mysqlConfig";
 import {createHash} from "node:crypto";
 import {reviewHistory, type ReviewEvent} from "../shared/spacedRepetition";
 import { and, desc, eq, gt, lt, inArray, isNull, like, or, sql } from "drizzle-orm";
@@ -167,8 +168,9 @@ function currentStudyDay() {
 
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
+    const databaseUrl=mysqlUrl(process.env.DATABASE_URL);
     try {
-      _db = drizzle(process.env.DATABASE_URL);
+      _db = drizzle(databaseUrl);
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;
