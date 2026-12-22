@@ -21,7 +21,7 @@ A coluna de evidência reúne o que foi observado no histórico do projeto e nos
 | --- | --- | --- | --- |
 | 1 · Origem | 1 | Branch isolada. main remota em 23e1843, ancestral local na conferência | Conferir destino e SHA autorizados no momento da liberação |
 | 2 · Inventário | 1 | Snapshot assinado, cifrado, recuperado e testado com chaves distintas | Destino externo e custódia definitiva das chaves |
-| 3 · Sistema visual | 3 | Temas, marca, foco, contraste e fontes locais | Auditoria manual de todas as variações configuráveis |
+| 3 · Sistema visual | 3 | Temas, marca, foco, contraste e fontes locais | Oito cenários de contraste passaram. Falta aceite da paleta institucional definitiva |
 | 4 · Painel | 4 | Foco concluído sincronizado e deduplicado por curso, inclusive em gravações concorrentes | Uso longitudinal em dispositivos reais |
 | 5 · Navegação | 3 | Login, atalho, navegação e busca por teclado nos três motores. Foco restaurado após Escape | Avaliação humana da fala e percursos restantes |
 | 6 · Leitor | 4 | Aula extensa, retomada, destaques, vídeo opcional, índice pessoal de PDF e fórmulas sob demanda | Rolagem automática validada no leitor integrado. Conferir mídias reais autorizadas |
@@ -33,7 +33,7 @@ A coluna de evidência reúne o que foi observado no histórico do projeto e nos
 | 12 · Domínio | 5 | Mapa por evidências, prova por assunto e devolutiva | Validação longitudinal dos limiares |
 | 13 · Competição | 6 | Meta principal e duas medalhas mensais adicionais configuráveis, restritas à administração | Aceite das regras e dos limites pedagógicos |
 | 14 · Agenda | 5 | Agenda com detecção de escrita sobre versão desatualizada, dias disponíveis e reagendamento | Validação longitudinal |
-| 15 · Administração | 7 | Paginação de usuários e auditoria no servidor, busca por ação, indicador de publicação e exportação CSV em lote entre páginas | Detalhes em lotes de 12 aulas ou 20 questões validados. Medir índices em acervo maior |
+| 15 · Administração | 7 | Paginação de usuários e auditoria no servidor, busca por ação, indicador de publicação e exportação CSV em lote entre páginas | Detalhes em lotes validados com 2.100 registros de cada tipo. Conferir acervo real autorizado |
 | 16 · Importação | 7 | Retomada após fechamento da aba com hashes locais, relatórios, revalidação e substituição de arquivos | Seleção por linha com prévia obrigatória validada em QA. Conferir arquivos legados autorizados |
 | 17 · Comércio | 7 | Fluxos locais de pagamento e e-mail, erros do Resend sem dados pessoais, consulta de domínios HTTP 401 | Credenciais de sandbox e comprovação externa |
 | 18 · Segurança | 8 | Permissões, isolamento entre titulares, transações e auditoria | Revisão independente do histórico completo e das integrações |
