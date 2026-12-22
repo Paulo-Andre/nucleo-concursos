@@ -795,14 +795,14 @@ export function getCompetitionMonthWindow(now = new Date()) {
   return { period: `${year}-${String(month).padStart(2, "0")}`, startsAt, endsAt };
 }
 
-export async function getCompetitionMonthlyGoal() {
+export async function getCompetitionMonthlyGoal(slot=1) {
   const db = await getDb();
   if (!db) return { ...defaultCompetitionMonthlyGoal, updatedAt: null };
-  const row = await db.select().from(competitionMonthlyGoals).where(eq(competitionMonthlyGoals.id, 1)).limit(1);
-  return { ...defaultCompetitionMonthlyGoal, ...(row[0] ?? {}) };
+  const row = await db.select().from(competitionMonthlyGoals).where(eq(competitionMonthlyGoals.id, slot)).limit(1);
+  return { ...defaultCompetitionMonthlyGoal, ...(slot===1?{}:{isActive:false,rewardTitle:"Medalha "+(slot-1)}), ...(row[0] ?? {}) };
 }
 
-export async function saveCompetitionMonthlyGoal(actorUserId: number, input: CompetitionMonthlyGoalInput) {
+export async function saveCompetitionMonthlyGoal(actorUserId: number, input: CompetitionMonthlyGoalInput, slot=1) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
   const values = {
@@ -813,9 +813,9 @@ export async function saveCompetitionMonthlyGoal(actorUserId: number, input: Com
     isActive: input.isActive,
     updatedByUserId: actorUserId,
   };
-  await db.insert(competitionMonthlyGoals).values({ id: 1, ...values }).onDuplicateKeyUpdate({ set: values });
-  await writeAdminAudit(actorUserId, null, "ATUALIZACAO_META_MENSAL_COMPETICAO", `Meta mensal atualizada: ${values.targetPoints} ponto(s), ${values.targetCompletedRounds} rodada(s) concluída(s) e reconhecimento “${values.rewardTitle}”.`);
-  return getCompetitionMonthlyGoal();
+  await db.insert(competitionMonthlyGoals).values({ id: slot, ...values }).onDuplicateKeyUpdate({ set: values });
+  await writeAdminAudit(actorUserId, null, "ATUALIZACAO_META_MENSAL_COMPETICAO", `Meta mensal ${slot} atualizada: ${values.targetPoints} ponto(s), ${values.targetCompletedRounds} rodada(s) concluída(s) e reconhecimento “${values.rewardTitle}”.`);
+  return getCompetitionMonthlyGoal(slot);
 }
 
 export async function listCompetitionCourses() {
@@ -1018,14 +1018,19 @@ export async function getMyMonthlyCompetitionGoal(userId: number, courseId?: str
   const roundWhere = courseId
     ? and(eq(competitionRounds.userId, userId), eq(competitionRounds.courseId, courseId), gt(competitionRounds.createdAt, new Date(window.startsAt.getTime() - 1)))
     : and(eq(competitionRounds.userId, userId), gt(competitionRounds.createdAt, new Date(window.startsAt.getTime() - 1)));
-  const [answers, rounds] = await Promise.all([
+  const [answers, rounds,extra] = await Promise.all([
     db.select({ pointsEarned: competitionAnswers.pointsEarned }).from(competitionAnswers).where(answerWhere),
     db.select({ completedAt: competitionRounds.completedAt }).from(competitionRounds).where(roundWhere),
+    db.select().from(competitionMonthlyGoals).where(and(inArray(competitionMonthlyGoals.id,[2,3]),eq(competitionMonthlyGoals.isActive,true))).orderBy(competitionMonthlyGoals.id),
   ]);
   const earnedPoints = answers.reduce((total, answer) => total + answer.pointsEarned, 0);
   const completedRounds = rounds.filter(round => Boolean(round.completedAt)).length;
   return {
     ...goal,
+    medals:extra.map(({id,targetPoints,targetCompletedRounds,rewardTitle,rewardDescription})=>({
+      id,targetPoints,targetCompletedRounds,rewardTitle,rewardDescription,
+      achieved:earnedPoints>=targetPoints&&completedRounds>=targetCompletedRounds,
+    })),
     ...window,
     earnedPoints,
     completedRounds,

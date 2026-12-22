@@ -619,14 +619,15 @@ export const appRouter = router({
         questionsPerRound: z.number().int().min(5, "A rodada deve ter ao menos 5 questões.").max(50),
         isActive: z.boolean(),
       })).mutation(({ input, ctx }) => saveCompetitionSettings(ctx.user.id, input)),
-      getMonthlyGoal: adminProcedure.query(() => getCompetitionMonthlyGoal()),
+      getMonthlyGoal: adminProcedure.input(z.object({slot:z.number().int().min(1).max(3)}).optional()).query(({input}) => getCompetitionMonthlyGoal(input?.slot)),
       saveMonthlyGoal: adminProcedure.input(z.object({
+        slot:z.number().int().min(1).max(3).optional(),
         targetPoints: z.number().int().min(1, "Informe ao menos 1 ponto para a meta.").max(100000),
         targetCompletedRounds: z.number().int().min(1, "Informe ao menos 1 rodada para a meta.").max(500),
         rewardTitle: z.string().trim().min(3, "Informe o título do reconhecimento.").max(160),
         rewardDescription: z.string().trim().min(10, "Descreva o reconhecimento mensal.").max(500),
         isActive: z.boolean(),
-      })).mutation(({ input, ctx }) => saveCompetitionMonthlyGoal(ctx.user.id, input)),
+      })).mutation(({ input, ctx }) => saveCompetitionMonthlyGoal(ctx.user.id, input,input.slot)),
       clearRanking: adminProcedure.input(z.object({ courseId: courseIdSchema.optional(), confirmation: z.literal("LIMPAR RANKING") })).mutation(({ input, ctx }) => clearCompetitionRanking(ctx.user.id, input.courseId)),
     }),
     backup: router({
