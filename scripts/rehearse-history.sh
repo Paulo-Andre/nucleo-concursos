@@ -13,7 +13,7 @@ db=$(docker run --rm --pull never -d --network none --memory 640m --cpus 0.9 \
   -e MYSQL_DATABASE=restore_qa mysql:8.4 --bind-address=127.0.0.1 \
   --performance-schema=OFF --innodb-buffer-pool-size=64M)
 keydir=$(mktemp -d)
-trap 'docker stop "$db" >/dev/null; rm -f "$keydir/public.pem"; rmdir "$keydir"' EXIT
+trap 'docker stop "$db" >/dev/null; python3 -c "import shutil,sys;shutil.rmtree(sys.argv[1])" "$keydir"' EXIT
 test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$db")" = none
 sql(){ docker exec -i "$db" mysql -uroot -NB restore_qa "$@"; }
 for i in {1..90};do
@@ -31,6 +31,17 @@ check_tables(){
   [[ $(grep -c $'\tstatus\tOK$' <<<"$result") = 39 ]]
 }
 check_tables
+if [[ "${QA_RELEASE_TRANSITION:-}" == 1 ]]; then
+  # Executar o mesmo SQL da janela futura em uma segunda restauração independente.
+  sql -e 'CREATE DATABASE transition_qa'
+  (
+    source scripts/release-transition.sh
+    sql(){ docker exec -i "$db" mysql -uroot -NB transition_qa "$@"; }
+    gzip -dc "$snapshot/db.sql.gz" | sql
+    release_transition "$keydir"
+    check_tables
+  )
+fi
 # Ensaia também a versão efetiva do driver e do migrador que acompanharão o candidato.
 driver=()
 if [[ -n "${QA_CANDIDATE_MODULES:-}" ]];then

@@ -44,3 +44,9 @@ O teste ampliado compara a resposta com a linha de id 1 quando presente. Compara
 | Sintética com 32 e favicon preenchido | Apenas conferência da base restaurada | Identidade e favicon preservados |
 
 As origens sintéticas vieram de uma base criada com as 32 migrações. Para o caso de 31, a definição da coluna e o último registro do histórico foram omitidos no arquivo SQL de teste antes da carga. Os servidores temporários foram encerrados.
+
+## SQL de implantação
+
+Com QA_RELEASE_TRANSITION=1, scripts/rehearse-history.sh restaura outra base no servidor isolado e executa scripts/release-transition.sh com o cliente MySQL em lote. O gerador valida o prefixo e fixa o SHA-256 da única DDL permitida. Na sessão, exige trava consultiva, verifica o histórico antes de gravar e antes de cada commit e interrompe no primeiro erro. Manter o bloqueio de gravações da aplicação durante todo o procedimento. A trava coordena somente clientes que a respeitam.
+
+O teste em duas restaurações do snapshot de 21/12 passou. Na primeira execução do SQL de implantação, 32 hashes e datas exatos e igualdade das assinaturas de todas as linhas originais das 38 tabelas. No ensaio independente com Drizzle, 2.971 registros preservados, rollback de metadados e duas versões em leitura. Os três testes em scripts/test-release.py cobrem prefixos, destinos e comandos permitidos. A DDL pode confirmar implicitamente. Se houver falha depois dela, preservar a base e revisar o estado antes de prosseguir.
