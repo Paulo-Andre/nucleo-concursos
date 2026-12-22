@@ -46,6 +46,11 @@ jobs:
       MERCADO_PAGO_WEBHOOK_SECRET: "qa_webhook_signature_test_only_never_in_production"
     steps:
       - uses: actions/checkout@v4
+      - name: Fixar a chave pública do MySQL descartável
+        run: |
+          docker exec "${{ job.services.mysql.id }}" cat /var/lib/mysql/public_key.pem > "$RUNNER_TEMP/mysql-qa.pem"
+          grep -q '^-----BEGIN PUBLIC KEY-----' "$RUNNER_TEMP/mysql-qa.pem"
+          echo "MYSQL_SERVER_PUBLIC_KEY_FILE=$RUNNER_TEMP/mysql-qa.pem" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

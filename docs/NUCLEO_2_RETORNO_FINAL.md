@@ -61,3 +61,7 @@ O leitor carrega sob demanda 156,93 kB gzip de módulo e um worker de 1.327,59 k
 A inspeção automatizada de cores identificou 3, 18 e 3 elementos reprovados na vitrine desktop com três conjuntos de cores conflitantes. Após calcular o texto no fundo de cada componente, os três cenários públicos e o painel passaram em desktop e celular. O teste intercepta a configuração durante a navegação de QA, sem salvar identidade visual na plataforma. Resultado específico da regra de contraste do axe, sem certificação global.
 
 O ensaio scripts/measure-inventory-qa.ts, habilitado apenas na base sintética com QA_DISPOSABLE=1, acrescentou temporariamente 2.100 aulas e 2.100 questões e validou páginas após os primeiros mil registros. Tempos de uma execução com MySQL isolado. Índice de aulas em 27,7 ms e 289.913 bytes para os itens gerados. Índice de questões em 27,6 ms e 217.611 bytes. A página de 12 aulas ocupou 101.329 bytes e a de 20 questões, 41.401 bytes antes da compressão. A limpeza removeu apenas os dados com o identificador aleatório do ensaio.
+
+## Autenticação nas verificações contínuas
+
+Os quatro fluxos de CI com MySQL 8.4 obtêm a chave pública diretamente do serviço descartável antes da migração. A validação local conferiu o YAML, executou o passo comum e verificou a chave com OpenSSL. A execução remota permanece vinculada à revisão do commit de entrega.
