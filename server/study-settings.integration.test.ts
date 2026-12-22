@@ -33,11 +33,17 @@ it.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("separa preferênci
    await Promise.all([record(now),record(now-1000000),record(now)]);
    expect(JSON.parse((await api.list({courseId})).focus!)).toEqual([{minutes:15,at:now-1000000},{minutes:15,at:now}]);
    await expect(record(now+86400000)).rejects.toThrow();
+   const saveRule=(source:string,miss=1)=>api.set({courseId,field:"scores",value:JSON.stringify([{source,date:"2026-12-20T12:00:00.000Z",rules:{FGV:{hit:2,miss}}}])});
+   await saveRule("https://example.org/edital.pdf");
+   expect(JSON.parse((await api.list({courseId})).scores!)[0].rules.FGV.hit).toBe(2);
+   await expect(saveRule("javascript:void(0)")).rejects.toThrow();
+   await expect(saveRule("https://user:pass@example.org/")).rejects.toThrow();
+   await expect(saveRule("",-1)).rejects.toThrow();
    const denied=appRouter.createCaller({user:{...user,role:"user"}} as TrpcContext).study.preferences;
    await expect(denied.list({courseId})).rejects.toThrow();
    for(const [field,value] of [["exam","2026-02-30"],["goal","0"],["favorites","a,b,c<"],["role","admin"],["weekdays","11"],["weekdays",""],["week","{}"]] as const)
      await expect(api.set({courseId,field:field as "goal",value})).rejects.toThrow();
  }finally{
-   for(const field of ["goal","favorites","links","weekdays","focus"])await db.delete(studyNotes).where(and(eq(studyNotes.userId,user.id),eq(studyNotes.moduleId,settingKey(courseId,field))));
+   for(const field of ["goal","favorites","links","weekdays","focus","scores"])await db.delete(studyNotes).where(and(eq(studyNotes.userId,user.id),eq(studyNotes.moduleId,settingKey(courseId,field))));
  }
 });

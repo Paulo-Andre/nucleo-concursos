@@ -83,7 +83,7 @@ export function ExamSheet({ attempt, change:commit, finish, cancel, saving }: {
 }
 
 const display = (answer: SimulationQuestion["answer"]) => typeof answer === "string" ? answer : answer ? "Certo" : "Errado";
-export function AnswerKey({attempt,scope}: {attempt: Attempt;scope:string}) {
+export function AnswerKey({attempt,scope,courseId}: {attempt: Attempt;scope:string;courseId:string}) {
   return <section className="shell-card mx-auto mt-5 max-w-5xl p-5">
     <h2 className="font-display text-xl font-bold">Gabarito comentado</h2>
     {attempt.mastery && <section aria-label="Recomendação após a prova" className="rounded-xl bg-secondary p-4 text-secondary-foreground">
@@ -93,7 +93,7 @@ export function AnswerKey({attempt,scope}: {attempt: Attempt;scope:string}) {
         : "Abra os erros abaixo, explique cada correção com suas palavras e refaça o assunto em outro dia."}</p>
       <p className="mt-2 text-sm">Confira no mapa a evolução das questões distintas e dos dias de prática.</p>
     </section>}
-    <ScoreCalculator attempt={attempt} scope={scope}/>
+    <ScoreCalculator courseId={courseId} attempt={attempt} scope={scope}/>
     {attempt.questions.map((q,i)=><details key={q.id} className="border-b py-3">
       <summary className="cursor-pointer font-semibold">Questão {i+1} · {attempt.answers[q.id]===q.answer ? "Acerto" : "Erro"} · {q.discipline}{attempt.activeMs&&" · Tempo ativo "+(attempt.activeMs[i]/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" s"}</summary>
       <QuestionStatement statement={q.statement} passage={q.passage} questionType={q.questionType}/>

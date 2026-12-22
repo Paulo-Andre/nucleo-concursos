@@ -2,10 +2,10 @@ import {test,expect} from "@playwright/test";
 
 test("teclado, foco e árvore de acessibilidade",async({page,browserName},info)=>{
   const press=key=>page.keyboard.press(key);
-  const reach=async locator=>{
+  const reach=async (locator,reverse=false)=>{
     for(let n=0;n<65;n++){
       if(await locator.evaluate(el=>el===document.activeElement))return;
-      await press("Tab");
+      await press(reverse?"Shift+Tab":"Tab");
     }
     await expect(locator).toBeFocused();
   };
@@ -35,7 +35,7 @@ test("teclado, foco e árvore de acessibilidade",async({page,browserName},info)=
     await expect(open).toBeFocused();
     await press("Enter");
   }
-  await reach(page.locator("#study-navigation").getByRole("button",{name:"Banco de questões",exact:true}));
+  await reach(page.locator("#study-navigation").getByRole("button",{name:"Banco de questões",exact:true}),!info.project.name.includes("mobile"));
   await press("Enter");
   const search=page.getByRole("searchbox",{name:"Pesquisar questões"}).or(page.locator("input[aria-label='Pesquisar questões']"));
   await expect(search).toBeVisible();

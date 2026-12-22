@@ -1801,10 +1801,14 @@ export async function deleteManagedUser(userId: number) {
   await db.delete(users).where(eq(users.id, userId));
 }
 
-export async function listAdminAuditLogs() {
+export async function listAdminAuditLogs(input?:{before?:number;action?:string}) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  return db.select().from(adminAuditLogs).orderBy(desc(adminAuditLogs.createdAt)).limit(100);
+  if(!input)return db.select().from(adminAuditLogs).orderBy(desc(adminAuditLogs.createdAt),desc(adminAuditLogs.id)).limit(100);
+  return db.select().from(adminAuditLogs).where(and(
+    input.before?lt(adminAuditLogs.id,input.before):undefined,
+    input.action?sql`LOCATE(${input.action},${adminAuditLogs.action}) > 0`:undefined,
+  )).orderBy(desc(adminAuditLogs.id)).limit(9);
 }
 
 export type ManagedCourseInput = {

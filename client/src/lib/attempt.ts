@@ -47,3 +47,26 @@ export function restoreAttempt(raw: string, bank: SimulationQuestion[]): Attempt
     return {questions,answers,...(activeMs?{activeMs}:{}),index,startedAt,exam:exam===true,...(mastery===true?{mastery:true}:{}),marks:questions.filter(q=>Array.isArray(marks)&&marks.includes(q.id)).map(q=>q.id)};
   } catch { return null; }
 }
+
+// Recuperação explícita de treino comum. A prova de domínio não admite alterar a composição.
+export function recoverAvailableAttempt(raw:string,bank:SimulationQuestion[]){
+  try{
+    const state=JSON.parse(raw);
+    const {entries,index,activeMs}=state;
+    if(state.mastery||!Array.isArray(entries)||entries.length>250||!Number.isInteger(index)||
+      index<0||index>=entries.length||new Set(entries.map(item=>item.id)).size!==entries.length||
+      (activeMs!==undefined&&(!Array.isArray(activeMs)||activeMs.length!==entries.length)))return null;
+    const available=new Map(bank.map(q=>[q.id,revision(q)]));
+    const keep:number[]=[];
+    entries.forEach(({id,version},i)=>{
+      if(available.has(id)&&available.get(id)===version)keep.push(i);
+    });
+    const removed=entries.length-keep.length;
+    if(!removed||!keep.length)return null;
+    const attempt=restoreAttempt(JSON.stringify({...state,
+      entries:keep.map(i=>entries[i]),activeMs:activeMs&&keep.map(i=>activeMs[i]),
+      index:Math.min(keep.length-1,keep.filter(i=>i<index).length),
+    }),bank);
+    return attempt?{attempt,removed}:null;
+  }catch{return null;}
+}

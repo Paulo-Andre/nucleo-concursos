@@ -51,7 +51,7 @@ import { resolveStudyWorkspaceAccessState } from "@/lib/studyWorkspaceAccess";
 
 type View = "Edital" | "Questões" | "Domínio" | "Painel" | "Conteúdo" | "Treinador" | "Roteiro" | "Simulados" | "Competição" | "Revisar" | "Histórico" | "Cursos" | "Acessos";
 type QuickCheckQuestion = StudyQuestion & { passage?: string | null };
-import { restoreAttempt, serializeAttempt, type Attempt, type SimulationQuestion } from "@/lib/attempt";
+import { recoverAvailableAttempt, restoreAttempt, serializeAttempt, type Attempt, type SimulationQuestion } from "@/lib/attempt";
 import { AnswerKey, ExamSheet } from "@/components/ExamSheet";
 type ActiveSimulation = Attempt | null;
 type PersonalReviewItem = { history?:ReviewEvent[]; dueAt?: string; due?: boolean; id: number; questionKey: string; snapshot: { statement: string; passage?: string | null; answer: boolean | string; options?: string[]; explanation: string; discipline: string; subject: string; source?: string }; status: "pending" | "mastered"; createdAt: string; reviewedAt: string | null };
@@ -288,6 +288,7 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
   }, [disciplinePerformance]);
   const scope = "nucleo:" + user.id + ":" + effectiveContestId;
   const draftKey = scope + ":attempt";
+  const [recovery,setRecovery]=useState<ReturnType<typeof recoverAvailableAttempt>>(null);
   const [draft, setDraft] = useState<Attempt | null>(null);
   useEffect(() => {
     setSimulation(null);
@@ -298,10 +299,13 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
     setDraft(null);
   }, [draftKey]);
   useEffect(() => {
+    setRecovery(null);
     if (tutorialCourse || !canUseActiveCourse || simulation || !activeCourseSearchQuestions.length) return;
     try {
       const raw = sessionStorage.getItem(draftKey);
-      setDraft(raw ? restoreAttempt(raw, activeCourseSearchQuestions) : null);
+      const valid=raw?restoreAttempt(raw,activeCourseSearchQuestions):null;
+      setDraft(valid);
+      if(raw&&!valid)setRecovery(recoverAvailableAttempt(raw,activeCourseSearchQuestions));
     } catch { setDraft(null); }
   }, [draftKey, tutorialCourse, canUseActiveCourse, activeCourseSearchQuestions, simulation]);
 
@@ -313,10 +317,11 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
   function clearAttempt() {
     try { sessionStorage.removeItem(draftKey); } catch { /* Armazenamento indisponível. */ }
     setDraft(null);
+    setRecovery(null);
     setSimulation(null);
   }
   function beginAttempt(questions: SimulationQuestion[], exam: boolean, mastery=false) {
-    if (!questions.length || (draft && !window.confirm("Substituir o rascunho desta tentativa?"))) return;
+    if (!questions.length || ((draft||recovery) && !window.confirm("Substituir o rascunho desta tentativa?"))) return;
     setSubmitted(null);
     setSimulationResult(null);
     setView("Simulados");
@@ -454,7 +459,10 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
         const saved = serverState.submittedResult??serverState.simulations.find(item => item.id === result.id);
         if (saved) setSimulationResult(saved as SimulationRecord);
       },
-      onError: () => toast.error("A tentativa não foi confirmada. Suas respostas foram mantidas. Tente finalizar novamente."),
+      onError: () => {
+        void centralQuestionsQuery.refetch();
+        toast.error("Tentativa não confirmada. Suas respostas foram mantidas. Se o banco mudou, recarregue a página para conferir o rascunho.");
+      },
     });
   }
 
@@ -517,12 +525,21 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
           <div className="flex shrink-0 items-center gap-1 sm:gap-3"><div style={{ borderColor: brand.borderColor, backgroundColor: brand.cardColor }} className="hidden items-center gap-2 rounded-xl border px-3 py-2 sm:flex"><Flame className="h-4 w-4 text-[#d2823b]" /><span className="text-xs font-bold">{streak} dia{streak === 1 ? "" : "s"}</span></div><PersonalSimulationSeal identity={personalSimulationSeal} loading={privateState.isLoading} /><button onClick={() => setAccountOpen(true)} aria-label="Abrir configurações da conta" className="hidden min-h-11 text-right sm:block"><p style={{ color: brand.textColor }} className="text-xs font-bold">{user.name}</p><p style={{ color: brand.mutedTextColor }} className="text-[9px] font-bold tracking-wider">{user.role === "admin" ? "ROOT / ADMIN" : "CONTA PRIVADA"}</p></button><button style={{ borderColor: brand.borderColor, backgroundColor: brand.cardColor, color: brand.iconColor }} onClick={() => void logout()} className="min-h-11 shrink-0 rounded-lg border px-2.5 py-2 text-xs font-bold tracking-wide">SAIR</button><button style={{ backgroundColor: brand.buttonColor, color: brand.heroTextColor }} onClick={() => setAccountOpen(true)} className="hidden h-10 w-10 items-center justify-center rounded-xl text-sm font-bold sm:flex">{level.index}</button></div>
         </header>
         <div key={view} className="study-view mx-auto max-w-[1540px] p-4 sm:p-7 lg:p-9">{!simulation && <ContestSelector contestId={effectiveContestId} courses={permittedCourses} onChange={setContestId} publishedDisciplineCount={new Set((contentProgressQuery.data?.contents ?? []).map(content => content.disciplineId)).size} />}
+          {recovery&&!simulation&&!simulationResult&&<section className="shell-card mb-5 space-y-3 p-4">
+            <h2 className="font-bold">O banco mudou desde o início do simulado</h2>
+            <p>Itens alterados ou indisponíveis · {recovery.removed}. Você pode substituir o rascunho por um treino com as {recovery.attempt.questions.length} questões disponíveis. Somente elas contarão na nota.</p>
+            <button className="action-button" onClick={()=>{
+              if(window.confirm("Substituir o rascunho e manter só as questões disponíveis?")){
+                setView("Simulados");changeAttempt(recovery.attempt);
+              }
+            }}>Recuperar questões disponíveis</button>
+          </section>}
           {draft && !simulation && !simulationResult && <button className="action-button mb-5" onClick={()=>{ setView("Simulados"); changeAttempt(draft); }}>Retomar tentativa · {Object.keys(draft.answers).length}/{draft.questions.length}</button>}
           {view === "Painel" && user.role !== "admin" && <StudentAlerts />}{simulation?.exam ?
             <ExamSheet attempt={simulation} change={changeAttempt} finish={finishAttempt} saving={simulationMutation.isPending}
               cancel={()=>{if(window.confirm("Descartar as respostas desta tentativa?")) clearAttempt();}}/>
             : simulation ? <SimulationScreen simulation={simulation} onAnswer={submitSimulationAnswer} onExit={() => { if (!simulationMutation.isPending && window.confirm("Abandonar este simulado? Suas respostas desta tentativa ainda não serão registradas.")) clearAttempt(); }} /> : simulationResult ? <><SimulationResult result={simulationResult} onAgain={() => submitted ? beginAttempt(submitted.questions, !!submitted.exam, submitted.mastery) : startSimulation(simulationResult.total)} onClose={() => { setSimulationResult(null); setSubmitted(null); setView("Histórico"); }} />
-          {submitted && <AnswerKey attempt={submitted} scope={scope}/>}</> : <>
+          {submitted && <AnswerKey courseId={effectiveContestId} attempt={submitted} scope={scope}/>}</> : <>
           {!tutorialCourse && view === "Edital" && <SyllabusPanel courseId={effectiveContestId} reviews={personalReviewsQuery.data??[]} review={()=>setView("Revisar")} key={scope} scope={scope} lessons={lessons} questions={activeCourseSearchQuestions} state={state} open={openScheduledContent} practice={beginAttempt}/>}
           {!tutorialCourse && view === "Questões" && <PracticeBank courseId={effectiveContestId} key={scope} questions={activeCourseSearchQuestions} start={beginAttempt} state={state} scope={scope}/>}
           {manualQuickQuestion && checkCard}

@@ -743,7 +743,9 @@ export const appRouter = router({
       list: adminProcedure.input(z.object({ itemType: z.enum(["question", "content"]).optional(), status: z.enum(["pending", "approved", "rejected", "correction_requested"]).optional(), search: z.string().trim().max(200).optional() })).query(({ input }) => listReviewQueue(input)),
       decide: adminProcedure.input(z.object({ id: entityIdSchema, decision: z.enum(["approved", "rejected", "correction_requested"]), notes: z.string().trim().max(4000).optional() }).refine(input => input.decision === "approved" || (input.notes?.trim().length ?? 0) >= 5, { message: "Explique a rejeição ou a correção solicitada em ao menos 5 caracteres.", path: ["notes"] })).mutation(({ input, ctx }) => decideReview(ctx.user.id, input.id, input.decision, input.notes)),
     }),
-    auditLogs: adminProcedure.query(() => listAdminAuditLogs()),
+    auditLogs: adminProcedure.input(z.object({
+      before:z.number().int().positive().optional(),action:z.string().trim().max(80).optional(),
+    }).optional()).query(({input}) => listAdminAuditLogs(input)),
     enrollments: adminProcedure.input(z.object({ userId: z.number().int().positive() })).query(({ input }) => listUserEnrollments(input.userId)),
     grantEnrollment: adminProcedure.input(enrollmentSchema).mutation(async ({ input, ctx }) => grantCourseEnrollment(ctx.user.id, input.userId, input.courseId, input.startAt, input.expiresAt)),
     revokeEnrollment: adminProcedure.input(z.object({ userId: z.number().int().positive(), courseId: z.string().trim().min(1).max(80) })).mutation(({ input, ctx }) => import("./db").then(({ revokeCourseEnrollment }) => revokeCourseEnrollment(ctx.user.id, input.userId, input.courseId))),

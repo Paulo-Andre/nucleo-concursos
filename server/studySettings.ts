@@ -1,3 +1,4 @@
+import {scoreVersions} from "../shared/scoreVersions";
 import {TRPCError} from "@trpc/server";
 import {readStudyWeek} from "../shared/studyWeek";
 import {createHash} from "node:crypto";
@@ -6,7 +7,7 @@ import {z} from "zod";
 import {studyNotes} from "../drizzle/schema";
 import {assertStudyCourseAccess,getDb} from "./db";
 
-const fields=["goal","minutes","dailyMinutes","exam","favorites","weekdays","week","links","focus"] as const;
+const fields=["goal","minutes","dailyMinutes","exam","favorites","weekdays","week","links","focus","scores"] as const;
 type Field=typeof fields[number];
 export const settingKey=(courseId:string,field:string)=>
   "prefs:"+createHash("sha256").update(JSON.stringify([courseId,field])).digest("hex");
@@ -16,6 +17,7 @@ function matches(schema:z.ZodType,value:string){
   try{return Buffer.byteLength(value)<=60000&&schema.safeParse(JSON.parse(value)).success;}catch{return false;}
 }
 const valid:Record<Field,(value:string)=>boolean>={
+  scores:value=>matches(scoreVersions,value),
   links:value=>matches(links,value),
   focus:value=>matches(sessions,value),
   weekdays:value=>/^[0-6]{1,7}$/.test(value)&&new Set(value).size===value.length,

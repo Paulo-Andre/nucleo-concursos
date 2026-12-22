@@ -24,11 +24,12 @@ async function deliverEmail(input: { to: string; subject: string; html: string; 
     body: JSON.stringify({ from: sender(), to: [input.to], subject: input.subject, html: input.html, text: input.text }),
   });
   if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(`Resend recusou o envio (${response.status}): ${body.slice(0, 300)}`);
+    await response.body?.cancel().catch(() => {});
+    throw new Error(`Resend recusou o envio (${response.status}).`);
   }
   const result = await response.json().catch(() => ({})) as { id?: string };
-  return { sent: true as const, id: result.id ?? null };
+  if(typeof result?.id!=="string"||!result.id.trim())throw Error("Resend não confirmou o protocolo de envio.");
+  return { sent: true as const, id: result.id };
 }
 
 export async function sendPurchaseConfirmation(input: { to: string; name: string; planTitle: string; accessExpiresAt: Date }) {

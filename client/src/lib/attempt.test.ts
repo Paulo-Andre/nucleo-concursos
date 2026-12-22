@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { restoreAttempt, serializeAttempt, type SimulationQuestion } from "./attempt";
+import { recoverAvailableAttempt, restoreAttempt, serializeAttempt, type SimulationQuestion } from "./attempt";
 const bank = [
   {id:"central-1", questionType:"multipla_escolha", options:["Abacate","Laranja"], answer:"Laranja"},
   {id:"central-2", questionType:"certo_errado", options:[], answer:false},
@@ -32,4 +32,15 @@ it("retoma o tempo ativo por questão e rejeita durações inválidas",()=>{
   expect(restoreAttempt(raw,bank)?.activeMs).toEqual([1300,700]);
   for(const activeMs of [[-1,0],[1],[0,604800001],["4",1]])
     expect(restoreAttempt(JSON.stringify({...JSON.parse(raw),activeMs}),bank)).toBeNull();
+});
+
+it("recupera apenas referências vigentes, mantendo tempo, resposta e marcação corretos",()=>{
+  const raw=serializeAttempt({...attempt,activeMs:[4000,9000]});
+  expect(recoverAvailableAttempt(raw,[bank[0]])).toMatchObject({
+    removed:1,attempt:{questions:[bank[0]],index:0,activeMs:[4000],answers:{"central-1":"Laranja"},marks:["central-1"]},
+  });
+  expect(recoverAvailableAttempt(raw,bank)).toBeNull();
+  expect(recoverAvailableAttempt(raw,[])).toBeNull();
+  expect(recoverAvailableAttempt(raw,[{...bank[0],options:["Outro"]}])).toBeNull();
+  expect(recoverAvailableAttempt(serializeAttempt({...attempt,mastery:true}),[bank[0]])).toBeNull();
 });

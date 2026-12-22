@@ -7,6 +7,17 @@ afterEach(() => {
 });
 
 describe("e-mails transacionais", () => {
+  it("não inclui dados da resposta do provedor nos erros nem aceita sucesso sem protocolo",async()=>{
+    vi.stubEnv("RESEND_API_KEY","re_only_for_local_qa");
+    const send=vi.fn().mockResolvedValueOnce(new Response("pessoa@example.invalid",{status:401}))
+      .mockResolvedValueOnce(new Response("{}"));
+    vi.stubGlobal("fetch",send);
+    const {sendPasswordResetEmail}=await import("./email");
+    const input={to:"qa@example.invalid",name:"Teste",resetUrl:"https://example.invalid/"};
+    await expect(sendPasswordResetEmail(input)).rejects.toThrow(/^Resend recusou o envio .401.[.]$/);
+    await expect(sendPasswordResetEmail(input)).rejects.toThrow(/protocolo/);
+  });
+
   it("prepara uma confirmação de compra para o destinatário correto", async () => {
     vi.stubEnv("RESEND_API_KEY", "re_test_only");
     vi.stubEnv("RESEND_FROM_EMAIL", "Núcleo Concursos <contato@example.com>");
