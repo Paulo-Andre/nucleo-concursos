@@ -7,3 +7,21 @@ Branch feat/nucleo-concursos-2. Publicação suspensa. Evidências complementare
 - Leitor com carregamento separado de fórmulas. O pacote do leitor caiu de 357,66 para 277,78 kB gzip. A revisão em mosaico das 47 imagens e dos sete pares motivou a compactação do aviso de sessão e o agrupamento dos botões de paginação móvel no inventário.
 - Competição com duas medalhas mensais opcionais além da meta principal. A administração escolhe os limites de pontos e rodadas, título e descrição. O aluno vê o progresso no período. A validação em MySQL de teste confirmou isolamento da meta principal, rejeição de acesso comum, recusa de posição inválida e desativação. TypeScript e build passaram.
 - Integrações com testes locais de compra, matrícula, assinatura de webhook e e-mails interceptados. A consulta de domínios do Resend retornou HTTP 401. Não houve envio ou cobrança. Faltam credenciais de teste do Mercado Pago e acesso de teste válido do Resend.
+
+## Incrementos após a retomada
+
+- a5a9b7c • cinco testes focados de pesos, preferências e e-mail. Sete testes de rascunho e auditoria. Seis percursos Chromium de regressão com teclado, gestão, pesos e exportação, incluindo axe sem violações detectadas nos recortes público, painel e tema escuro dos dois perfis. Mais dois percursos de auditoria, medalhas e recuperação de nove itens de um rascunho de dez, com uma versão intencionalmente alterada no navegador de QA. As rodadas se sobrepõem aos testes anteriores.
+- Firefox desktop e WebKit móvel passaram no percurso de teclado em 24,9 s após usar Shift+Tab do conteúdo ao menu desktop e indicar o driver Mesa de QA ao WebKit. A árvore AX foi inspecionada no Chromium. Nenhum leitor de tela interativo instalado foi identificado.
+- [Inventário móvel](evidencias/2026-12-21/final/inventario-mobile.png) e [desktop](evidencias/2026-12-21/final/inventario-desktop.png) com seleção em lote. O teste baixou CSV de 21 itens em duas páginas e conferiu 22 linhas com cabeçalho.
+- Ensaio adicional com chaves distintas em área volátil. Após retirar a chave privada de assinatura, a chave de recuperação restaurou o pacote com a assinatura pública verificada. Nova execução com o candidato a5a9b7c e a imagem anterior confirmou a leitura sobre a cópia reconciliada.
+- Reprocessamento por linhas explícitas de CSV ou XLSX. Informe números da prévia separados por vírgulas. A troca da seleção invalida a prévia. A confirmação exige o resumo da seleção e grava em transação. O arquivo permanece pendente na fila quando apenas parte foi processada. O teste de integração gravou apenas a linha escolhida. Dois testes Chromium conferiram prévia, duplicatas e troca para linha inválida sem confirmação. Build e verificação de tipos passaram.
+
+## Medição autenticada
+
+O script scripts/measure-study-qa.mjs usou duas contas sintéticas em MySQL isolado, servidor local na porta 3102, 50 consultas por rota e cinco requisições concorrentes. Os dois alunos receberam HTTP 403 ao consultar a auditoria. Não extrapolar os tempos para produção.
+
+| Rota | p50 em ms | p95 em ms |
+|---|---:|---:|
+| study.state | 16,8 | 66,5 |
+| study.questions.list | 49,3 | 83,9 |
+| study.preferences.list | 13,2 | 16,3 |

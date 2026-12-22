@@ -1,14 +1,14 @@
 # Núcleo Concursos 2.0 • homologação de 21/12/2026
 
-**Decisão de publicação bloqueada.** A revisão funcional de referência é 820df26 na branch local `feat/nucleo-concursos-2`. O trabalho de desenvolvimento, as capturas e os testes usam cópias descartáveis. Nenhuma troca de serviço, alteração de dados ativos, envio remoto ou cobrança foi executada.
+**Decisão de publicação bloqueada.** A revisão inicial de referência foi 820df26. Consulte também a [validação complementar](NUCLEO_2_RETORNO_FINAL.md) na branch local `feat/nucleo-concursos-2`. O trabalho de desenvolvimento, as capturas e os testes usam cópias descartáveis. Nenhuma troca de serviço, alteração de dados ativos, envio remoto ou cobrança foi executada.
 
 ## Uso da versão
 
-- No painel, meta, data de prova e tempo de estudo acompanham a conta e o curso depois de uma edição. Preferências locais anteriores permanecem disponíveis. O relógio de concentração guarda no navegador a contagem e o total de sessões concluídas no dia de Brasília. Ele mede o tempo do cronômetro e continua em outras telas, inclusive em segundo plano.
+- No painel, meta, data de prova e tempo de estudo acompanham a conta e o curso depois de uma edição. Preferências locais anteriores permanecem disponíveis. A contagem de foco em curso permanece local. O histórico concluído é sincronizado ao abrir o painel ou treinador, até 100 sessões em 30 dias. Ele mede o tempo do cronômetro e continua em outras telas, inclusive em segundo plano.
 - Na aula em texto, use o sumário, anotações, destaques, tamanho da letra, espaçamento, papel de leitura e modo de concentração. No leitor de PDF, indique a página e abra o índice pessoal para guardar uma referência e um trecho. Esse índice fica no dispositivo. O visualizador nativo ainda não fornece a posição da rolagem interna nem o texto selecionado ao aplicativo.
 - No banco de questões, use a busca e os filtros recolhíveis. Favoritas, itens inéditos e erros recentes ajudam a montar um caderno ou iniciar a prática adaptativa. Ao selecionar duas provas, o histórico compara versões equivalentes e deixa explícitos os tempos ausentes. Nas provas novas, a estimativa por questão considera a aba visível. O servidor calcula acertos e XP.
-- O Radar permite guardar uma edição da fonte no navegador e enviar a versão escolhida ao arquivo da conta. A recuperação adiciona uma versão local e preserva as anteriores. O arquivo exibe as dez mais recentes. Busca, paginação e escolha de aula ajudam a revisar correspondências. O ajuste da aula é local. Ao fixar a semana, marque os blocos realizados. Os demais são redistribuídos nos dias disponíveis antes da prova.
-- A gestão permite conferir uma fila de até dez planilhas, revisar o mapeamento, obter relatório e confirmar cada arquivo separadamente. A retomada na mesma aba requer selecionar os arquivos outra vez. O progresso conta arquivos confirmados. O inventário da biblioteca exporta os itens filtrados. A anulação de uma questão publicada exige justificativa e deixa o cadastro inativo. O histórico de tentativas permanece intacto.
+- O Radar permite guardar uma edição da fonte no navegador e enviar a versão escolhida ao arquivo da conta. A recuperação adiciona uma versão local e preserva as anteriores. O arquivo permite percorrer páginas de dez versões. Busca, paginação e escolha de aula ajudam a revisar correspondências. A correção de vínculo é sincronizada com a conta ao editar. Ao fixar a semana, marque os blocos realizados. Os demais são redistribuídos nos dias disponíveis antes da prova.
+- A gestão permite conferir uma fila de até dez planilhas, revisar o mapeamento, obter relatório e confirmar cada arquivo separadamente. Para retomar após fechar a aba, selecione os arquivos novamente no mesmo navegador. A conta e o tipo de importação delimitam os últimos cem comprovantes locais. O progresso conta arquivos confirmados. O inventário da biblioteca exporta os itens filtrados. A anulação de uma questão publicada exige justificativa e deixa o cadastro inativo. O histórico de tentativas permanece intacto.
 - A vitrine carrega a área de estudos após autenticação. Escolher um plano em /cursos abre o cadastro e mantém a seleção. A validação não concluiu uma compra real.
 
 Consulte a [galeria de evidências](evidencias/2026-12-21/index.html), as [comparações](evidencias/2026-12-21/index.html#comparar), o [relatório visual anterior](NUCLEO_2_REDESIGN.md) e o [Design System](NUCLEO_DESIGN_SYSTEM_2.md). A galeria reúne capturas de diferentes incrementos da mesma rodada, incluindo as versões corrigidas do edital e inventário. As cenas de referência anteriores estão preservadas em 2026-12-16. As contas e dados de exercício pertencem ao QA.
@@ -20,26 +20,26 @@ A coluna de evidência reúne o que foi observado no histórico do projeto e nos
 | Seção | Fase | Evidência disponível | Condição ainda aberta |
 | --- | --- | --- | --- |
 | 1 · Origem | 1 | Branch isolada. main remota em 23e1843, ancestral local na conferência | Conferir destino e SHA autorizados no momento da liberação |
-| 2 · Inventário | 1 | Duas cópias privadas com assinaturas e restaurações locais verificadas | Cópia externa protegida e recuperação da mídia externa |
+| 2 · Inventário | 1 | Snapshot assinado, cifrado, recuperado e testado com chaves distintas | Destino externo e custódia definitiva das chaves |
 | 3 · Sistema visual | 3 | Temas, marca, foco, contraste e fontes locais | Auditoria manual de todas as variações configuráveis |
-| 4 · Painel | 4 | Preferências por aluno e curso, próxima atividade, meta, revisões e tempo de foco | Tempo de foco entre dispositivos e validação longitudinal |
-| 5 · Navegação | 3 | Atalhos, busca, gaveta, teclado e matriz de larguras | Leitor de tela real e percurso completo sem mouse |
-| 6 · Leitor | 4 | Aula longa, tabela, índice, destaques, retomada e recuperação de falha de gravação | Automação do PDF nativo e verificação das mídias reais autorizadas |
-| 7 · Questões | 2 e 6 | Favoritas sincronizadas, cadernos, filtros e anulação auditada sem exclusão | Validar tratamento editorial de acervos anteriores e provas em curso |
+| 4 · Painel | 4 | Foco concluído sincronizado e deduplicado por curso, inclusive em gravações concorrentes | Uso longitudinal em dispositivos reais |
+| 5 · Navegação | 3 | Login, atalho, navegação e busca por teclado nos três motores. Foco restaurado após Escape | Leitor de tela real e percursos restantes |
+| 6 · Leitor | 4 | Aula extensa, retomada, destaques, vídeo opcional, índice pessoal de PDF e fórmulas sob demanda | Posição automática no PDF nativo e verificação de mídias autorizadas |
+| 7 · Questões | 2 e 6 | Anulação auditada, preservação das tentativas concluídas e opção de recuperar itens vigentes de rascunhos comuns | Curadoria histórica e definição editorial para provas de domínio alteradas |
 | 8 · Diagnóstico | 5 | Dificuldade, recência, erros e duração observada por questão | Calibração de critérios com resultados educacionais reais |
-| 9 · Edital | 5 | Arquivo da conta, versões, pesos e revisão dos vínculos | Curadoria oficial, sincronização das escolhas manuais e consulta remota além das dez versões mais recentes |
+| 9 · Edital | 5 | Arquivo paginado, versões, pesos e vínculos manuais sincronizados por curso e titular | Conferência das fontes oficiais |
 | 10 · Revisões | 2 e 6 | Preservação do agendamento, avaliações e últimas 60 revisões por item | Verificar retenção em uso prolongado. Avaliações anteriores ao novo registro não foram reconstruídas |
-| 11 · Simulados | 2 e 6 | Modo prova, retomada, comparação por conteúdo, reenvio sem XP duplo | Regras oficiais versionadas. Os pesos do aluno seguem locais |
+| 11 · Simulados | 2 e 6 | Histórico paginado com totais globais, dez versões pessoais de pesos, data e fonte HTTPS opcional | Verificação editorial de regras oficiais por concurso |
 | 12 · Domínio | 5 | Mapa por evidências, prova por assunto e devolutiva | Validação longitudinal dos limiares |
-| 13 · Competição | 6 | XP, missões, classificação e restrição de acesso | Ampliar desafios e medalhas configuráveis |
-| 14 · Agenda | 5 | Dias disponíveis, semana fixada, blocos concluídos e reagendamento | Uso prolongado e conflitos simultâneos entre dispositivos |
-| 15 · Administração | 7 | Usuários, filtros, inventário CSV, anulação, paginação e indicadores | Expandir ações coletivas, gráficos e paginação no servidor para as demais listas |
-| 16 · Importação | 7 | Fila, revalidação, relatórios, troca de arquivo e repetição corrigida | Recuperação após perda da aba. Reprocessamento permanece por arquivo completo |
-| 17 · Comércio | 7 | Cadastro por plano, matrícula e testes locais de cobrança | Credenciais de teste e verificação dos meios de pagamento e e-mails externos |
+| 13 · Competição | 6 | Meta principal e duas medalhas mensais adicionais configuráveis, restritas à administração | Aceite das regras e dos limites pedagógicos |
+| 14 · Agenda | 5 | Agenda com detecção de escrita sobre versão desatualizada, dias disponíveis e reagendamento | Validação longitudinal |
+| 15 · Administração | 7 | Paginação de usuários e auditoria no servidor, busca por ação, indicador de publicação e exportação CSV em lote entre páginas | Listas administrativas de conteúdo e questões ainda carregam o conjunto filtrado |
+| 16 · Importação | 7 | Retomada após fechamento da aba com hashes locais, relatórios, revalidação e substituição de arquivos | Seleção por linha com prévia obrigatória validada em QA. Conferir arquivos legados autorizados |
+| 17 · Comércio | 7 | Fluxos locais de pagamento e e-mail, erros do Resend sem dados pessoais, consulta de domínios HTTP 401 | Credenciais de sandbox e comprovação externa |
 | 18 · Segurança | 8 | Permissões, isolamento entre titulares, transações e auditoria | Revisão independente do histórico completo e das integrações |
-| 19 · Desempenho | 8 | Fontes locais, entrada separada, consultas em lotes e medições de cinco clientes | Reduzir custo do leitor, paginar histórico no servidor e testar carga representativa |
-| 20 · Banco e cópias | 1 e 8 | 32 migrações confirmadas nas cópias, rollback transacional e 2.971 registros preservados | Produção com 15 registros. Intervenção crítica ainda sem autorização específica |
-| 21 · QA | 9 | Chromium, Firefox e WebKit em Linux isolado, axe, integração, build e tipos | Aparelhos físicos, tecnologia assistiva, serviços externos e aceite do artefato de publicação |
+| 19 · Desempenho | 8 | Fórmulas sob demanda e 12 registros por consulta de histórico com agregados globais | Ampliar a amostra de duas contas de QA para o perfil real de demanda |
+| 20 · Banco e cópias | 1 e 8 | Cópia cifrada restaurada, ensaio até 32 migrações, 2.971 registros preservados, rollback e leituras pelas duas versões | Ativo com 15 entradas na última leitura anterior. Exige nova cópia protegida e janela autorizada |
+| 21 · QA | 9 | Testes incrementais de teclado, árvore de acessibilidade, axe, integração e regressão em navegadores | Tecnologia assistiva real, dispositivos físicos, sandbox externo e revisão do artefato final |
 | 22 · Retomada | 10 | Commits locais por incremento, testes e evidências nesta pasta | Atualizar os registros ao executar os itens externos |
 | 23 · Publicação | 10 | Procedimento de retorno e ensaios em cópia | Bloqueada até saneamento, janela autorizada e aceite final |
 

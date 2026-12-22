@@ -23,7 +23,7 @@ type Parsed = {
  duplicateAudit:{alreadyInSelected:number;inOtherOnly:number;noDiscipline:number;unpublished:number};
  preview:{line:number;label:string;status:Status;action:"create"|"update"|"link";existingId?:number;existingDisciplines?:string[]}[];
 };
-type Input = {mapping?:Record<string,string>;expectedDigest?:string;kind:ImportKind;fileName:string;base64:string;fallbackDisciplineId?:number;questionDuplicateMode?:"reject"|"link"};
+type Input = {lines?:number[];mapping?:Record<string,string>;expectedDigest?:string;kind:ImportKind;fileName:string;base64:string;fallbackDisciplineId?:number;questionDuplicateMode?:"reject"|"link"};
 const statuses = new Set(["draft","review","approved","published","inactive"]);
 
 export const MAX_SPREADSHEET_IMPORT_ROWS = 1000;
@@ -100,6 +100,10 @@ export async function prepareSpreadsheetImport(input:Input,mode:"create"|"upsert
  const sheet=readSpreadsheet(input.fileName,input.base64,input.mapping);
  const columns=Object.keys(sheet[0]?.values??{}).filter(k=>k.length<=140 && !["__proto__","prototype","constructor"].includes(k)).slice(0,100);
  if(sheet.length>MAX_SPREADSHEET_IMPORT_ROWS)throw new Error(`A planilha possui ${sheet.length} registros preenchidos. O máximo é ${MAX_SPREADSHEET_IMPORT_ROWS} por arquivo. Divida em lotes menores.`);
+ const requested=input.lines&&new Set(input.lines);
+ if(requested&&(!requested.size||requested.size!==input.lines?.length||
+   sheet.filter(entry=>requested.has(entry.line)).length!==requested.size))
+   throw Error("Confira as linhas da prévia. Use números existentes sem repetições.");
  const [ds,cs,qs]=await Promise.all([
   db.select({id:disciplines.id,name:disciplines.name,shortName:disciplines.shortName}).from(disciplines),
   db.select({id:contents.id,title:contents.title}).from(contents),
@@ -129,6 +133,7 @@ export async function prepareSpreadsheetImport(input:Input,mode:"create"|"upsert
  const inFile=new Set<string>();
  const parsed:Parsed={kind:input.kind,columns,errorMessages:[],data:[],toCreate:0,toUpdate:0,toLink:0,duplicateAudit:{alreadyInSelected:0,inOtherOnly:0,noDiscipline:0,unpublished:0},preview:[]};
  for(const entry of sheet){
+  if(requested&&!requested.has(entry.line))continue;
   const row=entry.values;
   const label=input.kind==="contents"?row.titulo:row.enunciado;
   if(!label?.trim()){parsed.errorMessages.push(`Linha ${entry.line}: campo obrigatório em branco.`);continue;}
@@ -264,8 +269,9 @@ export async function prepareSpreadsheetImport(input:Input,mode:"create"|"upsert
 
 export async function importSpreadsheet(actorUserId:number,input:Input,expectedCount:number,checkOnly:boolean,mode:"create"|"upsert"="create",expectedUpdates?:number,expectedLinks?:number) {
  const prepared=await prepareSpreadsheetImport(input,mode);
- const digest=createHash("sha256").update(JSON.stringify([input.kind,mode,prepared.data])).digest("hex");
+ const digest=createHash("sha256").update(JSON.stringify([input.kind,mode,prepared.data,...(input.lines?[input.lines]:[])])).digest("hex");
  const columns=prepared.columns;
+ if(!checkOnly&&input.lines&&!input.expectedDigest)throw Error("Valide a seleção na prévia antes de confirmar.");
  if(!checkOnly && input.expectedDigest && input.expectedDigest!==digest)throw new Error("A planilha ou os vínculos mudaram desde a prévia. Valide o arquivo novamente.");
  if(checkOnly||prepared.errorMessages.length) return {columns,digest,valid:!prepared.errorMessages.length,count:prepared.data.length,errors:prepared.errorMessages,preview:prepared.preview.slice(0,30),toCreate:prepared.toCreate,toUpdate:prepared.toUpdate,toLink:prepared.toLink,duplicateAudit:prepared.duplicateAudit,created:0,updated:0,linked:0};
  if(prepared.data.length!==expectedCount||(expectedUpdates!==undefined&&prepared.toUpdate!==expectedUpdates)||(expectedLinks!==undefined&&prepared.toLink!==expectedLinks))throw new Error("Os registros ou vínculos mudaram desde a prévia. Revise e confirme novamente.");
@@ -369,7 +375,7 @@ export async function importSpreadsheet(actorUserId:number,input:Input,expectedC
     if(!r.existingId&&r.status==="review")await tx.insert(reviewQueue).values({itemType:"question",itemId:id,status:"pending",submittedByUserId:actorUserId});
    }
   }
-  await tx.insert(adminAuditLogs).values({actorUserId,action:"IMPORTACAO_EM_LOTE",detail:`Planilha ${input.kind}: ${prepared.toCreate} novos, ${prepared.toUpdate} conteúdos atualizados, ${prepared.toLink} questões existentes reaproveitadas (${linked} novos vínculos). IDs canônicos preservados.`});
+  await tx.insert(adminAuditLogs).values({actorUserId,action:"IMPORTACAO_EM_LOTE",detail:`Planilha ${input.kind}: ${prepared.toCreate} novos, ${prepared.toUpdate} conteúdos atualizados, ${prepared.toLink} questões existentes reaproveitadas (${linked} novos vínculos). IDs canônicos preservados.${input.lines?" Linhas selecionadas "+input.lines.join(", "):""}`});
  });
  return {columns,digest,valid:true,count:prepared.data.length,errors:[],preview:prepared.preview.slice(0,30),toCreate:prepared.toCreate,toUpdate:prepared.toUpdate,toLink:prepared.toLink,duplicateAudit:prepared.duplicateAudit,created:prepared.toCreate,updated:prepared.toUpdate,linked};
 }

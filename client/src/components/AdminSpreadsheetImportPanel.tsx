@@ -21,6 +21,8 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
  const disciplineQuery=trpc.admin.disciplines.list.useQuery();
  const [file,setFile]=useState<{fileName:string;base64:string}|null>(null);
  const [error,setError]=useState("");
+ const [lineText,setLineText]=useState("");
+ const lines=lineText.trim()?lineText.split(",").map(value=>/^\d+$/.test(value.trim())?Number(value):0):undefined;
  const [confirmed,setConfirmed]=useState(false);
  const [columns,setColumns]=useState<string[]>([]);
  const [mapping,setMapping]=useState<Record<string,string>>({});
@@ -30,6 +32,10 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
  const confirm=trpc.admin.spreadsheets.confirm.useMutation({onSuccess:async data=>{
   if(!data.valid){setError(data.errors.join(" · "));preview.reset();return;}
   setConfirmed(true);
+  if(lines){
+    if(data.created||data.updated||data.linked)await onImported();
+    return;
+  }
   setQueue(rows=>rows.map(row=>row.id===active?{...row,done:true}:row));
   try{
     if(user&&crypto.subtle){
@@ -39,7 +45,7 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
   }catch{setWarning("O navegador não conseguiu guardar o comprovante neste navegador.");}
   if(data.created>0||data.updated>0||data.linked>0)await onImported();
  }});
- const clear=()=>{setColumns([]);setMapping({});setFile(null);setError("");setConfirmed(false);preview.reset();confirm.reset();};
+ const clear=()=>{setLineText("");setColumns([]);setMapping({});setFile(null);setError("");setConfirmed(false);preview.reset();confirm.reset();};
  const busy=reading||preview.isPending||confirm.isPending;
  const choose=async(entry:ImportEntry)=>{
   const selected=entry.file;
@@ -148,7 +154,12 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
       </label>)}
     </div>
    </details>}
-   <div className="mt-3 flex flex-wrap gap-3"><button type="button" onClick={template} className="ghost-button min-h-11">Baixar modelo CSV</button><button type="button" disabled={!file||busy||confirmed} onClick={()=>{if(file){setError("");preview.mutate({kind,...file,mapping,mode:kind==="contents"?mode:"create",fallbackDisciplineId:kind==="questions"?fallbackDisciplineId:undefined,questionDuplicateMode:kind==="questions"?questionDuplicateMode:"reject"});}}} className="action-button min-h-11 disabled:opacity-50"><Upload className="mr-2 inline h-4 w-4"/>Validar e visualizar</button></div>
+   {file&&<label className="mt-3 block text-sm">Linhas específicas para reprocessar (opcional)
+     <input className="filter-control mt-1" placeholder="Ex. 2, 5, 9" maxLength={9000} disabled={busy||(confirmed&&!lines)}
+       value={lineText} onChange={e=>{setLineText(e.target.value);setConfirmed(false);setError("");preview.reset();confirm.reset();}}/>
+     Use números da prévia separados por vírgulas. Em branco, o lote inclui todo o arquivo. Uma seleção parcial não marca o arquivo como concluído.
+   </label>}
+   <div className="mt-3 flex flex-wrap gap-3"><button type="button" onClick={template} className="ghost-button min-h-11">Baixar modelo CSV</button><button type="button" disabled={!file||busy||confirmed} onClick={()=>{if(file){setError("");if(lines&&(lines.length>1000||lines.some(n=>n<2||n>1048576)||new Set(lines).size!==lines.length)){setError("Confira os números das linhas e remova repetições.");return;}preview.mutate({kind,...file,lines,mapping,mode:kind==="contents"?mode:"create",fallbackDisciplineId:kind==="questions"?fallbackDisciplineId:undefined,questionDuplicateMode:kind==="questions"?questionDuplicateMode:"reject"});}}} className="action-button min-h-11 disabled:opacity-50"><Upload className="mr-2 inline h-4 w-4"/>Validar e visualizar</button></div>
    <p className="mt-3 text-xs leading-5 text-[#52666f]">Use `disciplina_ids` ou `disciplinas` (sigla/nome), e `conteudo_ids` ou `conteudos` (título exato). Questões sem aula podem usar a disciplina selecionada acima. Cada item precisa de vínculo para ser encontrado pelo aluno. Arquivos .xls antigos devem ser salvos como .xlsx.</p>
   </div>
   {(preview.isPending || confirm.isPending) && <div role="status" className="my-3">
@@ -176,9 +187,9 @@ export function AdminSpreadsheetImportPanel({onImported}:{onImported:()=>Promise
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     }}>Baixar relatório de erros</button><ul className="mt-2 max-h-60 list-inside list-disc space-y-1 overflow-y-auto text-sm text-[#895a22]">{result.errors.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
    {result.preview.length>0&&<div className="mt-4 max-h-72 overflow-y-auto rounded-xl border border-[#dfebe6]"><table className="w-full table-auto text-left text-sm"><thead className="sticky top-0 bg-[#e5f2ed]"><tr><th className="p-2">Linha</th><th className="p-2">Título ou enunciado</th><th className="p-2">Ação</th><th className="p-2">Status</th></tr></thead><tbody>{result.preview.map(row=><tr key={row.line} className="border-t border-[#edf1ee]"><td className="p-2">{row.line}</td><td className="break-words p-2">{row.label}</td><td className="p-2">{row.action==="update"?`Atualizar ID ${row.existingId}`:row.action==="link"?<span>Reutilizar ID {row.existingId}<span className="mt-1 block text-[10px] font-normal text-[#667c7b]">{row.existingDisciplines?.length?row.existingDisciplines.join(", "):"Sem disciplina identificada"}</span></span>:"Criar"}</td><td className="p-2">{row.status}</td></tr>)}</tbody></table></div>}
-   <p className="mt-2 text-xs text-[#52666f]">Exibição limitada às primeiras 30 linhas. O arquivo completo é validado na confirmação.</p>
-   {result.valid&&result.count>0&&!confirmed&&<button type="button" disabled={busy} onClick={()=>{if(file&&window.confirm(`Confirmar ${result.toUpdate} atualização(ões), ${result.toCreate} criação(ões) e reutilização de ${result.toLink} questão(ões)? As questões existentes não terão seus dados alterados.`))confirm.mutate({kind,...file,mapping,mode:kind==="contents"?mode:"create",expectedDigest:result.digest,expectedCount:result.count,expectedUpdates:result.toUpdate,expectedLinks:result.toLink,questionDuplicateMode:kind==="questions"?questionDuplicateMode:"reject",fallbackDisciplineId:kind==="questions"?fallbackDisciplineId:undefined});}} className="action-button mt-4 min-h-11 disabled:opacity-50">{confirm.isPending?"Salvando lote…":`Confirmar: ${result.toUpdate} atualizar / ${result.toCreate} criar / ${result.toLink} reaproveitar`}</button>}
-   {confirmed&&<p role="status" className="mt-4 rounded-xl bg-[#e5f2ed] p-3 text-sm font-semibold text-[#17644e]">Arquivo confirmado. Confira os vínculos e a situação de publicação antes de continuar.</p>}
+   <p className="mt-2 text-xs text-[#52666f]">Exibição limitada às primeiras 30 linhas. {lines?"Somente as linhas selecionadas serão revalidadas e importadas.":"O arquivo completo é validado na confirmação."}</p>
+   {result.valid&&result.count>0&&!confirmed&&<button type="button" disabled={busy} onClick={()=>{if(file&&window.confirm(`${lines?"Somente linhas "+lines.join(", ")+". ":""}Confirmar ${result.toUpdate} atualização(ões), ${result.toCreate} criação(ões) e reutilização de ${result.toLink} questão(ões)? As questões existentes não terão seus dados alterados.`))confirm.mutate({kind,...file,lines,mapping,mode:kind==="contents"?mode:"create",expectedDigest:result.digest,expectedCount:result.count,expectedUpdates:result.toUpdate,expectedLinks:result.toLink,questionDuplicateMode:kind==="questions"?questionDuplicateMode:"reject",fallbackDisciplineId:kind==="questions"?fallbackDisciplineId:undefined});}} className="action-button mt-4 min-h-11 disabled:opacity-50">{confirm.isPending?"Salvando lote…":`Confirmar: ${result.toUpdate} atualizar / ${result.toCreate} criar / ${result.toLink} reaproveitar`}</button>}
+   {confirmed&&<p role="status" className="mt-4 rounded-xl bg-[#e5f2ed] p-3 text-sm font-semibold text-[#17644e]">{lines?"Seleção confirmada. O arquivo permanece em análise.":"Arquivo confirmado."} Confira os vínculos e a situação de publicação antes de continuar.</p>}
   </div>}
  </section>;
 }
