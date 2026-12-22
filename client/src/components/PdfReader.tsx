@@ -1,6 +1,10 @@
-import { useContext, useRef, useState } from "react";
+import {lazy,Suspense,useCallback, useContext, useRef, useState } from "react";
 import { lookupReading, pageNote, readingKey, togglePage, visit, zoomLevels } from "@/lib/reading";
 import { ReadingScope } from "./ReadingScope";
+
+const DocumentView=lazy(()=>import("./PdfDocumentView")
+  .then(module=>({default:module.PdfDocumentView}))
+  .catch(()=>({default:()=> <p role="alert">Módulo indisponível. Use o leitor nativo ou abra em nova aba.</p>})));
 
 export function PdfReader({material,title}:{material:string;title:string}) {
   const scope = useContext(ReadingScope);
@@ -10,6 +14,11 @@ export function PdfReader({material,title}:{material:string;title:string}) {
     try {return lookupReading(key ? localStorage.getItem(key) : null);}
     catch {return lookupReading(null);}
   });
+  const [native,setNative]=useState(false);
+  const fallback=useCallback(()=>{
+    setNative(true);
+    setWarning("Não foi possível abrir no leitor automático. Use os controles de página no leitor nativo.");
+  },[]);
   const [warning,setWarning]=useState("");
   const [input,setInput]=useState(String(data.page));
   function save(next:typeof data) {
@@ -36,9 +45,12 @@ export function PdfReader({material,title}:{material:string;title:string}) {
           catch {setWarning("A tela cheia está indisponível no navegador.");}
         }}>Alternar tela cheia</button>}
     </div>
+    <button type="button" className="ghost-button self-start" onClick={()=>setNative(value=>!value)}>
+      {native?"Usar leitor automático":"Usar leitor nativo"}
+    </button>
     <details className="text-sm">
       <summary className="cursor-pointer font-bold">Marcadores ({data.marks.length}) e páginas recentes</summary>
-      <p className="my-2">Este navegador registra as páginas selecionadas pelo controle acima. Ao rolar dentro do PDF, informe a nova página para retomar depois.</p>
+      <p className="my-2">{native?"Ao rolar no leitor nativo, indique a página no controle acima para retomar depois.":"A página é salva neste navegador ao rolar a apostila."}</p>
       {Object.entries({Marcadores:data.marks,Recentes:data.recent}).map(([label,pages])=>
         <div key={label} className="flex flex-wrap items-center gap-2"><strong>{label}</strong>
           {pages.length ? pages.map(n=><button className="ghost-button" type="button" key={n} onClick={()=>open(n)}>Página {n}</button>) : "Nenhuma página"}
@@ -68,7 +80,10 @@ export function PdfReader({material,title}:{material:string;title:string}) {
       </li>)}</ol>
     </details>}
     {warning && <p role="status">{warning}</p>}
-    <iframe className="h-[65vh] w-full flex-auto rounded-lg border" title={"Apostila de " + title} src={material+"#page="+data.page+"&zoom="+data.zoom}/>
+    {native?<iframe className="h-[65vh] w-full flex-auto rounded-lg border" title={"Apostila de " + title} src={material+"#page="+data.page+"&zoom="+data.zoom}/>:
+      <Suspense fallback={<p role="status">Preparando o leitor…</p>}>
+        <DocumentView material={material} page={data.page} zoom={data.zoom} onPage={open} onError={fallback}/>
+      </Suspense>}
     <a href={material} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">Se o navegador não exibir a apostila, abrir em nova aba</a>
   </div>;
 }
