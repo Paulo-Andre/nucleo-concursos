@@ -37,3 +37,15 @@ Três testes de integração passaram, incluindo projeção de campos, autoriza�
 A auditoria pnpm encontrou alertas altos para mysql2 3.23.3 e parse5 7.3.0, além de um alerta moderado para semver 6.3.1 na árvore de desenvolvimento. A versão candidata usa mysql2 3.27.0, parse5 8.1.1 e semver 6.3.2. O lockfile inclui PDF.js 6.5.438 para leitura local. Instalação offline com lockfile congelado e scripts desativados passou. A auditoria pnpm do novo conjunto reportou zero alertas. Persistiu o aviso de compatibilidade declarada do plugin de localização JSX com Vite 7.
 
 Regressão serial após trocar o driver de banco em MySQL descartável com 339 testes aprovados em 129 arquivos e dois casos externos omitidos em 83,34 s. O teste HTTP usou PDF gerado em memória e armazenamento temporário autorizado no contêiner. Leitura anônima, leitura por aluno sem vínculo com o material e envio por aluno retornaram 403. A administração recebeu 206 com o intervalo solicitado, cache no-store e enquadramento restrito à mesma origem.
+
+## Tecnologia assistiva
+
+No Firefox com janela gráfica em Xvfb, o processo Orca foi verificado antes e depois do percurso. O ouvinte Python observou os três eventos de foco esperados via AT-SPI no barramento privado, em ordem.
+
+1. Pular para o conteúdo principal
+2. Banco de questões
+3. Pesquisar questões
+
+A primeira tentativa de percorrer recursivamente toda a árvore atingiu o limite de tempo. O teste final recebe eventos do serviço de acessibilidade. O resultado comprova exposição de foco e nome ao barramento, sem avaliação humana da pronúncia, do contexto falado ou da navegação em braille. O contêiner e a imagem auxiliar foram descartados.
+
+Para reproduzir, usar sessão Debian de QA com Xvfb, D-Bus, AT-SPI, Orca, python3-pyatspi e Firefox do Playwright. Executar o servidor de teste em 127.0.0.1 na porta 3000 e disponibilizar os dois arquivos assistive na mesma pasta do Playwright. Manter NODE_ENV=test para o cliente, DATABASE_URL local terminada em @127.0.0.1:3306/nucleo_qa e senha sintética em ROOT_INITIAL_PASSWORD. Iniciar sessão gráfica isolada com xvfb-run e dbus-run-session, habilitar acessibilidade do toolkit, iniciar Orca e executar node assistive.mjs na sessão. Conferir o processo do leitor ao encerrar.

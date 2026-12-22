@@ -23,7 +23,7 @@ A coluna de evidência reúne o que foi observado no histórico do projeto e nos
 | 2 · Inventário | 1 | Snapshot assinado, cifrado, recuperado e testado com chaves distintas | Destino externo e custódia definitiva das chaves |
 | 3 · Sistema visual | 3 | Temas, marca, foco, contraste e fontes locais | Auditoria manual de todas as variações configuráveis |
 | 4 · Painel | 4 | Foco concluído sincronizado e deduplicado por curso, inclusive em gravações concorrentes | Uso longitudinal em dispositivos reais |
-| 5 · Navegação | 3 | Login, atalho, navegação e busca por teclado nos três motores. Foco restaurado após Escape | Leitor de tela real e percursos restantes |
+| 5 · Navegação | 3 | Login, atalho, navegação e busca por teclado nos três motores. Foco restaurado após Escape | Avaliação humana da fala e percursos restantes |
 | 6 · Leitor | 4 | Aula extensa, retomada, destaques, vídeo opcional, índice pessoal de PDF e fórmulas sob demanda | Posição automática no PDF nativo e verificação de mídias autorizadas |
 | 7 · Questões | 2 e 6 | Anulação auditada, preservação das tentativas concluídas e opção de recuperar itens vigentes de rascunhos comuns | Curadoria histórica e definição editorial para provas de domínio alteradas |
 | 8 · Diagnóstico | 5 | Dificuldade, recência, erros e duração observada por questão | Calibração de critérios com resultados educacionais reais |
@@ -39,7 +39,7 @@ A coluna de evidência reúne o que foi observado no histórico do projeto e nos
 | 18 · Segurança | 8 | Permissões, isolamento entre titulares, transações e auditoria | Revisão independente do histórico completo e das integrações |
 | 19 · Desempenho | 8 | Fórmulas sob demanda e 12 registros por consulta de histórico com agregados globais | Ampliar a amostra de duas contas de QA para o perfil real de demanda |
 | 20 · Banco e cópias | 1 e 8 | Cópia cifrada restaurada, ensaio até 32 migrações, 2.971 registros preservados, rollback e leituras pelas duas versões | Ativo com 15 entradas na última leitura anterior. Exige nova cópia protegida e janela autorizada |
-| 21 · QA | 9 | Testes incrementais de teclado, árvore de acessibilidade, axe, integração e regressão em navegadores | Tecnologia assistiva real, dispositivos físicos, sandbox externo e revisão do artefato final |
+| 21 · QA | 9 | Testes incrementais de teclado, árvore de acessibilidade, axe, integração e regressão em navegadores | Orca e AT-SPI com três focos confirmados. Faltam avaliação humana, dispositivos físicos, sandbox externo e revisão do artefato final |
 | 22 · Retomada | 10 | Commits locais por incremento, testes e evidências nesta pasta | Atualizar os registros ao executar os itens externos |
 | 23 · Publicação | 10 | Procedimento de retorno e ensaios em cópia | Bloqueada até saneamento, janela autorizada e aceite final |
 
