@@ -31,3 +31,9 @@ O script scripts/measure-study-qa.mjs usou duas contas sintéticas em MySQL isol
 Os filtros e a exportação usam índices sem corpos de aula, respostas ou enunciados. A edição recebe os registros completos sob autorização administrativa. As consultas do inventário trazem até 20 questões ou 12 aulas por página, com limite de 20 IDs por chamada. Os vínculos de disciplina são consultados em lotes de mil, eliminando uma consulta por conteúdo. A visão específica de questões por conteúdo ainda requer a coleção para agrupamento e só carrega ao ser escolhida.
 
 Três testes de integração passaram, incluindo projeção de campos, autorização, anulação e pesquisa de vínculos. TypeScript e build passaram. Dois percursos Chromium em computador e celular verificaram segunda página, seleção entre páginas, filtro de anuladas e edição da aula completa.
+
+## Dependências e acesso às apostilas
+
+A auditoria pnpm encontrou alertas altos para mysql2 3.23.3 e parse5 7.3.0, além de um alerta moderado para semver 6.3.1 na árvore de desenvolvimento. A versão candidata usa mysql2 3.27.0, parse5 8.1.1 e semver 6.3.2. O lockfile inclui PDF.js 6.5.438 para leitura local. Instalação offline com lockfile congelado e scripts desativados passou. A auditoria pnpm do novo conjunto reportou zero alertas. Persistiu o aviso de compatibilidade declarada do plugin de localização JSX com Vite 7.
+
+Regressão serial após trocar o driver de banco em MySQL descartável com 339 testes aprovados em 129 arquivos e dois casos externos omitidos em 83,34 s. O teste HTTP usou PDF gerado em memória e armazenamento temporário autorizado no contêiner. Leitura anônima, leitura por aluno sem vínculo com o material e envio por aluno retornaram 403. A administração recebeu 206 com o intervalo solicitado, cache no-store e enquadramento restrito à mesma origem.
