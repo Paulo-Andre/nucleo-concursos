@@ -12,10 +12,13 @@ sync -f "$MIDIA/$NOME.gpg"
 sha256sum "$MIDIA/$NOME.gpg"
 # Após remontar e comparar o hash, usar destino novo em volume privado criptografado
 python3 scripts/protected-backup.py restore "$MIDIA/$NOME.gpg" "$PRIVADO/$NOME" "$ASSINANTE"
-bash scripts/rehearse-history.sh "$PRIVADO/$NOME"
+QA_CANDIDATE_DIST="${BUILD_QA:?}/dist" QA_CANDIDATE_MODULES="$BUILD_QA/node_modules" \
+  bash scripts/rehearse-history.sh "$PRIVADO/$NOME"
 ```
 
-O pacote contém dump, arquivos, fonte, identificador da imagem e manifesto. Preservar separadamente as imagens Docker exatas e segredos de implantação em cofre. O ensaio exige essas imagens locais. Registrar horários, checksums e responsável, restringir a retenção dos dados decifrados. Não publicar as cópias.
+Preparar BUILD_QA com a compilação e as dependências travadas do SHA em análise. Para gerar o snapshot durante a janela autorizada, reservar diretório privado vazio com umask 077. Gerar db.sql.gz com mysqldump de uma única base, sem --databases, CREATE DATABASE ou USE. Usar --single-transaction --quick --routines --triggers --events --no-tablespaces --set-gtid-purged=OFF com gravações suspensas e conferir os códigos de saída do pipeline. Arquivar os uploads em files.tar.gz e a fonte do SHA de retorno em source.tar.gz. Gravar em image o ID sha256 completo da imagem local de retorno. Dentro do diretório, gerar o manifesto com `sha256sum image db.sql.gz files.tar.gz source.tar.gz > SHA256SUMS`. Conferir o conteúdo e as permissões antes de empacotar. O backup local auxiliar do deploy tem outro formato e pode conter segredos. Mantê-lo separado.
+
+Preservar separadamente as imagens Docker exatas e segredos de implantação em cofre. O ensaio exige essas imagens locais. Registrar horários, checksums e responsável, restringir a retenção dos dados decifrados. Não publicar as cópias.
 
 ## Banco ativo, somente em janela futura autorizada
 
@@ -27,3 +30,17 @@ O pacote contém dump, arquivos, fonte, identificador da imagem e manifesto. Pre
 ## Evidência de 21/12
 
 Ensaio em tmpfs com chave GPG efêmera, assinatura e AES256. Recuperação idêntica byte a byte, rejeição de truncamento e de assinante diferente. A cópia recuperada passou pelo roteiro isolado, incluindo rollback para 15, avanço para 31 e 32, 39 CHECK TABLE, 38 tabelas de aplicação e 2.971 registros preservados. Ambas as imagens responderam à raiz e configurações em leitura. Falta a prova em mídia externa sob custódia definitiva. Nenhuma conexão ao banco ativo foi usada.
+
+## Evidência de 22/12
+
+Com mysql2 3.27.0, duas chaves efêmeras distintas e armazenamento em memória, a restauração após remover a chave privada de assinatura foi idêntica ao original. Truncamento e indicação de assinante incorreto foram recusados. A mídia externa e a custódia final ainda precisam ser verificadas.
+
+O teste ampliado compara a resposta com a linha de id 1 quando presente. Compara nome e cor nas duas versões e favicon na candidata. Exige prontidão da candidata e usa somente SELECT para as aplicações. Três execuções passaram em rede isolada com verificação de 39 tabelas antes e depois e conferência independente de hashes e datas do histórico.
+
+| Origem | Tratamento da cópia | Resultado |
+| --- | --- | --- |
+| Snapshot de 21/12 com 15 entradas | Rollback para 15, inserção transacional de 16 metadados, migração 0031 | 32 entradas, 38 tabelas de aplicação, 2.971 registros sem mudança nos campos originais |
+| Sintética com 31 e identidade de teste | Somente 0031 | 32 entradas, registro preservado e favicon nulo |
+| Sintética com 32 e favicon preenchido | Apenas conferência da base restaurada | Identidade e favicon preservados |
+
+As origens sintéticas vieram de uma base criada com as 32 migrações. Para o caso de 31, a definição da coluna e o último registro do histórico foram omitidos no arquivo SQL de teste antes da carga. Os servidores temporários foram encerrados.

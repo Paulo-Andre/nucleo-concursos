@@ -45,7 +45,7 @@ async function rehearse(){
   const migrations=readMigrationFiles(all);
   const expected=migrations.map(m=>[String(m.folderMillis),m.hash]);
   const current=await ledger(restored);
-  requireCheck(expected.length===32&&current.length===15&&same(current,expected.slice(0,15)),"Histórico de origem desconhecido");
+  requireCheck(expected.length===32&&[15,31,32].includes(current.length)&&same(current,expected.slice(0,current.length)),"Histórico de origem desconhecido");
   cpSync("/manifest","/tmp/baseline",{recursive:true});
   const journal="/tmp/baseline/meta/_journal.json";
   const data=JSON.parse(readFileSync(journal,"utf8"));
@@ -53,8 +53,9 @@ async function rehearse(){
   data.entries=data.entries.slice(0,31);
   writeFileSync(journal,JSON.stringify(data));
   const baseline={migrationsFolder:"/tmp/baseline"};
-  await migrate(drizzle(reference),baseline);
-  requireCheck(same(await ledger(reference),expected.slice(0,31)),"Referência inválida");
+  const complete=current.length===32;
+  await migrate(drizzle(reference),complete?all:baseline);
+  requireCheck(same(await ledger(reference),complete?expected:expected.slice(0,31)),"Referência inválida");
   requireCheck(await schema(restored)===await schema(reference),"DDL divergente antes da reconciliação");
   for(const query of [
     "SELECT userId FROM authSessions GROUP BY userId HAVING COUNT(*)>1",
@@ -66,8 +67,13 @@ async function rehearse(){
   for(const f of fields)columns.set(f.TABLE_NAME,[...(columns.get(f.TABLE_NAME)??[]),f.COLUMN_NAME]);
   const original=await fingerprint(restored,columns);
   requireCheck(original.tables===38,"Número de tabelas inesperado");
-  console.log("Equivalência lógica até 0030 confirmada. Origem com 15 registros.");
-  for(const rollback of [true,false]){
+  if(complete){
+    requireCheck(same(await fingerprint(restored,columns),original),"Conteúdo alterado durante a verificação");
+    console.log("Histórico completo, sem reaplicação. Tabelas:",original.tables,"Registros:",original.rows);
+    return;
+  }
+  console.log("Equivalência lógica até 0030 confirmada. Origem com",current.length,"registros.");
+  for(const rollback of current.length===15?[true,false]:[]){
     await restored.beginTransaction();
     try{
       requireCheck(same(await ledger(restored),current),"Histórico alterado");

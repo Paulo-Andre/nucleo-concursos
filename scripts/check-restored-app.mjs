@@ -18,3 +18,19 @@ if(process.env.MYSQL_SERVER_PUBLIC_KEY_FILE){
   const ready=await fetch(origin+"/api/ready");
   if(!ready.ok||(await ready.json()).status!=="ready")throw Error("Banco indisponível para o candidato");
 }
+// A aplicação pode responder HTTP 200 com padrões quando não consegue consultar o banco.
+const {createConnection}=await import("mysql2/promise");
+if(process.env.MYSQL_SERVER_PUBLIC_KEY_FILE){
+  const {readFileSync}=await import("node:fs");
+  url.searchParams.set("serverPublicKey",readFileSync(process.env.MYSQL_SERVER_PUBLIC_KEY_FILE,"utf8").replace(/\x00$/,"").trim());
+}
+const db=await createConnection(url.toString());
+try{
+  const [[row]]=await db.query("SELECT brandName,primaryColor, faviconUrl FROM platformGeneralSettings WHERE id=1");
+  const data=payload.result.data?.json??payload.result.data;
+  if(!data||!Object.hasOwn(data,"brandName")||!Object.hasOwn(data,"primaryColor"))throw Error("Resposta de configuração incompleta");
+  if(row){
+    const fields=process.env.MYSQL_SERVER_PUBLIC_KEY_FILE?["brandName","primaryColor","faviconUrl"]:["brandName","primaryColor"];
+    if(fields.some(field=>data[field]!==row[field]))throw Error("Configuração diferente do registro restaurado");
+  }
+}finally{await db.end()}
