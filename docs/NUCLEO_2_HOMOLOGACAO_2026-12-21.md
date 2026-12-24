@@ -1,6 +1,8 @@
 # Núcleo Concursos 2.0 • homologação de 21/12/2026
 
-**Decisão de publicação bloqueada.** A revisão inicial de referência foi 820df26. Consulte também a [validação complementar](NUCLEO_2_RETORNO_FINAL.md) na branch local `feat/nucleo-concursos-2`. O trabalho de desenvolvimento, as capturas e os testes usam cópias descartáveis. Nenhuma troca de serviço, alteração de dados ativos, envio remoto ou cobrança foi executada.
+**Publicação autorizada e realizada em 24/12 às 15h28.** [Registro da execução](NUCLEO_2_STATUS.md). A decisão técnica e as condições da matriz abaixo retratam o momento anterior à autorização. O histórico ativo agora contém as 32 entradas. A homologação integral permanece pendente.
+
+**Referência histórica.** A revisão inicial de referência foi 820df26. Consulte também a [validação complementar](NUCLEO_2_RETORNO_FINAL.md) na branch local `feat/nucleo-concursos-2`. O trabalho de desenvolvimento, as capturas e os testes usam cópias descartáveis. Nenhuma troca de serviço, alteração de dados ativos, envio remoto ou cobrança foi executada.
 
 ## Decisão de 24/12/2026
 

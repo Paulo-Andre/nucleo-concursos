@@ -1,6 +1,10 @@
 # Núcleo Concursos 2.0 • publicação e retorno
 
-## Decisão atual
+## Estado atual em 24/12/2026
+
+Versão 0607e49 publicada diretamente no Mini PC por autorização expressa, sem novo backup. Ver [execução, configuração local e evidências](NUCLEO_2_STATUS.md). O histórico ativo já tem 32 entradas. Não repetir a reconciliação. O roteiro a seguir documenta a primeira transição planejada e precisa considerar o compose.override.yaml local em versões futuras.
+
+## Decisão anterior à autorização
 
 Manter o serviço atual. A branch de trabalho está apenas no Mini PC. O banco instalado não passou na conferência do histórico. O serviço Render aponta para outra branch. Não iniciar o serviço de migração do Compose, rodar db:push, restaurar o dump sobre a base ativa ou mudar DNS durante a validação.
 
