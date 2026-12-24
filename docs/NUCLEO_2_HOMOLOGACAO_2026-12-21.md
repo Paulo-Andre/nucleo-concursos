@@ -2,6 +2,16 @@
 
 **Decisão de publicação bloqueada.** A revisão inicial de referência foi 820df26. Consulte também a [validação complementar](NUCLEO_2_RETORNO_FINAL.md) na branch local `feat/nucleo-concursos-2`. O trabalho de desenvolvimento, as capturas e os testes usam cópias descartáveis. Nenhuma troca de serviço, alteração de dados ativos, envio remoto ou cobrança foi executada.
 
+## Decisão de 24/12/2026
+
+**NO-GO.** A matriz registra evidência parcial nas 23 seções. Pelo critério de exigir todas as condições encerradas, 0 de 23 têm homologação integral. A seção 22 tem retomada demonstrada após a pausa e aguarda o registro dos resultados externos. O total mede aceite integral, sem indicar percentual de desenvolvimento.
+
+A [galeria](evidencias/2026-12-21/index.html) e o [relatório visual](NUCLEO_2_REDESIGN.md) documentam mudanças nas áreas pública, educacional e administrativa. As 47 capturas da rodada e os sete pares de comparação não cobrem todos os estados, painéis legados, conteúdos e equipamentos. O aceite visual completo segue aberto.
+
+A autenticação com chave pública deixou de bloquear o ensaio. A imagem de QA e a anterior leram as configurações. O SQL de transição e o Drizzle foram exercitados em cópias independentes do snapshot de 21/12. A regularização do banco ativo depende de equivalência atual, autorização e interrupção das gravações. Não houve consulta ou escrita na base ativa na retomada de 24/12. Nenhuma mídia externa apropriada estava montada e nenhum pacote GPG foi localizado na pasta local de backups. Uma cópia fora do servidor permanece sem comprovação.
+
+Ver [integrações e testes](NUCLEO_2_RETORNO_FINAL.md), [recuperação](RECUPERACAO_PROTEGIDA_2.md) e [procedimento automatizado](NUCLEO_2_PUBLICACAO.md).
+
 ## Atualização de 22/12/2026
 
 A entrega permanece bloqueada. As tabelas de resultados de 21/12 abaixo são a referência histórica. A [regressão incremental](NUCLEO_2_RETORNO_FINAL.md) registrou 339 testes aprovados e dois externos omitidos após atualizar as dependências. A rodada específica do ajuste de autenticação passou no teste de chave pública, TypeScript, build e migração de uma base vazia. O erro de primeira conexão com mysql2 3.27.0 foi corrigido em be3e719. O passo comum de CI de fd3898a foi validado localmente nos quatro arquivos de fluxo.
@@ -41,13 +51,13 @@ A coluna de evidência reúne o que foi observado no histórico do projeto e nos
 | 14 · Agenda | 5 | Agenda com detecção de escrita sobre versão desatualizada, dias disponíveis e reagendamento | Validação longitudinal |
 | 15 · Administração | 7 | Paginação de usuários e auditoria no servidor, busca por ação, indicador de publicação e exportação CSV em lote entre páginas | Detalhes em lotes validados com 2.100 registros de cada tipo. Conferir acervo real autorizado |
 | 16 · Importação | 7 | Retomada após fechamento da aba com hashes locais, relatórios, revalidação e substituição de arquivos | Seleção por linha com prévia obrigatória validada em QA. Conferir arquivos legados autorizados |
-| 17 · Comércio | 7 | Fluxos locais de pagamento e e-mail, erros do Resend sem dados pessoais, consulta de domínios HTTP 401 | Credenciais de sandbox e comprovação externa |
+| 17 · Comércio | 7 | Fluxos locais de pagamento e e-mail, erros do Resend sem dados pessoais, consulta de domínios HTTP 401 | Validar conta sandbox, assinatura no endpoint de homologação, meios habilitados e domínio verificado de teste no Resend |
 | 18 · Segurança | 8 | Permissões, isolamento entre titulares, transações e auditoria | Revisão independente do histórico completo e das integrações |
 | 19 · Desempenho | 8 | Fórmulas sob demanda e 12 registros por consulta de histórico com agregados globais | Ampliar a amostra de duas contas de QA para o perfil real de demanda |
 | 20 · Banco e cópias | 1 e 8 | Cópia cifrada restaurada, ensaio até 32 migrações, 2.971 registros preservados, rollback e leituras pelas duas versões | Ensaios com 15, 31 e 32 aprovados. Ativo com 15 na última leitura. Exige TLS ou chave pública confiável, nova cópia externa e janela autorizada |
 | 21 · QA | 9 | Testes incrementais de teclado, árvore de acessibilidade, axe, integração e regressão em navegadores | Orca e AT-SPI com três focos confirmados. Faltam avaliação humana, dispositivos físicos, sandbox externo e revisão do artefato final |
 | 22 · Retomada | 10 | Commits locais por incremento, testes e evidências nesta pasta | Atualizar os registros ao executar os itens externos |
-| 23 · Publicação | 10 | Procedimento de retorno e ensaios em cópia | Bloqueada até saneamento, janela autorizada e aceite final |
+| 23 · Publicação | 10 | Automação em duas etapas, duas restaurações e cinco cenários de troca com adaptadores locais | Bloqueada até saneamento, janela autorizada e aceite final |
 
 ## Recuperação e próxima liberação
 

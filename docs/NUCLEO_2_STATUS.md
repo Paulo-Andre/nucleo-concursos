@@ -132,3 +132,9 @@ A jornada de recuperação do edital e a abertura do inventário passaram nos tr
 ### Ponto de retomada • 820df26
 
 Código de referência da rodada de 21/12. Testes, build, galeria, matriz, desempenho e condições de publicação em [NUCLEO_2_HOMOLOGACAO_2026-12-21.md](NUCLEO_2_HOMOLOGACAO_2026-12-21.md). As duas telas ajustadas passaram nos três perfis. As alterações seguintes nesta rodada são documentais. O comando de conferência de implantação recusou a divergência 15/32. Nenhuma autorização de intervenção crítica foi presumida. O ambiente de teste é descartável e os backups privados ficam fora dos arquivos versionados.
+
+## Retomada de 24/12/2026
+
+Branch feat/nucleo-concursos-2. SQL restrito em 6a2d97c, verificações externas em 79fb118, automação e instruções em 25e3c4a. O log recuperado após a pausa confirma as duas versões em leitura e 2.971 registros preservados. Dois testes de captura passaram. Em MySQL 8.4 descartável, duas capturas idênticas, mudança detectada após nova linha sintética, leitura UTF-8 e chave confirmadas. A montagem Compose foi conferida como somente leitura. Os testes de troca rejeitaram também HTTP 200 com configuração divergente. Os contêineres de ensaio foram encerrados.
+
+Preservados fora do Git os arquivos locais .dockerignore, Dockerfile, compose.yaml, conteudos_nucleo.txt e data/. A configuração .env continua privada. Não enviar esses arquivos. Consultar a [decisão e matriz](NUCLEO_2_HOMOLOGACAO_2026-12-21.md) e o [procedimento](NUCLEO_2_PUBLICACAO.md) antes de qualquer intervenção. O próximo passo depende de credenciais de QA, comprovação da mídia, aceites e autorização da janela.
