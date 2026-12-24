@@ -16,3 +16,23 @@ describe("biblioteca persistida do aluno", () => {
     expect(filterPublishedStudyContents(contents, { search: "", discipline: "Português", contentId: "6", status: "all" })).toEqual([]);
   });
 });
+
+import { lessonHeading, lessonStage, lessonSummary } from "./publishedStudyContents";
+it("distingue duas conclusões de quatro aberturas sem declarar os 328 conteúdos estudados",()=>{
+  const lessons=Array.from({length:328},(_,i)=>({id:i+1,progress:i<2?{status:"completed"}:i<6?{status:"started"}:null}));
+  expect(lessonSummary(lessons)).toMatchObject({total:328,completed:2,opened:4,untouched:322,allDone:false});
+  expect(lessonSummary([]).allDone).toBe(false);
+  expect(lessonSummary(lessons.slice(0,2)).allDone).toBe(true);
+  expect(lessonStage(lessons[3],0.35)).toBe("started");
+  expect(lessonStage(lessons[3],1)).toBe("studied");
+  expect(lessonStage(lessons[0],0)).toBe("completed");
+});
+it("separa cabeçalhos repetidos sem apagar assuntos ou referências legais",()=>{
+  expect(lessonHeading("PCMG Português - Aula 01 - Parte 02 - AULA 01 - INTERPRETAÇÃO")).toEqual({context:"PCMG Português · Aula 01 · Parte 02",subject:"INTERPRETAÇÃO"});
+  expect(lessonHeading("RLM 2.14 · 13 — Problemas de cronologia").subject).toBe("Problemas de cronologia");
+  expect(lessonHeading("Art. 5º - Direitos - garantias").subject).toBe("Art. 5º - Direitos - garantias");
+  expect(lessonHeading("Módulo 3 — Aula 1 — Aula 2 — Juros").context).toContain("Aula 2");
+});
+it("combina termos sem acentos entre disciplina e assunto",()=>{
+ expect(filterPublishedStudyContents(contents,{search:"portugues nominal",discipline:"all",status:"all",contentId:"all"}).map(i=>i.id)).toEqual([7]);
+});

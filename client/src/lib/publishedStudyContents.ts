@@ -22,7 +22,7 @@ export function filterPublishedStudyContents<T extends PublishedStudyContent>(
   filters: PublishedContentFilter,
   legacyCompletedIds: Set<number> = new Set(),
 ): T[] {
-  const needle = normalizeStudySearch(filters.search);
+  const terms = normalizeStudySearch(filters.search).split(/\s+/);
   return contents.filter(content => {
     const completed = content.progress?.status === "completed" || legacyCompletedIds.has(content.id);
     const started = content.progress?.status === "started" && !completed;
@@ -31,7 +31,34 @@ export function filterPublishedStudyContents<T extends PublishedStudyContent>(
     if (filters.status === "completed" && !completed) return false;
     if (filters.status === "in-progress" && !started) return false;
     if (filters.status === "not-started" && (completed || started)) return false;
-    return !needle || [content.title, content.disciplineName, content.cardText, content.description, content.objective]
-      .some(value => normalizeStudySearch(value ?? "").includes(needle));
+    const text = normalizeStudySearch([content.title, content.disciplineName, content.cardText, content.description, content.objective].join(" "));
+    return terms.every(term=>text.includes(term));
   });
+}
+
+type TrackedLesson = {id:number; progress?:{status:string}|null; readingPeak?:number};
+
+export function lessonStage(item:TrackedLesson, peak = item.readingPeak ?? 0) {
+  if(item.progress?.status==="completed") return "completed";
+  if(peak>=.8) return "studied";
+  if(peak>0) return "started";
+  return item.progress ? "opened" : "untouched";
+}
+export const stageLabels = {untouched:"Não aberta",opened:"Aberta",started:"Iniciada",studied:"Estudada",completed:"Concluída"};
+export function lessonSummary(items:TrackedLesson[]) {
+  const counts={untouched:0,opened:0,started:0,studied:0,completed:0};
+  for(const item of items) counts[lessonStage(item)]++;
+  return {...counts,total:items.length,allDone:items.length>0 && counts.completed===items.length};
+}
+
+// Mantém o título original no cadastro e no índice de busca.
+export function lessonHeading(title:string) {
+  const parts=title.trim().split(/\s+[-–—]\s+/);
+  const segment=/^(?:m[oó]dulo|aula|parte|cap[ií]tulo|unidade)\s+\d+(?:\.\d+)*$/i;
+  const first=parts.findIndex(s=>segment.test(s));
+  let end=first;
+  if(first>=0) while(end<parts.length-1 && segment.test(parts[end])) end++;
+  else end=/^[A-ZÀ-Ü]{2,10}\s+\d+(?:\.\d+)*(?:\s*·\s*\d+)?$/u.test(parts[0])&&parts.length>1?1:0;
+  const context=parts.slice(0,end).filter((s,i,a)=>a.findIndex(v=>v.toLowerCase()===s.toLowerCase())===i).join(" · ");
+  return {context,subject:context?parts.slice(end).join(" – "):title};
 }

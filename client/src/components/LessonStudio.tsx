@@ -1,3 +1,4 @@
+import {LessonTitle} from "./LessonSummary";
 import {memo,useEffect,useLayoutEffect,useRef,useState,type ReactNode,type CSSProperties} from "react";
 import { BookOpen,Bookmark,ChevronLeft,ChevronRight,Highlighter,Maximize2,Minimize2,NotebookPen,Paperclip,Settings2,X } from "lucide-react";
 import {anchor,parsePosition,readingProgress,type Mark,type Position} from "@/lib/lessonPosition";
@@ -126,13 +127,13 @@ export function LessonStudio({content,storageKey,notes,previous,next,close,compl
  return <dialog ref={dialog} className="nc-reader" aria-labelledby="reader-title" data-focus={focus} data-paper={paper}
      onCancel={e=>{e.preventDefault();if(menu)setMenu("");else if(focus)setFocus(false);else move(close);}}>
    <header>
-     <div><p className="nc-caption">{content.disciplineName}</p><h2 tabIndex={0} id="reader-title">{content.title}</h2></div>
+     <div><p className="nc-caption">{content.disciplineName}</p><h2 tabIndex={0} id="reader-title"><LessonTitle title={content.title}/></h2></div>
      <button aria-label="Modo de concentração" title="Modo de concentração" aria-pressed={focus} onClick={()=>{setFocus(!focus);setMenu("");}}>{focus?<Minimize2/>:<Maximize2/>}</button>
      <button aria-label="Fechar aula" onClick={()=>move(close)}><X/></button>
    </header>
    <progress value={position.progress} max={1} aria-label="Posição de leitura" />
    {!focus&&<nav aria-label="Ferramentas da aula">
-     {tools.map(({name,icon:Icon})=><button key={name} onClick={()=>switchMenu(name)} aria-expanded={menu===name}><Icon size={17}/>{name}</button>)}
+     {tools.map(({name,icon:Icon})=><button key={name} onClick={()=>switchMenu(name)} aria-expanded={menu===name}><Icon size={17}/>{name}{name==="Materiais"&&<small aria-hidden="true"> · {[safeLessonResourceUrl(content.videoUrl)&&"Vídeo",safeLessonResourceUrl(content.materialUrl)&&"PDF"].filter(Boolean).join(" + ")}</small>}</button>)}
      <button aria-label="Destacar seleção" disabled={!selection} onMouseDown={e=>e.preventDefault()} onClick={()=>{
        if(!selection)return;
        if(selected.length>=100){setFeedback("Limite de 100 destaques por aula.");return;}

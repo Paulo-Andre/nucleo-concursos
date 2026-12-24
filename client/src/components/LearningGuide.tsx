@@ -66,7 +66,7 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, co
       topic={next?{title:next.subject,reason:next.discipline+" · "+next.reason,run:()=>practice(next.key)}:undefined}/>}
     <section className="shell-card nc-insights mb-6 space-y-5 p-5 sm:p-7" aria-label="Orientação de estudo">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="eyebrow">Núcleo Intelligence</p>
+      <div><p className="eyebrow">Desempenho no curso</p>
         <h2 className="font-display mt-1 text-xl font-bold">{expanded ? "Mapa de domínio" : "Ritmo e metas"}</h2>
       </div>
       <label className="text-sm font-medium">{remaining === null ? "Data da prova" : remaining < 0 ? "Prova encerrada" : !remaining ? "Prova hoje" : remaining + " dias até a prova"}
@@ -75,13 +75,13 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, co
     </div>
     <div className="grid gap-5 text-sm sm:grid-cols-2 xl:grid-cols-4">
       <div><label>Meta diária <select className="ml-2 rounded-lg border bg-card p-1" value={goal} onChange={e=>setGoal(e.target.value)}>{[5,10,20,30,50].map(n=><option key={n}>{n}</option>)}</select></label>
-        <progress className="mt-2 block h-2 w-full accent-emerald-600" aria-label="Questões de hoje" value={Math.min(stats.count, Number(goal))} max={goal}/>
-        <p className="mt-1">{stats.count} {stats.count === 1 ? "questão" : "questões distintas"} {stats.count >= Number(goal) ? "· Meta alcançada" : ""}</p>
+        {expanded&&<progress className="mt-2 block h-2 w-full accent-emerald-600" aria-label="Questões de hoje" value={Math.min(stats.count, Number(goal))} max={goal}/>}
+        {expanded&&<p className="mt-1">{stats.count} {stats.count === 1 ? "questão" : "questões distintas"} {stats.count >= Number(goal) ? "· Meta alcançada" : ""}</p>}
       </div>
       <div><p>Acertos em 7 e 30 dias</p><strong className="mt-2 block">{stats.week} / {stats.month}</strong></div>
       <div><p>Tempo em simulados da conta</p><strong className="mt-2 block">{elapsed < 60 ? elapsed + "s" : Math.floor(elapsed / 3600) + "h " + Math.floor(elapsed / 60) % 60 + "min"}</strong><p>Foco concluído hoje · {focus.minutes} min{focus.failed?" · sincronização pendente":""}</p></div>
       <div><p>Posição geral</p><strong>{ranking ? ranking + "º" : "Sem classificação"}</strong>
-        <button type="button" className="ml-2 min-h-11 text-primary underline" onClick={review}>{due} {due===1 ? "revisão" : "revisões"} para hoje</button>
+        {expanded&&<button type="button" className="ml-2 min-h-11 text-primary underline" onClick={review}>{due} {due===1 ? "revisão" : "revisões"} para hoje</button>}
       </div>
     </div>
     <details className="rounded-xl border p-3 text-sm">
