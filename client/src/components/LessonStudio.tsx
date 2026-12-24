@@ -1,3 +1,5 @@
+import {useReaderSync} from "@/lib/useReaderSync";
+import {useStudyPreference} from "@/lib/useStudyPreference";
 import {LessonTitle} from "./LessonSummary";
 import {memo,useEffect,useLayoutEffect,useRef,useState,type ReactNode,type CSSProperties} from "react";
 import { BookOpen,Bookmark,ChevronLeft,ChevronRight,Highlighter,Maximize2,Minimize2,NotebookPen,Paperclip,Settings2,X } from "lucide-react";
@@ -7,7 +9,7 @@ import {RichContentBody} from "./RichContentBody";
 
 const LessonText=memo(RichContentBody);
 type Props={
-  storageKey:string;
+  storageKey:string;scope:string;courseId:string;
   content:LessonResourceData & {objective?:string|null;body?:string|null;description?:string|null;disciplineName:string};
   notes:ReactNode;
   previous?:()=>void;next?:()=>void;close:()=>void;complete:()=>void;
@@ -26,7 +28,7 @@ function rangeAt(container:HTMLElement,mark:Mark){
  }
  return null;
 }
-export function LessonStudio({content,storageKey,notes,previous,next,close,complete,completeLabel,completed,saving,practice,count}:Props){
+export function LessonStudio({scope,courseId,content,storageKey,notes,previous,next,close,complete,completeLabel,completed,saving,practice,count}:Props){
  const dialog=useRef<HTMLDialogElement>(null);
  const article=useRef<HTMLDivElement>(null);
  const body=useRef<HTMLDivElement>(null);
@@ -36,14 +38,26 @@ export function LessonStudio({content,storageKey,notes,previous,next,close,compl
  const [feedback,setFeedback]=useState("");
  const [outline,setOutline]=useState<HTMLElement[]>([]);
  const [selection,setSelection]=useState<Mark|null>(null);
- const [size,setSize]=useState(()=>Number(stored("nc-reader-size"))||18);
- const [leading,setLeading]=useState(()=>Number(stored("nc-reader-leading"))||1.8);
- const [paper,setPaper]=useState(()=>stored("nc-reader-paper")==="yes");
+ const [style,saveStyle]=useStudyPreference(scope,courseId,"readerStyle");
+ const fallback={size:Number(stored("nc-reader-size"))||18,leading:Number(stored("nc-reader-leading"))||1.8,paper:stored("nc-reader-paper")==="yes"};
+ const {size,leading,paper}=(()=>{
+   try{return style?JSON.parse(style) as typeof fallback:fallback;}catch{return fallback;}
+ })();
+ const setSize=(size:number)=>saveStyle(JSON.stringify({size,leading,paper}));
+ const setLeading=(leading:number)=>saveStyle(JSON.stringify({size,leading,paper}));
+ const setPaper=(paper:boolean)=>saveStyle(JSON.stringify({size,leading,paper}));
  const [media,setMedia]=useState(false);
  const hasMedia=!!(safeLessonResourceUrl(content.videoUrl)||safeLessonResourceUrl(content.materialUrl));
  const selected=position.marks;
  const last=useRef(position);
+ const syncPosition=useReaderSync(storageKey,"text",raw=>{
+   last.current=parsePosition(raw,body.current?.textContent??"");
+   setPosition(last.current);
+   go(last.current.progress);
+ });
  function save(value:Position) {
+   value={...value,peak:Math.max(value.progress,last.current.peak??0)};
+   syncPosition.current(JSON.stringify(value));
    last.current=value;
    setPosition(value);
    try {localStorage.setItem(storageKey,JSON.stringify(value));}

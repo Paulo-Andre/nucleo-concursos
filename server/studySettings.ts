@@ -1,22 +1,25 @@
 import {scoreVersions} from "../shared/scoreVersions";
 import {TRPCError} from "@trpc/server";
 import {readStudyWeek} from "../shared/studyWeek";
-import {createHash} from "node:crypto";
+import {settingKey} from "./settingKey";
+export {settingKey};
 import {and,eq,inArray} from "drizzle-orm";
 import {z} from "zod";
 import {studyNotes} from "../drizzle/schema";
 import {assertStudyCourseAccess,getDb} from "./db";
 
-const fields=["goal","minutes","dailyMinutes","exam","favorites","weekdays","week","links","focus","scores"] as const;
+const fields=["goal","minutes","dailyMinutes","exam","favorites","weekdays","week","links","focus","scores","readerStyle"] as const;
 type Field=typeof fields[number];
-export const settingKey=(courseId:string,field:string)=>
-  "prefs:"+createHash("sha256").update(JSON.stringify([courseId,field])).digest("hex");
 const links=z.array(z.tuple([z.string().regex(/^[^|]+[|][^|]+$/),z.number().int().min(0).max(2147483647)]));
 const sessions=z.array(z.object({minutes:z.union([z.literal(15),z.literal(25),z.literal(40),z.literal(60)]),at:z.number().int().positive()}).strict()).max(100);
 function matches(schema:z.ZodType,value:string){
   try{return Buffer.byteLength(value)<=60000&&schema.safeParse(JSON.parse(value)).success;}catch{return false;}
 }
 const valid:Record<Field,(value:string)=>boolean>={
+  readerStyle:value=>matches(z.object({
+    size:z.number().refine(n=>[16,18,20,22,24,28].includes(n)),
+    leading:z.number().refine(n=>[1.5,1.8,2,2.3].includes(n)),paper:z.boolean(),
+  }).strict(),value),
   scores:value=>matches(scoreVersions,value),
   links:value=>matches(links,value),
   focus:value=>matches(sessions,value),

@@ -8,7 +8,7 @@ export function ExamSheet({ attempt, change:commit, finish, cancel, saving }: {
   cancel: () => void; saving: boolean;
 }) {
   const [time, setTime] = useState(Date.now);
-  const [crossed, setCrossed] = useState<string[]>([]);
+  const crossed=attempt.crossed??[];
   useEffect(() => {
     const timer = setInterval(() => setTime(Date.now()),1000);
     return () => clearInterval(timer);
@@ -44,10 +44,11 @@ export function ExamSheet({ attempt, change:commit, finish, cancel, saving }: {
   return <section className="shell-card space-y-6 p-5 sm:p-8">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="font-display text-xl font-bold">{attempt.mastery?"Prova de domínio":"Modo prova"}</h2>
-      <span role="timer" className="font-mono">{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span>
+      <span role="timer" className="font-mono">{String(Math.floor(elapsed/3600)).padStart(2,"0")}:{String(Math.floor(elapsed/60)%60).padStart(2,"0")}:{String(elapsed%60).padStart(2,"0")}</span>
       <button type="button" disabled={saving} className="ghost-button" onClick={cancel}>Abandonar</button>
     </div>
     <p className="text-sm">Questão {index+1} de {questions.length} · {answered} respondidas · {marks.length} marcadas</p>
+    <progress className="w-full accent-primary" aria-label="Questões respondidas" max={questions.length} value={answered}/>
     <fieldset disabled={saving} className="min-w-0 space-y-4">
       <legend className="mb-2 text-sm font-semibold">{current.discipline} · {attempt.mastery?current.subject+" · ":""}{current.source}</legend>
       <QuestionStatement statement={current.statement} passage={current.passage} questionType={current.questionType}/>
@@ -62,12 +63,20 @@ export function ExamSheet({ attempt, change:commit, finish, cancel, saving }: {
             {typeof option === "string" ? String.fromCharCode(i+65) + ". " + option : option ? "Certo" : "Errado"}
           </button>
           <button type="button" disabled={selected} aria-pressed={disabled} className="ghost-button disabled:opacity-50"
-            onClick={()=>setCrossed(disabled ? crossed.filter(x=>x!==key) : [...crossed,key])}>{disabled ? "Restaurar" : "Riscar"}</button>
+            onClick={()=>change({...attempt,crossed:disabled ? crossed.filter(x=>x!==key) : [...crossed,key]})}>{disabled ? "Restaurar" : "Riscar"}</button>
         </div>;
       })}
       <button type="button" aria-pressed={marked} className="ghost-button" onClick={()=>change({...attempt,marks:marked ? marks.filter(id=>id!==current.id) : [...marks,current.id]})}>
         {marked ? "Desmarcar revisão" : "Marcar para revisão"}
       </button>
+      <div className="flex flex-wrap gap-2">
+        {["Próxima sem resposta","Próxima marcada"].map((label,mode)=>{
+          const next=questions.map((_,i)=>(index+i+1)%questions.length).find(i=>i!==index&&
+            (mode?marks.includes(questions[i].id):!Object.hasOwn(answers,questions[i].id)));
+          return next===undefined?null:<button type="button" key={label} className="ghost-button"
+            onClick={()=>change({...attempt,index:next})}>{label}</button>;
+        })}
+      </div>
       <nav aria-label="Folha de respostas" className="flex flex-wrap gap-2">
         {questions.map((q,i)=><button type="button" key={q.id} aria-current={i===index ? "step" : undefined}
           className={"min-h-11 min-w-11 rounded-lg border p-2 " + (index===i ? "border-primary font-bold" : "")}

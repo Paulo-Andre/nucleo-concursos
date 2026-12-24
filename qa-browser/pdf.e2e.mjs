@@ -41,6 +41,7 @@ test("índice pessoal de apostila preserva o texto ao fechar e reabrir",async({p
   }
   if(info.project.name.endsWith("-mobile"))await button("Abrir navegação").click();
   await button("Biblioteca").click();
+  await page.getByLabel("Pesquisar conteúdo").fill("LP-01");
   await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
   await button("Materiais").click();
   await button("Ler nesta página").click();

@@ -54,6 +54,7 @@ test("aula extensa com tabela, sumário e notas após filtro vazio",async({page}
   await page.getByLabel("Pesquisar conteúdo").fill("inexistente-aula-qa-126");
   await expect(page.getByText("Nenhuma aula encontrada")).toBeVisible();
   await button("Mostrar todas as aulas").click();
+  await page.getByLabel("Pesquisar conteúdo").fill("LP-01");
   await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
   await expect(page.locator(".lesson-article table")).toHaveCount(32,{timeout:15000});
   await expect(page.locator(".reader-scroll")).toBeVisible();
@@ -75,6 +76,7 @@ test("aula extensa com tabela, sumário e notas após filtro vazio",async({page}
   await expect(page.getByText(/caracteres · Salvo/)).toBeVisible({timeout:15000});
   const before=await page.locator(".reader-scroll").evaluate(el=>el.scrollTop);
   await button("Fechar aula").click();
+  await page.getByLabel("Pesquisar conteúdo").fill("LP-01");
   await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
   await expect(page.locator(".lesson-article table")).toHaveCount(32,{timeout:15000});
   await expect(page.getByRole("heading",{name:"Capítulo 22",exact:true})).toBeInViewport({timeout:15000});

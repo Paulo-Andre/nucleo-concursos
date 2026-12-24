@@ -98,6 +98,7 @@ test("continuidade da conta e telas adaptativas",async({page},info)=>{
   await choice.selectOption("");
   await expect(topic).toContainText("1 aula · 1 questão");
   await nav("Biblioteca");
+  await page.getByLabel("Pesquisar conteúdo").fill("LP-01");
   await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
   await expect(page.locator(".lesson-article")).toBeVisible();
   await capture("aula");

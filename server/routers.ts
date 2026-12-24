@@ -1,3 +1,4 @@
+import {readerInput,getReading,saveReading} from "./reader";
 import {addEdition,listEditions} from "./editionArchive";
 import {loadPreferences,preferenceInput,setPreference} from "./studySettings";
 import { safeIcon } from "../shared/brand";
@@ -432,6 +433,13 @@ export const appRouter = router({
       add:contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema,source:z.string().trim().max(2048),text:z.string().trim().min(1).max(60000)}))
         .mutation(({ctx,input})=>addEdition(ctx.user.id,input,ctx.user.role==="admin")),
     }),
+    reading: router({
+      get: contestEnrollmentRequiredProcedure.input(readerInput.extend({courseId:courseIdSchema}))
+        .query(({ctx,input})=>getReading(ctx.user.id,input,ctx.user.role==="admin")),
+      save: contestEnrollmentRequiredProcedure.input(readerInput.extend({
+        courseId:courseIdSchema,value:z.string().max(60000),expected:z.string().max(60000).nullable(),
+      })).mutation(({ctx,input})=>saveReading(ctx.user.id,input,ctx.user.role==="admin")),
+    }),
     preferences: router({
       list: contestEnrollmentRequiredProcedure.input(z.object({courseId:courseIdSchema}))
         .query(({ctx,input})=>loadPreferences(ctx.user.id,input.courseId,ctx.user.role==="admin")),
@@ -723,6 +731,8 @@ export const appRouter = router({
         .mutation(({input,ctx})=>importSpreadsheet(ctx.user.id,input,input.expectedCount,false,input.mode,input.expectedUpdates,input.expectedLinks)),
     }),
     questions: router({
+      audit:adminProcedure.input(z.object({offset:z.number().int().min(0).max(10000000)}))
+        .query(({input})=>import("./questionAudit").then(m=>m.questionAudit(input.offset))),
       inventory:adminProcedure.input(z.object({search:z.string().trim().max(200).optional(),status:knowledgeStatusSchema.optional()})).query(({input})=>questionInventory(input)),
       list: adminProcedure.input(z.object({ ids:z.array(entityIdSchema).min(1).max(20).optional(), search: z.string().trim().max(200).optional(), status: knowledgeStatusSchema.optional(), contentId: entityIdSchema.optional() })).query(({ input }) => listManagedQuestions(input)),
       annul: adminProcedure.input(z.object({id:entityIdSchema,reason:z.string().trim().min(8).max(1000)}))

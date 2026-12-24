@@ -1,3 +1,4 @@
+import {useReaderSync} from "@/lib/useReaderSync";
 import {lazy,Suspense,useCallback, useContext, useRef, useState } from "react";
 import { lookupReading, pageNote, readingKey, togglePage, visit, zoomLevels } from "@/lib/reading";
 import { ReadingScope } from "./ReadingScope";
@@ -21,7 +22,12 @@ export function PdfReader({material,title}:{material:string;title:string}) {
   },[]);
   const [warning,setWarning]=useState("");
   const [input,setInput]=useState(String(data.page));
+  const sync=useReaderSync(key,"pdf-"+key?.split(":").pop(),raw=>{
+    const saved=lookupReading(raw);
+    setData(saved);setInput(String(saved.page));
+  });
   function save(next:typeof data) {
+    sync.current(JSON.stringify(next));
     setData(next);
     setInput(String(next.page));
     if (!key) return;

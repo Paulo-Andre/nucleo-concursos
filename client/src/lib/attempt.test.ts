@@ -44,3 +44,7 @@ it("recupera apenas referências vigentes, mantendo tempo, resposta e marcação
   expect(recoverAvailableAttempt(raw,[{...bank[0],options:["Outro"]}])).toBeNull();
   expect(recoverAvailableAttempt(serializeAttempt({...attempt,mastery:true}),[bank[0]])).toBeNull();
 });
+it("restaura riscos únicos apenas nas alternativas disponíveis e não respondidas",()=>{
+  const raw=serializeAttempt({...attempt,crossed:["central-1:0","central-1:0","central-1:1","central-2:1","central-3:0","central-2:9"]});
+  expect(restoreAttempt(raw,bank)?.crossed).toEqual(["central-1:0"]);
+});

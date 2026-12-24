@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "./trpc";
 
-type Field = "goal" | "exam" | "minutes" | "dailyMinutes" | "favorites" | "weekdays" | "week" | "links" | "scores";
+type Field = "readerStyle" | "goal" | "exam" | "minutes" | "dailyMinutes" | "favorites" | "weekdays" | "week" | "links" | "scores";
 
 // A chave local continua disponível inclusive para contas que já usavam o painel.
 export function useStudyPreference(scope:string,courseId:string,field:Field,fallback=""){

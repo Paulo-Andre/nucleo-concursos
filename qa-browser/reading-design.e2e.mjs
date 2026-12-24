@@ -5,7 +5,8 @@ test("leitor, destaques, navegação e retomada",async({page},info)=>{
   const open=async()=>{
     if(info.project.name.endsWith("-mobile"))await button("Abrir navegação").click();
     await button("Biblioteca").click();
-    await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
+    await page.getByLabel("Pesquisar conteúdo").fill("LP-01");
+  await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
     await expect(button("Fechar aula")).toBeVisible();
   };
   await page.goto("/");
@@ -36,6 +37,7 @@ test("leitor, destaques, navegação e retomada",async({page},info)=>{
   await page.getByRole("button",{name:/Marcar posição/}).click();
   await page.keyboard.press("Escape");
   await button("Fechar aula").click();
+  await page.getByLabel("Pesquisar conteúdo").fill("LP-01");
   await page.getByRole("button",{name:/Abrir aula LP-01/}).first().click();
   await expect(page.locator("dialog progress")).toHaveJSProperty("value",1);
   await button("Marcadores").click();

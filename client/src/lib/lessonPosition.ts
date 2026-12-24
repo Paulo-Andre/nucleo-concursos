@@ -1,5 +1,5 @@
 export type Mark={start:number;end:number;hash:number};
-export type Position={progress:number;marks:Mark[];bookmarks:number[]};
+export type Position={progress:number;peak?:number;marks:Mark[];bookmarks:number[]};
 const valid=(n:number)=>Number.isFinite(n)&&n>=0&&n<=1;
 
 export function readingProgress(top:number,height:number,total:number){
@@ -17,7 +17,7 @@ export function parsePosition(raw:string|null,text?:string):Position{
   try {
     const v=JSON.parse(raw??"null");
     if(valid(v?.progress))return {
-      progress:v.progress,
+      progress:v.progress,peak:valid(v.peak)?Math.max(v.progress,v.peak):v.progress,
       marks:Array.isArray(v.marks)?v.marks.filter((m:Mark)=>m && Number.isInteger(m.hash) &&
         (text===undefined||anchor(text,m.start,m.end)?.hash===m.hash)).slice(0,100):[],
       bookmarks:Array.isArray(v.bookmarks)?v.bookmarks.filter(valid).slice(0,50):[],

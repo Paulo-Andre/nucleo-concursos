@@ -1,3 +1,4 @@
+import {settingKey} from "./settingKey";
 import {mysqlUrl} from "./mysqlConfig";
 import {createHash} from "node:crypto";
 import {reviewHistory, type ReviewEvent} from "../shared/spacedRepetition";
@@ -1272,7 +1273,18 @@ export async function getStudyCourseProgress(userId: number, courseId: string, i
     const current = latestOpenedByContentId.get(row.contentId);
     if (!current || row.lastOpenedAt > current) latestOpenedByContentId.set(row.contentId, row.lastOpenedAt);
   });
-  const items = courseContents.map(content => serializeContentProgress(content, progressByContentId.get(content.id), latestOpenedByContentId.get(content.id) ?? null, enrollment?.startAt ?? null, isAdmin));
+  // Only the furthest reading point is needed in the library.
+  const readingKeys=new Map(rows.filter(r=>r.status==="started").map(r=>[settingKey(courseId,"reader:"+r.contentId+":text"),r.contentId]));
+  const peaks=new Map<number,number>();
+  if(readingKeys.size){
+    const entries=await db.select({key:studyNotes.moduleId,peak:sql<string>`IF(JSON_VALID(${studyNotes.content}),JSON_EXTRACT(${studyNotes.content},'$.peak'),0)`})
+      .from(studyNotes).where(and(eq(studyNotes.userId,userId),inArray(studyNotes.moduleId,[...readingKeys.keys()])));
+    for(const entry of entries)peaks.set(readingKeys.get(entry.key)!,Number(entry.peak)||0);
+  }
+  const items = courseContents.map(content => ({
+    ...serializeContentProgress(content, progressByContentId.get(content.id), latestOpenedByContentId.get(content.id) ?? null, enrollment?.startAt ?? null, isAdmin),
+    readingPeak:peaks.get(content.id)??0,
+  }));
   const lastStarted = [...items]
     .filter(item => item.progress?.status === "started")
     .sort((left, right) => new Date(right.progress!.lastOpenedAt).getTime() - new Date(left.progress!.lastOpenedAt).getTime())[0];
@@ -1284,7 +1296,7 @@ export async function getStudyCourseProgress(userId: number, courseId: string, i
   };
 }
 
-async function assertStudyContentAvailable(userId: number, courseId: string, contentId: number, isAdmin = false) {
+export async function assertStudyContentAvailable(userId: number, courseId: string, contentId: number, isAdmin = false) {
   await assertStudyCourseAccess(userId, courseId, isAdmin);
   const content = (await listStudyCourseContents(courseId)).find(item => item.id === contentId);
   if (!content) throw new Error("O conteúdo escolhido não pertence ao curso selecionado.");
