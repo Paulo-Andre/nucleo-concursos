@@ -138,3 +138,9 @@ Código de referência da rodada de 21/12. Testes, build, galeria, matriz, desem
 Branch feat/nucleo-concursos-2. SQL restrito em 6a2d97c, verificações externas em 79fb118, automação e instruções em 25e3c4a. O log recuperado após a pausa confirma as duas versões em leitura e 2.971 registros preservados. Dois testes de captura passaram. Em MySQL 8.4 descartável, duas capturas idênticas, mudança detectada após nova linha sintética, leitura UTF-8 e chave confirmadas. A montagem Compose foi conferida como somente leitura. Os testes de troca rejeitaram também HTTP 200 com configuração divergente. Os contêineres de ensaio foram encerrados.
 
 Preservados fora do Git os arquivos locais .dockerignore, Dockerfile, compose.yaml, conteudos_nucleo.txt e data/. A configuração .env continua privada. Não enviar esses arquivos. Consultar a [decisão e matriz](NUCLEO_2_HOMOLOGACAO_2026-12-21.md) e o [procedimento](NUCLEO_2_PUBLICACAO.md) antes de qualquer intervenção. O próximo passo depende de credenciais de QA, comprovação da mídia, aceites e autorização da janela.
+
+### Conferência de publicação em 24/12
+
+O proprietário autorizou a publicação e dispensou nova cópia. Nenhum backup foi criado nesta conferência. A primeira comparação falhou ao decodificar a saída do cliente MySQL. Com utf8mb4 explícito, a leitura do banco ativo confirmou a equivalência estrutural das 39 tabelas com uma referência vazia migrada até 0030, as 15 datas e hashes iniciais e as três verificações de sessões e itens do roteiro. A coluna faviconUrl ainda não existe. A base de referência foi encerrada. Não reaplicar 0015 a 0030.
+
+A verificação de liberação retornou 1 pelo histórico incompleto. A branch de entrega ainda não foi encontrada em origin e não há evidência de CI do SHA final. A dispensa da cópia não conclui os testes essenciais nem suspende as escritas. Nenhuma alteração foi aplicada ao banco ativo ou ao serviço.
