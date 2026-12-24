@@ -44,6 +44,11 @@ if [[ "${QA_RELEASE_TRANSITION:-}" == 1 ]]; then
 fi
 # Ensaia também a versão efetiva do driver e do migrador que acompanharão o candidato.
 driver=()
+candidate_image="${QA_CANDIDATE_IMAGE:-$image}"
+if [[ -n "${QA_CANDIDATE_IMAGE:-}" ]]; then
+  [[ "$candidate_image" =~ ^sha256:[0-9a-f]{64}$ ]]
+  test -z "${QA_CANDIDATE_MODULES:-}${QA_CANDIDATE_DIST:-}"
+fi
 if [[ -n "${QA_CANDIDATE_MODULES:-}" ]];then
   modules=$(realpath "$QA_CANDIDATE_MODULES")
   test -f "$modules/mysql2/package.json" && test -f "$modules/drizzle-orm/package.json"
@@ -51,15 +56,20 @@ if [[ -n "${QA_CANDIDATE_MODULES:-}" ]];then
 fi
 docker run --rm --pull never --network "container:$db" --memory 512m --cpus 1 \
   -v "$PWD/drizzle:/manifest:ro" -v "$PWD/scripts/rehearse-history.mjs:/app/rehearse.mjs:ro" \
-  "${driver[@]}" --entrypoint node "$image" /app/rehearse.mjs
+  "${driver[@]}" --entrypoint node "$candidate_image" /app/rehearse.mjs
 sql -e 'SELECT created_at,hash FROM __drizzle_migrations ORDER BY id' | python3 scripts/check-migration-history.py
 check_tables
 echo "Cópia reconciliada e verificada no servidor temporário."
 
 # Opcional, comparar o build candidato com a imagem de retorno na mesma cópia.
-if [[ -n "${QA_CANDIDATE_DIST:-}" ]]; then
-  dist=$(realpath "$QA_CANDIDATE_DIST")
-  test -f "$dist/index.js" && test -f "$dist/public/index.html"
+if [[ -n "${QA_CANDIDATE_IMAGE:-}${QA_CANDIDATE_DIST:-}" ]]; then
+  build=()
+  if [[ -n "${QA_CANDIDATE_DIST:-}" ]]; then
+    dist=$(realpath "$QA_CANDIDATE_DIST")
+    test -f "$dist/index.js"
+    test -f "$dist/public/index.html"
+    build=(-v "$dist:/app/dist:ro")
+  fi
   sql -e "CREATE USER 'viewer'@'%' IDENTIFIED BY 'only_isolated_rehearsal'; GRANT SELECT ON restore_qa.* TO 'viewer'@'%';"
   # Origem da chave limitada ao contêiner descartável recém-criado.
   docker exec "$db" cat /var/lib/mysql/public_key.pem > "$keydir/public.pem"
@@ -67,15 +77,17 @@ if [[ -n "${QA_CANDIDATE_DIST:-}" ]]; then
   chmod 644 "$keydir/public.pem"
   for version in candidato anterior;do
     mounts=()
+    runtime="$image"
     if [[ "$version" == candidato ]]; then
-      mounts=(-v "$dist:/app/dist:ro")
+      mounts=("${build[@]}")
+      runtime="$candidate_image"
       mounts+=("${driver[@]}" -v "$keydir/public.pem:/qa-mysql-public.pem:ro" -e MYSQL_SERVER_PUBLIC_KEY_FILE=/qa-mysql-public.pem)
     fi
     docker run --rm --pull never --network "container:$db" --memory 1200m --cpus 1.3 \
       -v "$PWD/scripts/check-restored-app.mjs:/app/check.mjs:ro" "${mounts[@]}" --workdir /app --entrypoint sh -e NODE_ENV=production \
       -e DATABASE_URL=mysql://viewer:only_isolated_rehearsal@127.0.0.1:3306/restore_qa \
       -e JWT_SECRET=restricted_to_loopback_rehearsal_no_external_requests \
-      -e ROOT_INITIAL_PASSWORD= "$image" -ec '
+      -e ROOT_INITIAL_PASSWORD= "$runtime" -ec '
         node dist/index.js >/tmp/app.log 2>&1 &
         pid=$!
         trap "kill $pid 2>/dev/null || true" EXIT

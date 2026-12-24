@@ -4,15 +4,54 @@
 
 Manter o serviço atual. A branch de trabalho está apenas no Mini PC. O banco instalado não passou na conferência do histórico. O serviço Render aponta para outra branch. Não iniciar o serviço de migração do Compose, rodar db:push, restaurar o dump sobre a base ativa ou mudar DNS durante a validação.
 
-## Pré-requisitos da publicação
+## Procedimento de publicação em duas etapas • 24/12/2026
 
-1. Revisar as pendências funcionais no arquivo de status. Verificar se a origem do domínio e do endereço com www realmente corresponde ao Mini PC. Confirmar a branch e a política de publicação automática no Render antes de qualquer envio ao GitHub público. Conferir o diff e excluir dados e configurações locais.
-2. Homologar o mesmo SHA em ambiente separado com MySQL 8.4, Node 24 e pnpm travado. Instalar com --frozen-lockfile. Usar somente segredos de teste e uma base nova de QA. Executar migrações, seed, TypeScript, Vitest serial, backup e restauração, build e Playwright conforme qa-hardening.yml. Guardar evidências. Validar integração de pagamento no sandbox e entrega de e-mail de teste quando autorizadas.
-3. Garantir cópia externa protegida, com verificação SHA-256 e restauração ensaiada. Atualizar o backup imediatamente antes da janela autorizada. Conferir a imagem em execução pelo ID do contêiner e manter uma referência local de retorno.
-4. Repetir na cópia isolada do dump atual a comparação do DDL, tipos, índices, opções, vínculos e contagens das 39 tabelas. Conferir os 15 registros do histórico pelo SHA-256 completo dos respectivos arquivos e datas do manifesto. Verificar duplicações de sessão por conta, de roteiro por aluno, curso e disciplina, e vínculos com disciplina recuperável. Há DELETE nas migrações antigas, portanto o número de registros ausentes não indica quais comandos executar.
-5. Somente com evidência de equivalência, revisão técnica e autorização específica, reconciliar os registros ausentes do histórico numa transação com escrita da aplicação suspensa. Validar hashes e contagens antes de confirmar. Qualquer divergência exige interromper e reavaliar a alteração. Não registrar como aplicada uma mudança ainda ausente do banco. O ensaio local inseriu os metadados apenas na cópia.
-6. A primeira conferência de equivalência para o histórico de 15 entradas termina na 0030, com 31 registros. Tratar a 0031_platform_favicon.sql separadamente. A coluna opcional platformGeneralSettings.faviconUrl é uma mudança nova, exigida pela nova versão. Numa cópia isolada com o histórico conferido até a 0030, confirmar que o campo está ausente e que a única migração pendente é a 0031, verificar o hash com sha256sum e executar pnpm exec drizzle-kit migrate. Conferir a coluna varchar(1000) anulável, os valores antigos, a contagem de 32 registros e o carregamento das configurações em ambas as versões. O hash SHA-256 esperado do SQL é 298bfcd1e584682b9d07f83a9b4285e679b0bcfb244682151b021f1f19fe4772. Repetir a etapa na base ativa somente em janela autorizada com backup validado e escrita suspensa. DDL do MySQL pode confirmar transações implicitamente. Não incluir o ALTER na transação de reconciliação e não remover a coluna no retorno por imagem.
-7. Executar bash scripts/deploy-once-selfhost.sh --check. O comando é somente de leitura e rejeita histórico divergente. A conferência dos hashes não garante equivalência do DDL. O modo de aplicação depende da autorização da janela, árvore versionada limpa, branch local e remota de mesma revisão homologada e variáveis explícitas de confirmação e SHA. O código não altera DNS nem aciona o serviço de migração.
+Aplicável à primeira transição do Mini PC. Manter bloqueado até a autorização expressa. Toda a execução ocorre em /srv/projetos/nucleo-concursos na branch feat/nucleo-concursos-2. O script não envia código ao GitHub, não altera DNS e não suspende gravações sozinho. Não usar o serviço migrate ou db:push.
+
+### Antes de abrir a janela
+
+1. Confirmar o destino do domínio e www, a origem Git pública, a política de implantação automática do Render e as permissões. Obter autorização antes de enviar a branch. Validar no CI o SHA exato, revisar seu histórico, testar o artefato em homologação e concluir os aceites da [matriz](NUCLEO_2_HOMOLOGACAO_2026-12-21.md). Executar o fluxo manual de [integrações](NUCLEO_2_RETORNO_FINAL.md) com segredos exclusivos de QA.
+2. Reservar espaço para duas cópias locais, contexto de compilação e imagens. Manter o repositório, a pasta privada de backups e a restauração em armazenamento restrito e protegido. Preservar separadamente a imagem anterior e os segredos. O pacote externo inclui .env, configurações, arquivos locais, fonte de retorno, dump e referência à imagem. A referência sozinha não permite recriar uma imagem perdida.
+3. Conferir as variáveis abaixo em sessão restrita e exportá-las. Não registrar segredos em comandos ou logs. Validar que o usuário do contêiner consegue ler o PEM e que o serviço autentica em uma conexão nova. O caminho automatizado requer o arquivo de chave pública mesmo se houver TLS.
+
+| Variáveis | Requisito |
+| --- | --- |
+| NUCLEO_RELEASE_SHA e NUCLEO_PREVIOUS_SHA | SHA completo homologado coincidente com HEAD e origin, e SHA comprovado do código da imagem anterior |
+| NUCLEO_MEDIA e NUCLEO_MEDIA_UUID | Ponto de montagem real da mídia externa aprovada e UUID do sistema de arquivos. Exige dispositivo distinto, espaço disponível e suporte a hard links |
+| NUCLEO_SIGNER e NUCLEO_RECIPIENT | Fingerprints completos e distintos das chaves GPG conferidas por canal independente. Manter a chave privada de recuperação fora do servidor |
+| NUCLEO_MYSQL_KEY_FILE e NUCLEO_MYSQL_KEY_SHA256 | Caminho absoluto persistente do PEM público RSA e SHA-256 do arquivo exato, incluindo eventual NUL final, conferido com o administrador |
+| NUCLEO_WRITES_FROZEN | SIM somente depois de bloquear externamente acessos de escrita, webhooks, tarefas e demais gravadores do Núcleo. Confirmar que não há transações pendentes. Manter o bloqueio até o aceite |
+
+### Preparação autorizada e recuperação independente
+
+Com a janela autorizada e o serviço em manutenção, executar uma vez.
+
+```bash
+NUCLEO_DEPLOY_CONFIRM=PREPARAR bash scripts/deploy-once-selfhost.sh --prepare
+```
+
+Guardar NUCLEO_RELEASE_ID impresso e o hash de $HOME/backups-nucleo/$NUCLEO_RELEASE_ID/encrypted.sha em inventário independente. O script gera e cifra o snapshot. Remontar a mídia em estação autorizada, conferir o hash por canal separado, restaurar com o script versionado e registrar o responsável. Usar destino inédito em volume privado criptografado. Transferir a cópia restaurada por canal protegido para a área privada de conferência no Mini PC e exportar NUCLEO_RESTORED com seu caminho. Remontar a mídia externa original no Mini PC. O script compara os arquivos e o manifesto. A confirmação da custódia e da recuperação em outra estação cabe ao responsável.
+
+```bash
+sha256sum "$NUCLEO_MEDIA/$NUCLEO_RELEASE_ID.gpg"
+python3 scripts/protected-backup.py restore "$NUCLEO_MEDIA/$NUCLEO_RELEASE_ID.gpg" "$NUCLEO_RESTORED" "$NUCLEO_SIGNER"
+```
+
+### Aplicação com autorização específica para o banco e a publicação
+
+```bash
+NUCLEO_DEPLOY_CONFIRM=APLICAR NUCLEO_MIGRATE_CONFIRM=RECONCILIAR \
+  bash scripts/deploy-once-selfhost.sh --apply
+```
+
+1. A rotina confere a mídia e a recuperação, etiqueta a imagem anterior, compila o SHA autorizado e ensaia a imagem candidata com a anterior em MySQL sem rede externa. Testa o SQL de transição e o migrador Drizzle em duas restaurações independentes. Uma nova captura precisa coincidir com a original antes da gravação. Diferença exige interromper, investigar e iniciar outra preparação.
+2. Com 15 entradas exatas e DDL correspondente a 0030, o script adiciona 16 metadados em transação. Com 31, aplica apenas 0031. Com 32, só confere. Valida as datas, hashes e valores originais. Em falha de banco, manter escritas bloqueadas e inspecionar o ponto de interrupção. A DDL do MySQL pode confirmar implicitamente. Nunca repetir às cegas ou restaurar sobre a base ativa.
+3. A troca recria somente app. Verifica o ID da imagem, HTML, configurações armazenadas e /api/ready. Em erro de troca ou saúde tenta voltar ao ID anterior e valida HTML e configurações. O retorno da imagem preserva os dados e o histórico já confirmados. Se falhar, seguir o retorno manual abaixo com BACKUP apontando para $HOME/backups-nucleo/$NUCLEO_RELEASE_ID.
+4. Conferir o histórico com `bash scripts/deploy-once-selfhost.sh --check` após a transição. Esse comando de leitura recusa históricos incompletos. Conferir vitrine, acesso ROOT e aluno, aulas, questões, revisões, matrícula e uploads sem disparar cobrança ou envio. Liberar gravações e tráfego só com aceite registrado. Manter NUCLEO_MYSQL_KEY_FILE e os dois arquivos Compose em futuras recriações da candidata, usando `docker compose -f compose.yaml -f scripts/compose-release.yaml`. Remover confirmações da sessão e aplicar a retenção aprovada às cópias locais.
+
+### Limites dos ensaios
+
+A imagem de QA foi montada com o build e as dependências sobre a imagem anterior. Passou a recuperação de 2.971 registros e leitura nas duas versões. A imagem final compilada pelo Dockerfile local ainda precisa passar pelo procedimento da janela. Os testes com MySQL 8.4 descartável confirmaram leitura UTF-8, chave pública e detecção de mudança entre dumps. Os cinco cenários de troca usaram adaptadores locais para Docker e HTTP. Cobriram sucesso, prontidão negativa, ID incorreto, falha de recriação e configurações divergentes. A troca em produção e o retorno real pelo Compose continuam sem execução.
 
 ## Retorno por imagem
 

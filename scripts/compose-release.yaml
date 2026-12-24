@@ -1,0 +1,12 @@
+# Usar em conjunto com o compose.yaml local do Núcleo.
+services:
+  app:
+    environment:
+      MYSQL_SERVER_PUBLIC_KEY_FILE: /run/nucleo/mysql-public.pem
+    volumes:
+      - type: bind
+        source: ${NUCLEO_MYSQL_KEY_FILE:?Informe o caminho da chave publica conferida}
+        target: /run/nucleo/mysql-public.pem
+        read_only: true
+        bind:
+          create_host_path: false

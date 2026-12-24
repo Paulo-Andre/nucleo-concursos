@@ -1,0 +1,41 @@
+"""Exercita a captura em diretório descartável com fonte SQL sintética."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+helper = Path(__file__).resolve().with_name("release-snapshot.sh")
+
+
+class Capture(unittest.TestCase):
+    def test_capture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, NUCLEO_PREVIOUS_SHA="HEAD", HELPER=str(helper),
+                       GIT_DIR=str(Path(".git").resolve()))
+            subprocess.run(["bash", "-euc", """
+                set -o pipefail
+                source "$HELPER"
+                mkdir data
+                touch .env compose.yaml Dockerfile .dockerignore
+                echo teste > data/arquivo
+                previous_image=exemplo db_id=qa
+                docker(){ echo 'CREATE TABLE qa (id INT);'; }
+                capture_snapshot a
+                capture_snapshot b
+                cmp a/SHA256SUMS b/SHA256SUMS
+                echo outro >> data/arquivo
+                capture_snapshot c
+                ! cmp -s a/SHA256SUMS c/SHA256SUMS || exit 1
+                (cd a; sha256sum --quiet -c SHA256SUMS)
+                tar tzf a/files.tar.gz | grep -Fxq data/arquivo
+            """], cwd=tmp, env=env, check=True)
+
+    def test_no_internal_volume(self):
+        proc = subprocess.run(["bash", "-euc", 'source "$1"; media=/; TARGET_DIR=$PWD; verify_media',
+                               "qa", str(helper)])
+        self.assertNotEqual(proc.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
