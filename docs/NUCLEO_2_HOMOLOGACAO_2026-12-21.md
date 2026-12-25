@@ -107,7 +107,7 @@ O quadro de 21/12 é o registro histórico. Esta atualização incorpora `e11193
 
 | Seção | Estado | Evidência e pendência objetiva |
 | ---: | --- | --- |
-| 1 | Parcial | A versão publicada permanece em `0607e49`; a branch local está seis commits à frente. Falta a revisão/CI do SHA candidato e a decisão de publicação. |
+| 1 | Parcial | A versão publicada permanece em `0607e49`; a branch local contém incrementos ainda não publicados. Falta a revisão/CI do SHA candidato e a decisão de publicação. |
 | 2 | Pendente | O dump de 22/12 restaura 39 tabelas e 2.986 registros, mas fica no mesmo disco, não está cifrado e antecede a publicação de 24/12. Falta cópia externa protegida da versão corrente e teste dessa cópia. |
 | 3 | Parcial | Loja, leitura, painel, temas e navegação têm melhorias e capturas atuais. Faltam auditoria completa de todas as telas administrativas e variações de marca. |
 | 4 | Parcial | Recomendações, leitura, revisões e foco usam dados sincronizados. Histórico longitudinal e consistência de todos os indicadores por conta ainda precisam de validação abrangente. |

@@ -167,7 +167,7 @@ A mesma imagem de produção, com MySQL 8.4 descartável e dados sintéticos em 
 
 ### Código e produção
 
-A branch `feat/nucleo-concursos-2` está seis commits à frente do registro de produção `0607e49`. A imagem ativa continuou identificada pelo registro anterior. `/api/health` e `/api/ready` responderam `ok` e `ready`. Núcleo, EMECA e WA-AKG permaneceram em estado `running`. Nenhum serviço ou dado ativo foi alterado.
+A branch `feat/nucleo-concursos-2` contém commits locais posteriores ao registro de produção `0607e49`. A imagem ativa continuou identificada pelo registro anterior. `/api/health` e `/api/ready` responderam `ok` e `ready`. Núcleo, EMECA e WA-AKG permaneceram em estado `running`. Nenhum serviço ou dado ativo foi alterado.
 
 A consulta somente leitura ao MySQL ativo encontrou 39 tabelas e 32 entradas de migração com 32 hashes distintos. Os 32 hashes correspondem, um a um, às 32 entradas do `drizzle/meta/_journal.json` desta branch. Nenhum arquivo de migração difere de `0607e49`. Há 33 arquivos SQL no repositório porque `0002_persistent_courses.sql` é um arquivo antigo fora do journal. Em MySQL 8.4 isolado, a sua tabela `courses`, colunas e índices equivalem aos de `0002_wise_landau.sql`. A entrada extra não deve ser registrada no histórico.
 
@@ -182,3 +182,7 @@ Na suíte completa com MySQL descartável passaram 350 testes em 134 arquivos. D
 O teste sintético com 2.100 aulas e 2.100 questões mediu 25,8 ms para índice de aulas e 42,8 ms para índice de questões. A página de 12 aulas ocupou 101.329 bytes e a de 20 questões 41.401 bytes antes da compressão. Uma consulta repetida por matrícula na autorização de PDFs foi substituída por uma busca agrupada e passou teste de integração. Não fiz nova medição concorrente dessa rota.
 
 [Galeria de comparações antes/depois](evidencias/redesign-2026-12-25/comparacoes.html) · [Capturas desktop e celular](evidencias/redesign-2026-12-25/) · [Matriz individual das 23 seções](NUCLEO_2_HOMOLOGACAO_2026-12-21.md#reavaliação-individual-em-25122026)
+
+### Pré-checagem do procedimento
+
+`scripts/deploy-once-selfhost.sh --check` terminou com código 0 e informou que o histórico confere com os 32 arquivos SQL. O modo não fez downloads, não gerou backup e não reiniciou containers. `--prepare` e `--apply` não foram executados porque não há mídia externa validada, as integrações de QA estão bloqueadas por credenciais e esta etapa não inclui autorização de publicação.
