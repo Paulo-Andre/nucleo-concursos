@@ -1,7 +1,10 @@
+import {vi} from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LessonVideoPlayer } from "./LessonVideoPlayer";
+
+vi.mock("@/lib/useReaderSync",()=>({useReaderSync:()=>({current:()=>{}})}));
 
 describe("interface do reprodutor para os alunos", () => {
   it("mostra videoaula do YouTube sem exibir orientações técnicas de proteção contra download", () => {

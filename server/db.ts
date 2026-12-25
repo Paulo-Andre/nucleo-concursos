@@ -1215,12 +1215,18 @@ async function listStudyCourseContents(courseId: string): Promise<StudyCourseCon
 
 /** Restringe PDFs enviados à biblioteca a matrículas vigentes vinculadas a aulas publicadas. */
 export async function canAccessStoredContentPdf(userId: number, resourcePath: string): Promise<boolean> {
-  const enrollments = await getUserCourseAccess(userId);
-  for (const enrollment of enrollments) {
-    const contentsForCourse = await listStudyCourseContents(enrollment.courseId);
-    if (contentsForCourse.some(content => content.materialUrl === resourcePath)) return true;
-  }
-  return false;
+  const courseIds=[...new Set((await getUserCourseAccess(userId)).map(enrollment=>enrollment.courseId))];
+  if(!courseIds.length)return false;
+  const db=await getDb();
+  if(!db)throw new Error("Banco de dados indisponível");
+  const [match]=await db.select({id:contents.id}).from(courseDisciplines)
+    .innerJoin(disciplineContents,eq(courseDisciplines.disciplineId,disciplineContents.disciplineId))
+    .innerJoin(contents,eq(disciplineContents.contentId,contents.id))
+    .innerJoin(disciplines,eq(disciplineContents.disciplineId,disciplines.id))
+    .where(and(inArray(courseDisciplines.courseId,courseIds),eq(contents.materialUrl,resourcePath),
+      eq(contents.status,"published"),eq(disciplines.status,"published")))
+    .limit(1);
+  return !!match;
 }
 
 function serializeContentProgress(content: StudyCourseContent, progress: typeof studyContentProgress.$inferSelect | undefined, latestOpenedAt: Date | null, enrollmentStartedAt: Date | null, isAdmin: boolean) {

@@ -1,7 +1,10 @@
+import {vi} from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { isPdfLessonResource, LessonResources, safeLessonResourceUrl } from "./LessonResources";
+
+vi.mock("@/lib/useReaderSync",()=>({useReaderSync:()=>({current:()=>{}})}));
 
 describe("recursos de aulas publicados", () => {
   it("mostra o play do vídeo, a visualização e o download de PDF", () => {

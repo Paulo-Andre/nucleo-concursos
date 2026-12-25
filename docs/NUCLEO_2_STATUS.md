@@ -162,3 +162,23 @@ No Chromium contra a porta da aplicação publicada, apenas com GET e sem autent
 Em produção, HTTP 200 para /, /cursos, /api/health, /api/ready e /api/trpc/platform.settings. CSS e JavaScript públicos idênticos aos da origem. Firefox externo em 390 e 1440 px abriu vitrine, login, cadastro e cursos sem envio de formulários, falha de página ou transbordamento. O domínio com www respondeu 404. O aplicativo não reiniciou e o banco está saudável. Histórico de 32 migrações, esquema das 39 tabelas e três invariantes conferidos em leitura. O contêiner tem acesso ao diretório de uploads.
 
 A mesma imagem de produção, com MySQL 8.4 descartável e dados sintéticos em rede isolada, passou nos 12 testes Chromium em dois minutos. Seis casos por perfil, incluindo revisão persistente, teclado, mapa, prova, retomada, gestão, CPF e flashcards. A preparação inicial exigiu incluir arquivos de texto de QA e corrigir as montagens de bibliotecas do navegador. O teste HTTPS externo usou Firefox após falha local do NSS no Chromium. Ambientes temporários encerrados. Sem uso de contas reais, cobranças ou envios. Mercado Pago sem credenciais e Resend sem validação externa.
+
+## Auditoria complementar de 25/12/2026
+
+### Código e produção
+
+A branch `feat/nucleo-concursos-2` está seis commits à frente do registro de produção `0607e49`. A imagem ativa continuou identificada pelo registro anterior. `/api/health` e `/api/ready` responderam `ok` e `ready`. Núcleo, EMECA e WA-AKG permaneceram em estado `running`. Nenhum serviço ou dado ativo foi alterado.
+
+A consulta somente leitura ao MySQL ativo encontrou 39 tabelas e 32 entradas de migração com 32 hashes distintos. Os 32 hashes correspondem, um a um, às 32 entradas do `drizzle/meta/_journal.json` desta branch. Nenhum arquivo de migração difere de `0607e49`. Há 33 arquivos SQL no repositório porque `0002_persistent_courses.sql` é um arquivo antigo fora do journal. Em MySQL 8.4 isolado, a sua tabela `courses`, colunas e índices equivalem aos de `0002_wise_landau.sql`. A entrada extra não deve ser registrada no histórico.
+
+### Cópias
+
+`/srv/backups/nucleo-concursos/backup-2026-12-22-030001.sql.gz` passou validação gzip e foi restaurado em MySQL 8.4 descartável, gerando 39 tabelas e 2.986 registros. SHA-256 `4eb3cf108218efa372b231a26c9f3875c7c243ced669a87969a727bb75452f2a`. O caminho usa o mesmo ext4 da raiz. Não foi localizada mídia externa cifrada. Esta cópia é anterior à publicação de 24/12 e não contém o pacote de fonte, configuração, uploads e referência de imagem exigido pelo procedimento de liberação.
+
+### Testes, interface e desempenho
+
+Na suíte completa com MySQL descartável passaram 350 testes em 134 arquivos. Dois testes foram omitidos por dependerem de autenticação real no Mercado Pago e Resend. A análise `pnpm audit --prod --audit-level=high` não encontrou vulnerabilidades conhecidas. O Chromium passou em 13 cenários de interface, mais dois testes de continuidade do foco entre contextos. A matriz de larguras percorreu 320, 360, 390, 414, 768, 1024, 1280, 1440 e 1920 px. Axe registrou zero violações nas telas pública, painel do aluno e tema escuro. O typecheck e o build também passaram.
+
+O teste sintético com 2.100 aulas e 2.100 questões mediu 25,8 ms para índice de aulas e 42,8 ms para índice de questões. A página de 12 aulas ocupou 101.329 bytes e a de 20 questões 41.401 bytes antes da compressão. Uma consulta repetida por matrícula na autorização de PDFs foi substituída por uma busca agrupada e passou teste de integração. Não fiz nova medição concorrente dessa rota.
+
+[Galeria de comparações antes/depois](evidencias/redesign-2026-12-25/comparacoes.html) · [Capturas desktop e celular](evidencias/redesign-2026-12-25/) · [Matriz individual das 23 seções](NUCLEO_2_HOMOLOGACAO_2026-12-21.md#reavaliação-individual-em-25122026)
