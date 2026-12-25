@@ -7,7 +7,7 @@ import {settingKey} from "./studySettings";
 
 export const readerInput=z.object({
   contentId:z.number().int().positive(),owner:z.number().int().positive(),
-  resource:z.string().regex(/^(text|pdf-[a-z0-9]{1,8})$/),
+  resource:z.string().regex(/^(text|pdf-[a-z0-9]{1,8}|video-[a-z0-9]{1,8})$/),
 });
 type Input=z.infer<typeof readerInput>&{courseId:string};
 const fraction=z.number().min(0).max(1);
@@ -18,6 +18,7 @@ const text=z.object({
     start:z.number().int().nonnegative(),end:z.number().int().positive(),hash:z.number().int().min(0).max(4294967295),
   }).strict().refine(m=>m.end>m.start&&m.end-m.start<=3000)).max(100),
 }).strict();
+const video=z.number().int().min(0).max(86400);
 const page=z.number().int().min(1).max(9999);
 const pdf=z.object({
   page,zoom:z.number().refine(n=>[75,100,125,150,200].includes(n)),
@@ -38,7 +39,7 @@ export async function saveReading(userId:number,input:Input&{value:string;expect
   const db=await getDb();
   if(!db)throw Error("Banco indisponível");
   const raw=JSON.parse(input.value);
-  const value=JSON.stringify(input.resource==="text"?text.parse(raw):pdf.parse(raw));
+  const value=JSON.stringify(input.resource==="text"?text.parse(raw):input.resource.startsWith("video-")?video.parse(raw):pdf.parse(raw));
   if(Buffer.byteLength(value)>60000)throw new TRPCError({code:"PAYLOAD_TOO_LARGE"});
   return db.transaction(async tx=>{
     const where=and(eq(studyNotes.userId,userId),eq(studyNotes.moduleId,moduleId));
