@@ -107,7 +107,7 @@ O quadro de 21/12 é o registro histórico. Esta atualização incorpora `e11193
 
 | Seção | Estado | Evidência e pendência objetiva |
 | ---: | --- | --- |
-| 1 | Parcial | A versão publicada permanece em `0607e49`; a branch local contém incrementos ainda não publicados. Falta a revisão/CI do SHA candidato e a decisão de publicação. |
+| 1 | Parcial | A versão publicada permanece em `0607e49`; a branch local contém incrementos ainda não publicados. A referência remota da branch está ausente ou inacessível pelo `git ls-remote`; faltam a revisão/CI do SHA candidato e a decisão de publicação. |
 | 2 | Pendente | O dump de 22/12 restaura 39 tabelas e 2.986 registros, mas fica no mesmo disco, não está cifrado e antecede a publicação de 24/12. Falta cópia externa protegida da versão corrente e teste dessa cópia. |
 | 3 | Parcial | Loja, leitura, painel, temas e navegação têm melhorias e capturas atuais. Faltam auditoria completa de todas as telas administrativas e variações de marca. |
 | 4 | Parcial | Recomendações, leitura, revisões e foco usam dados sincronizados. Histórico longitudinal e consistência de todos os indicadores por conta ainda precisam de validação abrangente. |
@@ -124,12 +124,12 @@ O quadro de 21/12 é o registro histórico. Esta atualização incorpora `e11193
 | 15 | Parcial | Gestão ROOT tem navegação dedicada, diagnóstico de questões e evidências. Filtros, paginação, relatórios e ações em massa ainda não abrangem todas as categorias. |
 | 16 | Parcial | Prévia, duplicidade, vínculos e importações Excel/PDF têm testes. Retomada de lote após interrupção, progresso percentual real e reprocessamento parcial continuam abertos. |
 | 17 | Pendente | Mercado Pago não tem credenciais configuradas para QA. Resend respondeu HTTP 401 ao GET de domínios. Nenhuma oferta foi criada, cobrança feita ou mensagem enviada. |
-| 18 | Parcial | 350 testes passaram e a auditoria pnpm de dependências de produção não apontou vulnerabilidades conhecidas. A varredura não substitui pentest independente nem homologação dos provedores. |
+| 18 | Parcial | 351 testes passaram e dois testes de autenticação externa foram omitidos por falta de credenciais de QA. A auditoria pnpm de dependências de produção não apontou vulnerabilidades conhecidas. Falta pentest independente e homologação dos provedores. |
 | 19 | Parcial | Teste sintético com 2.100 conteúdos e 2.100 questões passou. Uma consulta N+1 na autorização de PDF foi removida e testada. Falta medir a rota alterada sob concorrência e limites do Mini PC. |
 | 20 | Parcial | O banco ativo tem 39 tabelas e 32 hashes de migração únicos, correspondentes a 32/32 entradas do journal desta branch, em consulta somente leitura. O SQL extra `0002_persistent_courses.sql` não está no journal e produz a mesma estrutura inicial de cursos que `0002_wise_landau.sql` em MySQL 8.4 isolado. Não deve ser registrado ou aplicado de novo. A cópia externa continua pendente. |
-| 21 | Parcial | 350 testes em 134 arquivos passaram, dois testes de credenciais externas foram omitidos. Chromium passou em QA; Firefox/WebKit não estão disponíveis neste runner. |
+| 21 | Parcial | 351 testes passaram em 135 arquivos, com dois casos de credenciais externas omitidos. Chromium, Firefox desktop e WebKit móvel foram exercitados em QA. A rodada final Chromium verificou 10 telas em desktop e celular, sem violações Axe nos critérios WCAG 2.2 AA; faltam leitor de tela manual e aparelhos físicos. |
 | 22 | Parcial | Commits intermediários e documentação estão registrados. Falta fechar os bloqueios de homologação externos e de recuperação protegida. |
-| 23 | Pendente | O roteiro automatizado exige backup externo, SHA aprovado e credenciais de janela. A versão candidata não foi publicada. Decisão atual NO-GO. |
+| 23 | Pendente | O roteiro automatizado exige backup externo, SHA aprovado e credenciais de janela. A referência remota está ausente ou inacessível, a versão candidata não foi publicada e a cópia externa não existe. Decisão atual NO-GO. |
 
 O dump local de 22/12 passou `gzip -t`, hash SHA-256 `4eb3cf108218efa372b231a26c9f3875c7c243ced669a87969a727bb75452f2a` e restauração sem dados exibidos em MySQL 8.4 descartável. O ponto `/srv/backups/nucleo-concursos` está no mesmo sistema de arquivos ext4 raiz. Não foi encontrada cópia cifrada nem segundo disco removível. O dump não substitui uma cópia da versão corrente.
 

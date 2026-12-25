@@ -177,7 +177,7 @@ A consulta somente leitura ao MySQL ativo encontrou 39 tabelas e 32 entradas de 
 
 ### Testes, interface e desempenho
 
-Na suíte completa com MySQL descartável passaram 350 testes em 134 arquivos. Dois testes foram omitidos por dependerem de autenticação real no Mercado Pago e Resend. A análise `pnpm audit --prod --audit-level=high` não encontrou vulnerabilidades conhecidas. O Chromium passou em 13 cenários de interface, mais dois testes de continuidade do foco entre contextos. A matriz de larguras percorreu 320, 360, 390, 414, 768, 1024, 1280, 1440 e 1920 px. Axe registrou zero violações nas telas pública, painel do aluno e tema escuro. O typecheck e o build também passaram.
+Na suíte completa final com MySQL descartável passaram 351 testes em 135 arquivos; dois casos foram omitidos por dependerem de autenticação de QA no Mercado Pago e Resend. A análise `pnpm audit --prod --audit-level=high` não encontrou vulnerabilidades conhecidas. Chromium, Firefox desktop e WebKit móvel foram exercitados. A rodada Chromium verificou mais 10 telas por perfil, em desktop e celular, incluindo os fluxos de conta, preferências, Radar, aula, revisão, simulados, domínio e administração. Axe com WCAG 2.2 AA registrou zero violações nessas telas. A matriz de larguras percorreu 320, 360, 390, 414, 768, 1024, 1280, 1440 e 1920 px. O typecheck e o build também passaram. A evidência de browser permanece em `.git/nucleo-qa/devices-final.log`, fora do produto.
 
 O teste sintético com 2.100 aulas e 2.100 questões mediu 25,8 ms para índice de aulas e 42,8 ms para índice de questões. A página de 12 aulas ocupou 101.329 bytes e a de 20 questões 41.401 bytes antes da compressão. Uma consulta repetida por matrícula na autorização de PDFs foi substituída por uma busca agrupada e passou teste de integração. Não fiz nova medição concorrente dessa rota.
 
@@ -185,4 +185,8 @@ O teste sintético com 2.100 aulas e 2.100 questões mediu 25,8 ms para índice 
 
 ### Pré-checagem do procedimento
 
-`scripts/deploy-once-selfhost.sh --check` terminou com código 0 e informou que o histórico confere com os 32 arquivos SQL. O modo não fez downloads, não gerou backup e não reiniciou containers. `--prepare` e `--apply` não foram executados porque não há mídia externa validada, as integrações de QA estão bloqueadas por credenciais e esta etapa não inclui autorização de publicação.
+`scripts/deploy-once-selfhost.sh --check` terminou com código 0 e informou que o histórico confere com os 32 arquivos SQL. O modo não fez downloads, não gerou backup e não reiniciou containers. A referência remota `refs/heads/feat/nucleo-concursos-2` está ausente ou inacessível em `git ls-remote`.
+
+`--prepare` exige SHA de origem verificado, escrita congelada e mídia externa, chave e destinatário de recuperação. O script cria snapshot, cifra e assina, e pede uma restauração independente antes da etapa seguinte. `--apply` exige outra confirmação, confere o snapshot, ensaia a transição, aplica somente o SQL calculado da diferença e verifica os valores das colunas existentes. O retorno automático troca e valida somente a imagem anterior. Mantém as escritas congeladas. Se uma DDL já tiver ocorrido, a equipe deve preservar o histórico e os valores e avaliar a cópia protegida antes de liberar escrita. Não há rollback automático de dados.
+
+`--prepare` e `--apply` não foram executados porque não há mídia externa validada nem referência remota disponível, as integrações de QA estão bloqueadas por credenciais e esta etapa não inclui autorização de publicação.
