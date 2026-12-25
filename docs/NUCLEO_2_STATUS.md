@@ -193,7 +193,7 @@ O teste sintético com 2.100 aulas e 2.100 questões mediu 25,8 ms para índice 
 
 ## Preparação solicitada em 25/12/2026
 
-A suíte atual passou com 351 testes e dois casos externos omitidos. A branch tem nove commits além de `0607e49`. O `git push origin HEAD:refs/heads/feat/nucleo-concursos-2` não iniciou porque este ambiente não tem credencial HTTPS do GitHub; `origin/main` ficou intacta em `23e1843`. O GitHub não registra workflow para `7c8b7a1`, pois o SHA ainda não chegou ao remoto. Há workflows versionados para validações automáticas e um workflow manual `qa-external-integrations.yml`.
+A suíte atual passou com 351 testes e dois casos externos omitidos. A branch tem commits locais além de `0607e49`. O `git push origin HEAD:refs/heads/feat/nucleo-concursos-2` não iniciou porque este ambiente não tem credencial HTTPS do GitHub; `origin/main` ficou intacta em `23e1843`. O GitHub não registra workflow para o SHA candidato, pois ele ainda não chegou ao remoto. `qa-external-integrations.yml` foi ajustado para disparar no push desta branch e associar o job ao ambiente `qa`; a sintaxe e o escopo foram validados localmente. Depois de configurar os secrets nesse ambiente, o push permitirá validar a execução sem alterar `main`.
 
 `scripts/deploy-once-selfhost.sh --check` passou novamente. Conferiu as 32 entradas SQL e não baixou arquivos, gravou backup, executou SQL nem reiniciou serviços.
 
@@ -201,6 +201,19 @@ Foi criado `/srv/backups/nucleo-concursos/release-prep-20261225-121910`, permiss
 
 O backup inclui dump transacional do banco ativo, configurações e `data/` do Núcleo, fonte correspondente ao commit publicado e referência da imagem. Não houve congelamento de escrita. Por isso é cópia atual restaurável e verificada, mas não substitui o snapshot final de publicação que `--prepare` deve gerar após congelar todos os gravadores. O arquivo permanece no mesmo disco do servidor. Nenhum arquivo de backup ou chave foi adicionado ao Git.
 
-Para instalar a cópia externa, o proprietário deve montar mídia em dispositivo distinto, conferir o UUID e usar o destino retornado por `findmnt`. Copiar os quatro arquivos `current.gpg`, `current.gpg.sha256`, `recovery-keyset.gpg` e `recovery-keyset.gpg.sha256` para uma pasta 0700 na mídia. Na mídia, validar com `sha256sum --check current.gpg.sha256` e `sha256sum --check recovery-keyset.gpg.sha256`. Guardar o valor de `/home/paulo/.config/nucleo-concursos-backup/gpg-passphrase` em cofre de senhas independente, sem colocá-lo na mídia. O conjunto de chaves cifrado está atualmente junto do pacote no diretório local e precisa ser transferido para armazenamento externo protegido. Registrar os dois fingerprints acima por canal confiável. Só depois de confirmar leitura, hash e recuperação da frase em uma estação isolada a cópia externa poderá contar como protegida. A mídia e esse ensaio ainda não existem neste servidor.
+Para instalar a cópia externa, o proprietário deve montar mídia em dispositivo distinto, conferir o UUID e usar o destino retornado por `findmnt`. Os manifestos usam nomes relativos e passaram nova validação. Com a mídia montada em `MEDIA`, copiar assim:
 
-Para executar o workflow manual de integrações, adicionar como secrets do ambiente GitHub `QA_MP_SANDBOX_ACCESS_TOKEN`, `QA_MP_SANDBOX_WEBHOOK_SECRET`, `QA_MP_ACCOUNT_ID`, `QA_RESEND_API_KEY` e `QA_RESEND_DOMAIN`. Usar token e webhook secret de aplicação/conta de teste do Mercado Pago, conta de sandbox identificada por seu ID, e chave Resend somente com leitura de domínios e domínio de QA previamente verificado. Associar esses secrets ao ambiente `qa` e executar apenas `QA integrações externas (manual, sem cobranças)`. Os testes de Mercado Pago validam identidade e assinatura. O Resend consulta o domínio, não envia e-mail. Nunca cadastrar as credenciais QA nas variáveis do serviço de produção.
+```bash
+backup=/srv/backups/nucleo-concursos/release-prep-20261225-121910
+dest="$MEDIA/nucleo-concursos/release-prep-20261225-121910"
+install -d -m 700 "$dest"
+cp --preserve=mode,timestamps "$backup/current.gpg" "$backup/current.gpg.sha256" \
+  "$backup/recovery-keyset.gpg" "$backup/recovery-keyset.gpg.sha256" "$dest/"
+(cd "$dest" && sha256sum --check current.gpg.sha256 && \
+  sha256sum --check recovery-keyset.gpg.sha256)
+findmnt -T "$dest" -o SOURCE,UUID,FSTYPE,TARGET
+```
+
+Confirmar que `SOURCE` corresponde a outro dispositivo, não à raiz. Guardar o valor de `/home/paulo/.config/nucleo-concursos-backup/gpg-passphrase` em cofre de senhas independente, sem colocá-lo na mídia. O conjunto de chaves cifrado está atualmente junto do pacote no diretório local e precisa ser transferido para armazenamento externo protegido. Registrar os dois fingerprints acima por canal confiável. Só depois de confirmar leitura, hash e recuperação da frase em uma estação isolada a cópia externa poderá contar como protegida. A mídia e esse ensaio ainda não existem neste servidor.
+
+No GitHub, abrir Settings → Environments → criar `qa`. Em Deployment branches and tags, permitir somente `feat/nucleo-concursos-2`. Em Environment secrets, cadastrar `QA_MP_SANDBOX_ACCESS_TOKEN`, `QA_MP_SANDBOX_WEBHOOK_SECRET`, `QA_MP_ACCOUNT_ID`, `QA_RESEND_API_KEY` e `QA_RESEND_DOMAIN`. Usar token `TEST-` e webhook secret de aplicação/conta de sandbox do Mercado Pago, conta identificada por seu ID, chave Resend apenas com leitura de domínios e domínio de QA previamente verificado. Nunca cadastrar essas credenciais como secrets de produção ou variáveis do `.env`. Após o push, o workflow `QA integrações externas (sandbox, sem cobranças ou envios)` executa na branch. Os testes do Mercado Pago validam identidade e assinatura. O Resend consulta o domínio e não envia e-mail. Não há cobrança real.

@@ -1,6 +1,9 @@
-name: QA integrações externas (manual, sem cobranças)
+name: QA integrações externas (sandbox, sem cobranças ou envios)
 
 on:
+  push:
+    branches:
+      - feat/nucleo-concursos-2
   workflow_dispatch:
 
 permissions:
@@ -9,6 +12,7 @@ permissions:
 jobs:
   credentials-and-webhooks:
     runs-on: ubuntu-latest
+    environment: qa
     timeout-minutes: 15
     env:
       NODE_ENV: test
