@@ -1,3 +1,4 @@
+import {formatBrazilDate} from "@shared/brazilStudyDay";
 import {trpc} from "@/lib/trpc";
 import {readStudyWeek} from "@shared/studyWeek";
 import {useStudyPreference} from "@/lib/useStudyPreference";
@@ -54,7 +55,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
   const archive=trpc.study.editions.list.useQuery({courseId,before:pages.at(-1)},{enabled:showArchive,refetchOnWindowFocus:false});
   const send=trpc.study.editions.add.useMutation({onSuccess:async()=>{if(pages.length)setPages([]);else await archive.refetch();}});
   function restoreVersion(version:Version){
-    const next=[{source:version.source,text:version.text},...versions];
+    const next=[{source:version.source,text:version.text},...versions.filter(v=>v.source!==version.source||v.text!==version.text)];
     try{
       localStorage.setItem(key,JSON.stringify(next));
       setVersions(next);setError("");
@@ -78,8 +79,10 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
   function save(){
     try {
       const edition=parseEdition(source.trim(),text.trim());
-      const next=[{source:edition.source,text:text.trim()},...versions];
+      const version={source:edition.source,text:text.trim()};
+      const next=[version,...versions.filter(v=>v.source!==version.source||v.text!==version.text)];
       localStorage.setItem(key,JSON.stringify(next));
+      send.mutate({courseId,...version});
       setVersions(next); setSource(""); setText(""); setError("");
     } catch(err) {
       setError(err instanceof Error ? err.message : "Não foi possível salvar esta versão.");
@@ -106,7 +109,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
   return <div className="space-y-6">
     <section className="shell-card space-y-4 p-5">
       <h2 className="font-display text-2xl font-bold">Radar de Edital Vivo</h2>
-      <p className="text-sm">Registre os tópicos com a fonte oficial. O vínculo com aulas é sugerido pelo nome da disciplina e pelo título. Confira a correspondência no edital. As versões ficam neste navegador. Use o arquivo da conta para levar uma versão a outro dispositivo.</p>
+      <p className="text-sm">Registre os tópicos com a fonte oficial. O vínculo com aulas é sugerido pelo nome da disciplina e pelo título. Confira a correspondência no edital. Ao salvar, a versão fica neste navegador e é enviada ao arquivo da conta. Use apenas endereços públicos, sem tokens ou dados pessoais.</p>
       <details className="rounded-xl border p-4">
         <summary className="cursor-pointer font-bold">Registrar versão do edital</summary>
         <label className="mt-4 block">Endereço público da fonte<input type="url" value={source} onChange={e=>setSource(e.target.value)} className="filter-control" placeholder="https://"/></label>
@@ -115,8 +118,11 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
         </label>
         <p className="my-3 text-sm">Use pesos maiores que zero e até 100. Sem peso informado, usamos 1.</p>
 
-        <button className="action-button" onClick={save}>Salvar versão</button>
+        {URL.canParse(source)&&<p className="my-3 break-all text-sm">Confirme se {new URL(source).hostname} pertence à banca ou ao órgão responsável e confira a data da retificação.</p>}
+        <button className="action-button" disabled={send.isPending} onClick={save}>Salvar versão</button>
       </details>
+      {!showArchive&&send.isError&&<p role="alert">Versão salva neste navegador. Tente enviar novamente pelo arquivo da conta.</p>}
+      {!showArchive&&send.isSuccess&&<p role="status">Edital salvo na conta.</p>}
       {error&&<p role="alert">{error}</p>}
       <details className="rounded-xl border p-4" onToggle={e=>show(e.currentTarget.open)}>
         <summary className="cursor-pointer font-semibold">Arquivo de editais da conta</summary>
@@ -133,7 +139,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
           const active=row.source===versions[0]?.source&&row.text===versions[0]?.text;
           return <article key={row.id} className="mt-3 space-y-2 border-t pt-3">
             <a href={row.source} target="_blank" rel="noreferrer" className="break-all font-semibold underline">{row.source}</a>
-            <p className="text-sm">{new Date(row.createdAt).toLocaleDateString("pt-BR")} · {quantity(row.text.split("\n").length,"tópico","tópicos")}</p>
+            <p className="text-sm">{formatBrazilDate(row.createdAt)} · {quantity(row.text.split("\n").length,"tópico","tópicos")}</p>
             <details><summary>Ver tópicos</summary><p className="max-h-60 overflow-auto whitespace-pre-wrap">{row.text}</p></details>
             <button disabled={active} className="ghost-button" onClick={()=>restoreVersion(row)}>{active?"Versão em uso":"Usar esta versão"}</button>
           </article>;
@@ -148,6 +154,7 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
         {editions.map((edition,i)=><details className="border-b py-3" key={i}>
           <summary>Versão {editions.length-i} · {quantity(edition.items.length,"tópico","tópicos")}</summary>
           <a href={edition.source} target="_blank" rel="noreferrer" className="underline">Abrir fonte</a>
+          {i>0&&<button className="ghost-button" onClick={()=>restoreVersion(versions[i])}>Usar como atual</button>}
           <ol>{edition.items.map(item=><li key={item.key}>{item.discipline} · {item.subject} · peso {item.weight}</li>)}</ol>
         </details>)}
       </details>}

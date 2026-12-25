@@ -1,3 +1,4 @@
+import {normalizeStudySearch} from "@/lib/studyLibraryFilters";
 import {useFocusHistory} from "@/lib/useFocusHistory";
 import {loadFocus} from "@/lib/focusTimer";
 import {useStudyPreference} from "@/lib/useStudyPreference";
@@ -49,7 +50,7 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, co
   }, [questions, state.answers, today]);
   const session = planSession(topics, Number(minutes));
   const elapsed = state.simulationSeconds??state.simulations.reduce((sum, sim) => sum + sim.elapsedSeconds, 0);
-  const filtered = topics.filter(t => (t.discipline + " " + t.subject).toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
+  const filtered = topics.filter(t => normalizeStudySearch(t.discipline+" "+t.subject).includes(normalizeStudySearch(filter)));
   const [assessmentKey,setAssessmentKey]=useState("");
   const assessment=expanded ? filtered.find(topic=>topic.key===assessmentKey) ?? filtered[0] : undefined;
   const round=useMemo(()=>assessment ? masterySession(questions,assessment,state.answers) : [],
@@ -146,7 +147,7 @@ export function LearningGuide<T extends StudyItem>({ state, questions, scope, co
   </section></>;
 }
 
-const fieldLabels = { discipline: "Disciplina", subject: "Assunto", difficulty: "Dificuldade", questionType: "Tipo", banca: "Banca", year: "Ano" };
+const fieldLabels = { discipline: "Disciplina", difficulty: "Dificuldade", questionType: "Tipo", banca: "Banca", year: "Ano" };
 export function PracticeBank<T extends StudyItem>({ questions, scope, state, start, courseId }: Context<T> & {courseId:string}) {
   const [filters, set] = useState<Filters>({});
   const [onlySaved, toggle] = useState(false);
@@ -168,12 +169,21 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
   });
   const favorites = new Set(saved.split(",").filter(Boolean));
   const last = new Map(state.answers.map(a=>[questionKey(a.questionId),a.correct]));
-  const visible = matchQuestions(questions, filters).filter(q=>(!book || selectedBook.has(q.id)) && (!onlySaved || favorites.has(q.id)) && (!onlyErrors || last.get(q.id) === false));
+  const [subjects,choose]=useState<string[]>([]);
+  const [query,search]=useState("");
+  const [shown,show]=useState(12);
+  const options=useMemo(()=>Array.from(new Set(questions
+    .filter(q=>!filters.discipline||q.discipline===filters.discipline)
+    .map(q=>q.subject).filter(Boolean))).sort((a,b)=>a.localeCompare(b,"pt-BR")),[questions,filters.discipline]);
+  const terms=normalizeStudySearch(query).split(/\s+/);
+  const suggestions=options.filter(s=>subjects.includes(s)||terms.every(t=>normalizeStudySearch(s).includes(t)))
+    .sort((a,b)=>Number(subjects.includes(b))-Number(subjects.includes(a)));
+  const visible = matchQuestions(questions, filters).filter(q=>(!subjects.length||subjects.includes(q.subject)) && (!book || selectedBook.has(q.id)) && (!onlySaved || favorites.has(q.id)) && (!onlyErrors || last.get(q.id) === false));
   const [limit, setLimit] = useState(25);
-  const input = (key: keyof Filters, value: string) => { set(old=>({...old,[key]:value})); setLimit(25); };
-  const applied=Object.values(filters).filter(Boolean).length+Number(onlySaved)+Number(onlyErrors)+Number(!!book);
+  const input = (key: keyof Filters, value: string) => { if(key==="discipline"){choose([]);search("");show(12);} set(old=>({...old,[key]:value})); setLimit(25); };
+  const applied=subjects.length+Object.values(filters).filter(Boolean).length+Number(onlySaved)+Number(onlyErrors)+Number(!!book);
   function reset(){
-    set({});setBook("");toggle(false);setErrors(false);setLimit(25);
+    choose([]);search("");show(12);set({});setBook("");toggle(false);setErrors(false);setLimit(25);
   }
   const [expanded,expand]=useState(false);
   return <section className="nc-bank space-y-4">
@@ -193,6 +203,18 @@ export function PracticeBank<T extends StudyItem>({ questions, scope, state, sta
     </div>
     <div id="bank-filters" hidden={!expanded}>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <details className="min-w-0 rounded-xl border p-3 sm:col-span-2 lg:col-span-3">
+        <summary className="cursor-pointer font-semibold">Assuntos · {subjects.length} selecionados</summary>
+        <input type="search" aria-label="Buscar assuntos" className="filter-control my-2" placeholder="Pesquisar na disciplina" value={query} onChange={e=>{search(e.target.value);show(12);}}/>
+        <div className="grid gap-x-4 md:grid-cols-2">
+          {suggestions.slice(0,Math.max(shown,subjects.length)).map(s=><label key={s} className="flex min-h-11 items-center gap-2 break-words">
+            <input type="checkbox" checked={subjects.includes(s)} onChange={e=>{
+              choose(e.target.checked?[...subjects,s]:subjects.filter(x=>x!==s));setLimit(25);
+            }}/><span className="min-w-0">{s}</span></label>)}
+        </div>
+        {!suggestions.length&&<p role="status">Nenhum assunto encontrado.</p>}
+        {suggestions.length>Math.max(shown,subjects.length)&&<button type="button" className="ghost-button" onClick={()=>show(Math.max(shown,subjects.length)+12)}>Mais assuntos</button>}
+      </details>
       {(Object.keys(fieldLabels) as Array<keyof typeof fieldLabels>).map(key=>
         <label key={key} className="min-w-0 text-sm">{fieldLabels[key]}
           <select className="filter-control" value={filters[key] ?? ""} onChange={e=>input(key,e.target.value)}>

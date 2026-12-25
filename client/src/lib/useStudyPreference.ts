@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "./trpc";
 
-type Field = "readerStyle" | "goal" | "exam" | "minutes" | "dailyMinutes" | "favorites" | "weekdays" | "week" | "links" | "scores";
+type Field = "readerStyle" | "goal" | "exam" | "minutes" | "dailyMinutes" | "favorites" | "weekdays" | "week" | "links" | "scores" | "focusState";
 
 // A chave local continua disponível inclusive para contas que já usavam o painel.
 export function useStudyPreference(scope:string,courseId:string,field:Field,fallback=""){
@@ -33,7 +33,7 @@ export function useStudyPreference(scope:string,courseId:string,field:Field,fall
     setLocal(value);
     setDraft(value);
     try{localStorage.setItem(key,value);}catch{ /* A conta pode salvar sem o armazenamento local. */ }
-    const guarded=field==="week"||field==="weekdays"||field==="links"||field==="scores";
+    const guarded=field==="week"||field==="weekdays"||field==="links"||field==="scores"||field==="focusState";
     save.mutate({courseId,field,value,expected:guarded?query.data?.[field]??null:undefined});
   },{loading:query.isLoading,saving:save.isPending,failed:query.isError||save.isError}] as const;
 }

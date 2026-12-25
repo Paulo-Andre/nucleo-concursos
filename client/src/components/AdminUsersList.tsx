@@ -1,3 +1,4 @@
+import {formatBrazilDate} from "@shared/brazilStudyDay";
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 
@@ -22,7 +23,7 @@ type Props<T extends ManagedUserRow> = {
   onRetry: () => void;
 };
 
-const displayDate = (value: Date | string | null) => value ? new Date(value).toLocaleString("pt-BR") : "—";
+const displayDate = (value: Date | string | null) => value ? formatBrazilDate(value,true) : "—";
 
 export function AdminUsersList<T extends ManagedUserRow>({ users, isLoading, isError, search, selectedUserId, onChoose, onClearSearch, onRetry }: Props<T>) {
   if (isLoading) return <div role="status" className="mt-4 flex min-h-28 items-center justify-center gap-2 rounded-xl border border-[#d8d0c4] bg-white p-5 text-sm font-semibold text-[#52716f]"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Carregando usuários...</div>;

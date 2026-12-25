@@ -37,6 +37,11 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await openMenu();
   await button("Alternar tema").click();
   await button("Banco de questões").click();
+  await button("Filtros").click();
+  await page.getByText(/Assuntos · 0 selecionados/).click();
+  await page.locator("#bank-filters input[type=checkbox]").first().check();
+  await button("Limpar filtros").click();
+  await button("Filtros").click();
   await page.getByText(/Meus cadernos/).click();
   const book = "Treino " + Date.now();
   await page.getByLabel("Novo caderno").fill(book);
@@ -79,6 +84,11 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   if(info.project.name.endsWith("-mobile")) await page.locator("#root-section-select").selectOption("contents");
   else await page.getByRole("button",{name:/^Conteúdos/}).first().click();
   await button("Todas as questões").click();
+  const audit=page.getByText("Qualidade das questões · revisão ROOT");
+  await audit.click();
+  await expect(page.getByText(/questões sinalizadas/)).toBeVisible({timeout:15000});
+  await page.screenshot({path:info.outputPath("diagnostico.png")});
+  await audit.click();
   const pages=page.getByRole("navigation",{name:"Páginas de questões"});
   await expect(pages).toContainText("Página 1 de");
   await button("Selecionar página").click();

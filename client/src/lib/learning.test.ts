@@ -77,3 +77,8 @@ describe("prova de domínio",()=>{
     expect(analyzeTopics(questions,answers.map(a=>({...a,answeredAt:answers[0].answeredAt})),now)[0].days).toBe(1);
   });
 });
+it("explica a falta de evidência antes de classificar o desempenho",()=>{
+ expect(analyzeTopics(questions,answers.slice(0,2),now)[0].level).toBe("Dados insuficientes");
+ expect(analyzeTopics(questions,answers.slice(0,4),now)[0].level).toBe("Em aprendizagem");
+ expect(analyzeTopics(questions,answers.slice(0,6),now)[0].level).toBe("Consolidando");
+});

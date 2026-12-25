@@ -1,3 +1,4 @@
+import {formatBrazilDate} from "@shared/brazilStudyDay";
 import { useEffect, useMemo, useState } from "react";
 import { Ban, BookOpen, CalendarClock, CheckCircle2, ClipboardList, Loader2, PlusCircle, Search, ShieldAlert, Trash2, UserCog, UsersRound, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -13,7 +14,7 @@ type CourseForm = { id: string; title: string; track: string; courseType: "concu
 type CourseCoverUpload = { fileName: string; mimeType: "image/jpeg" | "image/png" | "image/webp"; base64: string };
 
 const emptyCourseForm: CourseForm = { id: "", title: "", track: "", courseType: "concurso", courseArea: "Policial/Militar", stateCode: "Nacional", description: "", coverImageUrl: "" };
-const formatDate = (date: Date | string | null) => date ? new Date(date).toLocaleString("pt-BR") : "—";
+const formatDate = (date: Date | string | null) => date ? formatBrazilDate(date,true) : "—";
 const formatDateInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const statusLabel: Record<EnrollmentView["computedStatus"], string> = { scheduled: "AGUARDANDO INÍCIO", active: "ATIVA", expired: "VENCIDA", revoked: "REVOGADA" };
 const statusClass: Record<EnrollmentView["computedStatus"], string> = { scheduled: "border-[#cdb77f] bg-[#fff8e8] text-[#8a621b]", active: "border-[#a8d0c4] bg-[#ebf7f3] text-[#176a5a]", expired: "border-[#d5b7a7] bg-[#fff1ec] text-[#99462e]", revoked: "border-[#c8c8c1] bg-[#f0f0eb] text-[#465e73]" };

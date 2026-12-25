@@ -17,3 +17,15 @@ No MySQL isolado, os testes de leitura e preferências passaram. No Chromium, qu
 O diagnóstico ROOT busca duplicatas exatas, indícios de semelhança, problemas de comentário, gabarito e vínculo. A semelhança exige dez termos, mesmo contexto e prefixo e compara um conjunto limitado de candidatos. Não valida a correspondência semântica com uma aula. A mudança de status exige confirmação individual.
 
 O simulado retoma também alternativas riscadas válidas, com navegação entre pendências e marcadas. O horário usa São Paulo e as datas civis não sofrem conversão de fuso. Oito testes de tentativa e data e a verificação de tipos passaram.
+
+## Loja, filtros, edital e localização
+
+A página pública ganhou demonstração interativa real de aula, recuperação, simulado e mapa. A resposta é apresentada como demonstração e não usa aprovação, depoimento ou indicador comercial inventado. Quando não há pacotes ativos, a loja mostra sua mensagem de disponibilidade configurada. O teste de navegador substitui apenas a resposta de pacotes por um conjunto vazio.
+
+O banco de questões ganhou pesquisa normalizada de assuntos com seleção múltipla, paginação incremental e lista dependente da disciplina. Assuntos anteriores saem ao trocar a disciplina. O Radar agora envia cada versão ao arquivo privado da conta ao salvar, conserva histórico local, permite tornar outra versão atual e avisa para conferir o domínio e a data da fonte. A conta e o painel não declaram uma URL como oficial sem essa conferência.
+
+Os indicadores de data e horário agora usam America/Sao_Paulo e formato brasileiro consistente, incluindo a virada do dia. A sessão ativa do foco também é salva por curso, com validação e controle de versão no servidor. Histórico de sessões concluídas permanece agregado pela chave própria de foco.
+
+No dia 25/12, uma rodada de Chromium passou em 13 cenários, com um teste repetido de matriz de larguras omitido no projeto móvel. Em seguida, dois cenários adicionais do treinador passaram nas duas configurações de viewport, incluindo retomada do cronômetro em outro contexto de navegador. O desktop percorreu 320, 360, 390, 414, 768, 1024, 1280, 1440 e 1920 px. Foram verificados teclado, simulados, domínio, loja sem pacotes, biblioteca, leitura e gestão. Axe reportou zero violações nas telas pública, painel e tema escuro. Os testes de API no MySQL temporário passaram em 5 arquivos e 11 testes. O typecheck completo e oito testes pontuais de datas e recuperação de provas também passaram. A suíte de posição de leitura passou em mobile e desktop.
+
+As capturas registradas são do ambiente isolado de homologação com dados sintéticos. Consulte a pasta evidencias/redesign-2026-12-25. A produção e os demais projetos não foram alterados nesta etapa.

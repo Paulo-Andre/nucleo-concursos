@@ -8,7 +8,7 @@ import {z} from "zod";
 import {studyNotes} from "../drizzle/schema";
 import {assertStudyCourseAccess,getDb} from "./db";
 
-const fields=["goal","minutes","dailyMinutes","exam","favorites","weekdays","week","links","focus","scores","readerStyle"] as const;
+const fields=["goal","minutes","dailyMinutes","exam","favorites","weekdays","week","links","focus","scores","readerStyle","focusState"] as const;
 type Field=typeof fields[number];
 const links=z.array(z.tuple([z.string().regex(/^[^|]+[|][^|]+$/),z.number().int().min(0).max(2147483647)]));
 const sessions=z.array(z.object({minutes:z.union([z.literal(15),z.literal(25),z.literal(40),z.literal(60)]),at:z.number().int().positive()}).strict()).max(100);
@@ -30,6 +30,7 @@ const valid:Record<Field,(value:string)=>boolean>={
   dailyMinutes:value=>["15","30","45","60","90","120"].includes(value),
   exam:value=>!value||(/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().startsWith(value)),
   favorites:value=>value===""||value.split(",").every(id=>/^[a-zA-Z0-9._:-]{1,100}$/.test(id)),
+  focusState:value=>matches(z.object({minutes:z.union([z.literal(15),z.literal(25),z.literal(40),z.literal(60)]),remaining:z.number().int().min(0).max(3600),deadline:z.number().int().positive().nullable(),paused:z.boolean().optional(),history:sessions,updatedAt:z.number().int().positive()}).strict(),value),
 };
 export const preferenceInput=z.object({field:z.enum(fields),value:z.string().max(48000),expected:z.string().max(48000).nullable().optional()});
 export async function loadPreferences(userId:number,courseId:string,admin:boolean){

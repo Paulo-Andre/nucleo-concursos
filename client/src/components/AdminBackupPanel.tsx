@@ -1,3 +1,4 @@
+import {formatBrazilDate} from "@shared/brazilStudyDay";
 import { useState } from "react";
 import { FileDown, HardDriveDownload, ShieldAlert } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -49,7 +50,7 @@ export function AdminBackupPanel() {
           {message && <p role={exportMutation.isError ? "alert" : "status"} className={`mt-5 rounded-xl border p-3 text-sm ${exportMutation.isError ? "border-[#e0b6a8] bg-[#fff2ed] text-[#97452d]" : "border-[#b9d6cb] bg-[#edf8f4] text-[#17644e]"}`}>{message}</p>}
         </div>
 
-        {result && <div className="mt-5 rounded-2xl border border-[#c8ddd7] bg-white p-5 sm:p-7"><p className="text-[10px] font-bold tracking-[0.18em] text-[#52716f]">ÚLTIMA EXPORTAÇÃO DESTA TELA</p><h4 className="mt-2 break-all text-base font-bold text-[#173d4a]">{result.fileName}</h4><div className="mt-4 grid gap-3 text-sm text-[#426467] sm:grid-cols-3"><p className="rounded-xl bg-[#edf7f4] p-3"><b className="block text-[#173d4a]">{recordCount}</b>registros exportados</p><p className="rounded-xl bg-[#edf7f4] p-3"><b className="block text-[#173d4a]">{formatBytes(result.bytes)}</b>tamanho do arquivo</p><p className="rounded-xl bg-[#edf7f4] p-3"><b className="block text-[#173d4a]">{new Date(result.exportedAt).toLocaleString("pt-BR")}</b>data de geração</p></div><a href={result.downloadUrl} download={result.fileName} className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#0e5a70] bg-[#edf7f4] px-4 text-sm font-bold text-[#0e5a70] transition hover:bg-[#dff0ec]"><FileDown className="h-4 w-4" />Baixar arquivo de backup</a></div>}
+        {result && <div className="mt-5 rounded-2xl border border-[#c8ddd7] bg-white p-5 sm:p-7"><p className="text-[10px] font-bold tracking-[0.18em] text-[#52716f]">ÚLTIMA EXPORTAÇÃO DESTA TELA</p><h4 className="mt-2 break-all text-base font-bold text-[#173d4a]">{result.fileName}</h4><div className="mt-4 grid gap-3 text-sm text-[#426467] sm:grid-cols-3"><p className="rounded-xl bg-[#edf7f4] p-3"><b className="block text-[#173d4a]">{recordCount}</b>registros exportados</p><p className="rounded-xl bg-[#edf7f4] p-3"><b className="block text-[#173d4a]">{formatBytes(result.bytes)}</b>tamanho do arquivo</p><p className="rounded-xl bg-[#edf7f4] p-3"><b className="block text-[#173d4a]">{formatBrazilDate(result.exportedAt,true)}</b>data de geração</p></div><a href={result.downloadUrl} download={result.fileName} className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#0e5a70] bg-[#edf7f4] px-4 text-sm font-bold text-[#0e5a70] transition hover:bg-[#dff0ec]"><FileDown className="h-4 w-4" />Baixar arquivo de backup</a></div>}
       </div>
     </section>
   );

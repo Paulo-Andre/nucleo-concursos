@@ -1,11 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {useStudyPreference} from "@/lib/useStudyPreference";
 import { Clock3, Pause, Play, RotateCcw } from "lucide-react";
 import {useFocusHistory} from "@/lib/useFocusHistory";
 import { focusTimeLabel, loadFocus, readFocus } from "@/lib/focusTimer";
 
 export function StudyFocusTimer({scope,courseId}:{scope:string;courseId:string}) {
   const [data,setData]=useState(()=>loadFocus(scope));
+  const [remote,setRemote,remoteStatus]=useStudyPreference(scope,courseId,"focusState","");
+  const lastLocal=useRef(0);
+  const completionSaved=useRef(false);
   const focus=useFocusHistory(courseId,data);
+  useEffect(()=>{
+    if(!remote||remoteStatus.loading)return;
+    try{
+      const saved=JSON.parse(remote);
+      if(Number.isSafeInteger(saved.updatedAt)&&saved.updatedAt>lastLocal.current){
+        lastLocal.current=saved.updatedAt;
+        setData(readFocus(remote));
+      }
+    }catch{/* A preferência inválida não substitui o cronômetro local. */}
+  },[remote,remoteStatus.loading]);
+  const update=(next:ReturnType<typeof readFocus>)=>{
+    if(next.remaining>0)completionSaved.current=false;
+    const updatedAt=Date.now();lastLocal.current=updatedAt;setData(next);
+    setRemote(JSON.stringify({...next,updatedAt}));
+  };
   const [warning,warn]=useState(false);
   const {minutes,remaining,deadline}=data;
   const running=deadline!==null;
@@ -18,16 +37,26 @@ export function StudyFocusTimer({scope,courseId}:{scope:string;courseId:string})
     return ()=>window.removeEventListener("storage",sync);
   },[key,scope]);
   useEffect(()=>{
+    if(data.remaining===0&&!data.deadline&&!completionSaved.current){
+      completionSaved.current=true;
+      const updatedAt=Date.now();lastLocal.current=updatedAt;
+      setRemote(JSON.stringify({...data,updatedAt}));
+    }
+  },[data.remaining,data.deadline,data.history.length]);
+  useEffect(()=>{
     try{localStorage.setItem(key,JSON.stringify(data));warn(false);}catch{warn(true);}
     if(data.deadline===null)return;
     const interval=window.setInterval(()=>{
-      setData(current=>readFocus(JSON.stringify(current)));
+      setData(current=>{
+        const next=readFocus(JSON.stringify(current));
+        return next;
+      });
     },1000);
     return ()=>window.clearInterval(interval);
   },[key,deadline,minutes,data.history.length,running?null:remaining]);
-  const start=()=>setData({...data,paused:false,remaining:remaining||minutes*60,deadline:Date.now()+(remaining||minutes*60)*1000});
-  const pause=()=>setData({...readFocus(JSON.stringify(data)),deadline:null,paused:true});
-  const reset=(nextMinutes=minutes)=>setData({...data,paused:false,minutes:nextMinutes,remaining:nextMinutes*60,deadline:null});
+  const start=()=>update({...data,paused:false,remaining:remaining||minutes*60,deadline:Date.now()+(remaining||minutes*60)*1000});
+  const pause=()=>update({...readFocus(JSON.stringify(data)),deadline:null,paused:true});
+  const reset=(nextMinutes=minutes)=>update({...data,paused:false,minutes:nextMinutes,remaining:nextMinutes*60,deadline:null});
 
   return <section aria-label="Modo foco" className="shell-card p-5 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -49,8 +78,8 @@ export function StudyFocusTimer({scope,courseId}:{scope:string;courseId:string})
         <button type="button" onClick={()=>reset()} className="ghost-button inline-flex min-h-11 items-center gap-2"><RotateCcw className="h-4 w-4" aria-hidden="true"/>Reiniciar</button>
       </div>
     </div>
-    <p className="mt-3 text-sm">Hoje · {focus.minutes} min em sessões completas. O cronômetro fica neste dispositivo. A contagem continua ao navegar entre aulas. Pause ao sair para um intervalo.</p>
-    {focus.failed&&<p role="alert">Não foi possível sincronizar o tempo de foco.</p>}
+    <p className="mt-3 text-sm">Hoje · {focus.minutes} min em sessões completas. O cronômetro e as sessões concluídas sincronizam com sua conta. A contagem continua ao navegar entre aulas. Pause ao sair para um intervalo.</p>
+    {(focus.failed||remoteStatus.failed)&&<p role="alert">Não foi possível sincronizar o tempo de foco.</p>}
     {warning&&<p role="alert">O navegador não permitiu salvar o cronômetro.</p>}
     {complete && <p role="status" className="mt-4 rounded-lg bg-[#e2f2eb] p-3 text-sm font-semibold text-[#17644e]">Sessão concluída! Faça uma pausa breve e depois continue seu roteiro.</p>}
   </section>;

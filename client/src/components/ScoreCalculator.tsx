@@ -1,3 +1,4 @@
+import {formatBrazilDate} from "@shared/brazilStudyDay";
 import {useStudyPreference} from "@/lib/useStudyPreference";
 import {readScoreVersions,scoreVersions} from "@shared/scoreVersions";
 import { useState } from "react";
@@ -60,7 +61,7 @@ export function ScoreCalculator({attempt,scope,courseId}:{attempt:Attempt;scope:
     {versions.length>0&&<details className="mt-3">
       <summary>Últimas versões pessoais ({versions.length})</summary>
       {versions.map((v,i)=><div key={v.date+i} className="my-2 flex flex-wrap items-center gap-2 border-t pt-2">
-        <time dateTime={v.date}>{new Date(v.date).toLocaleString("pt-BR")}</time>
+        <time dateTime={v.date}>{formatBrazilDate(v.date,true)}</time>
         {v.source&&<a href={v.source} rel="noreferrer" target="_blank" className="underline">Consultar fonte</a>}
         <button className="ghost-button" type="button" onClick={()=>{setRevision(revision+1);setRules(v.rules);setUrl(v.source);setMessage("Versão carregada para simulação.");}}>Usar versão {versions.length-i}</button>
       </div>)}

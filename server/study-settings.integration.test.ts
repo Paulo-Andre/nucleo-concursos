@@ -33,6 +33,11 @@ it.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("separa preferênci
    await Promise.all([record(now),record(now-1000000),record(now)]);
    expect(JSON.parse((await api.list({courseId})).focus!)).toEqual([{minutes:15,at:now-1000000},{minutes:15,at:now}]);
    await expect(record(now+86400000)).rejects.toThrow();
+   const focusState=JSON.stringify({minutes:25,remaining:1200,deadline:now+1200000,history:[],updatedAt:now});
+   await api.set({courseId,field:"focusState",value:focusState,expected:null});
+   expect((await api.list({courseId})).focusState).toBe(focusState);
+   await expect(api.set({courseId,field:"focusState",value:JSON.stringify({minutes:25,remaining:0,deadline:null,history:[],updatedAt:now}),expected:null})).rejects.toThrow();
+   await expect(api.set({courseId,field:"focusState",value:JSON.stringify({minutes:90,remaining:0,deadline:null,history:[],updatedAt:now}),expected:focusState})).rejects.toThrow();
    const saveRule=(source:string,miss=1)=>api.set({courseId,field:"scores",value:JSON.stringify([{source,date:"2026-12-20T12:00:00.000Z",rules:{FGV:{hit:2,miss}}}])});
    await saveRule("https://example.org/edital.pdf");
    expect(JSON.parse((await api.list({courseId})).scores!)[0].rules.FGV.hit).toBe(2);

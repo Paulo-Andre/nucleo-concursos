@@ -82,9 +82,8 @@ export function analyzeTopics(questions: StudyItem[], answers: AnswerRecord[], n
     const score = total ? correct / total : 0;
     const overdue = total > 0 && age >= (score >= .8 ? 14 : score >= .6 ? 7 : 2);
     const level = !total ? "Não iniciado" : overdue ? "Necessita revisão"
-      : total < 3 ? "Inicial" : score < .6 ? "Em desenvolvimento"
-      : total < 5 || score < .8 ? "Intermediário"
-      : total >= 10 && days >= 3 && score >= .9 ? "Domínio consolidado" : "Avançado";
+      : total < 3 ? "Dados insuficientes" : total < 5 || score < .6 ? "Em aprendizagem"
+      : total >= 10 && days >= 3 && score >= .9 ? "Domínio consolidado" : "Consolidando";
     const priority = overdue ? 3 : !total ? 1 : 2 * (1 - score) + 1 / (1 + total);
     const reason = overdue ? "Última prática há " + age + " dias" : !total ? "Ainda sem respostas"
       : correct + (correct === 1 ? " acerto em " : " acertos em ") + total + (total === 1 ? " questão" : " questões distintas");
