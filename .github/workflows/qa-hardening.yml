@@ -70,6 +70,8 @@ jobs:
         run: pnpm db:push
       - name: Preparar dados exclusivos de QA
         run: pnpm exec tsx scripts/seed-qa.ts
+      - name: Preparar alunos para os testes de autorização e de navegador
+        run: pnpm exec tsx scripts/seed-browser-qa.ts
       - name: Executar toda a regressão (frontend e servidor)
         run: pnpm exec vitest run --maxWorkers=1 --no-file-parallelism
       - name: Restauração real do backup SQL sintético
@@ -79,8 +81,6 @@ jobs:
         run: bash scripts/verify-qa-restore.sh
       - name: Compilar para produção
         run: pnpm build
-      - name: Preparar contas de teste dos alunos
-        run: pnpm exec tsx scripts/seed-browser-qa.ts
       - name: Instalar Playwright apenas neste job de QA
         run: pnpm add -D @playwright/test@1.56.0 @axe-core/playwright@4.10.2 --ignore-scripts
       - name: Instalar Chromium de homologação

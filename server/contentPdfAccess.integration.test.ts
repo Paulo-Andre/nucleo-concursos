@@ -21,9 +21,17 @@ it.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("autoriza PDF apena
     await db.insert(courseDisciplines).values({courseId,disciplineId,linkedByUserId:root.id});
     await db.insert(disciplineContents).values({disciplineId,contentId,linkedByUserId:root.id});
     await db.insert(courseEnrollments).values({userId:student.id,courseId,startAt:new Date(Date.now()-60000),expiresAt:new Date(Date.now()+3600000),createdByUserId:root.id});
-    expect(await canAccessStoredContentPdf(student.id,url)).toBe(true);
-    expect(await canAccessStoredContentPdf(other.id,url)).toBe(false);
-    expect(await canAccessStoredContentPdf(student.id,url+"-other")).toBe(false);
+    const cases = [
+      {userId:student.id, path:url, allowed:true},
+      {userId:other.id, path:url, allowed:false},
+      {userId:student.id, path:url+"-other", allowed:false},
+    ];
+    const start = performance.now();
+    for (let round = 0; round < 10; round++) {
+      const results = await Promise.all(cases.map(c => canAccessStoredContentPdf(c.userId,c.path)));
+      expect(results).toEqual(cases.map(c => c.allowed));
+    }
+    console.info("30 verificações de PDF em trios concorrentes (ms)", Math.round(performance.now()-start));
   }finally{
     await db.delete(courseEnrollments).where(eq(courseEnrollments.courseId,courseId));
     if(contentId)await db.delete(disciplineContents).where(eq(disciplineContents.contentId,contentId));

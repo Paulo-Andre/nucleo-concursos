@@ -101,7 +101,7 @@ Foram medidas 240 respostas HTTP locais, além do aquecimento. O servidor Node f
 
 O processo registrou pico de 493.704 kB em VmHWM e 410.232 kB em VmRSS ao final da medição. Essas leituras de /proc incluem a inicialização do processo. O script de medição é scripts/measure-local-qa.mjs e exige base descartável local nucleo_qa, ambiente de teste e servidor isolado na porta 3102.
 
-## Reavaliação individual em 25/12/2026
+## Reavaliação individual em 25/12/2026 (histórico)
 
 O quadro de 21/12 é o registro histórico. Esta atualização incorpora `e111934`, `87ab767`, `ce1af39` e os testes desta retomada. **0 de 23 seções têm aceite integral para publicação.** Os itens classificados como parciais têm evidência útil, mas ainda não satisfazem todos os critérios registrados.
 
@@ -134,3 +134,34 @@ O quadro de 21/12 é o registro histórico. Esta atualização incorpora `e11193
 O dump local de 22/12 passou `gzip -t`, hash SHA-256 `4eb3cf108218efa372b231a26c9f3875c7c243ced669a87969a727bb75452f2a` e restauração sem dados exibidos em MySQL 8.4 descartável. O ponto `/srv/backups/nucleo-concursos` está no mesmo sistema de arquivos ext4 raiz. Não foi encontrada cópia cifrada nem segundo disco removível. O dump não substitui uma cópia da versão corrente.
 
 Resultados e capturas desta rodada ficam em [NUCLEO_2_STATUS.md](NUCLEO_2_STATUS.md) e [evidências visuais de 25/12](evidencias/redesign-2026-12-25/comparacoes.html). Os testes externos usam `QA_MP_SANDBOX_ACCESS_TOKEN`, `QA_MP_ACCOUNT_ID`, `QA_MP_SANDBOX_WEBHOOK_SECRET`, `QA_RESEND_API_KEY` e `QA_RESEND_DOMAIN`, somente em secrets do ambiente `qa`. Para Checkout Pro, `APP_USR-` é prefixo tanto de teste quanto de produção. A conta é aprovada somente se `GET /users/me` corresponder ao ID numérico do vendedor de teste configurado.
+
+
+## Revisão após o CI de integrações de 25/12/2026 (Brasília)
+
+Esta tabela retoma a numeração da matriz de aceite original e substitui o estado anterior para a próxima retomada. [Tentativa 4](https://github.com/Paulo-Andre/nucleo-concursos/actions/runs/51877547148/attempts/4) aprovada em `733a7e18de277747b429e689f99fc4c481026460`. Seis testes de Mercado Pago e um de Resend. A API devolveu o nome exato do domínio configurado com status `verified`. O teste de identidade comparou o ID autenticado com o secret de QA. As assinaturas foram exercitadas com eventos simulados. Nenhum pagamento ou e-mail foi criado.
+
+| Seção | Estado | Evidência ou pendência |
+| --- | --- | --- |
+| 1 · Origem | Parcial | Branch remota confirmada em 733a7e1. Integrações aprovadas. Conferir a regressão completa do candidato final. |
+| 2 · Inventário | Parcial | Pacote GPG local restaurado com assinatura e manifesto válidos. Faltam mídia independente e custódia externa. |
+| 3 · Sistema visual | Parcial | Oito cenários de contraste passaram. Falta aceite da paleta institucional definitiva |
+| 4 · Painel | Parcial | Uso longitudinal em dispositivos reais |
+| 5 · Navegação | Parcial | Avaliação humana da fala e percursos restantes |
+| 6 · Leitor | Parcial | Rolagem automática validada no leitor integrado. Conferir mídias reais autorizadas |
+| 7 · Questões | Parcial | Curadoria histórica e definição editorial para provas de domínio alteradas |
+| 8 · Diagnóstico | Parcial | Calibrar dificuldade e recência com dados longitudinais autorizados. |
+| 9 · Edital | Parcial | Conferência das fontes oficiais |
+| 10 · Revisões | Parcial | Verificar retenção em uso prolongado. Avaliações anteriores ao novo registro não foram reconstruídas |
+| 11 · Simulados | Parcial | Conferir regras oficiais por concurso. A recuperação do rascunho segue restrita à sessão do navegador. |
+| 12 · Domínio | Parcial | Validar os limiares do mapa e da prova de domínio em uso longitudinal. |
+| 13 · Competição | Parcial | Obter aceite das regras de competição e limites pedagógicos. |
+| 14 · Agenda | Parcial | Validar agenda e reagendamento em uso longitudinal. |
+| 15 · Administração | Parcial | Conferir o acervo autorizado e a cobertura dos controles por categoria administrativa. |
+| 16 · Importação | Parcial | Fila com percentual por arquivo confirmado, retomada por hash e seleção parcial de linhas. Falta conferir arquivos legados autorizados e retomada dentro de um arquivo interrompido. |
+| 17 · Comércio | Parcial | Identidade e testes de webhook passaram. Resend confirmou o domínio. Faltam entrega pública de webhook em homologação, meios habilitados e aceite comercial. |
+| 18 · Segurança | Parcial | A autenticação externa passou. Falta revisão independente do histórico e das integrações. |
+| 19 · Desempenho | Parcial | 30 autorizações de PDF em 10 trios concorrentes passaram em 50 ms no MySQL descartável. Medição da função de acesso, sem tráfego HTTP. Falta perfil real de demanda. |
+| 20 · Banco e cópias | Parcial | Última leitura registrada com 32/32 hashes correspondentes. Falta recuperação independente do pacote externo e janela autorizada. |
+| 21 · QA | Parcial | CI externo aprovado. Ordem de preparação dos alunos corrigida na regressão completa e conferida em YAML. Falta rodar o fluxo completo no candidato final, avaliar fala e aparelhos físicos. |
+| 22 · Retomada | Concluída | Execução externa, alterações e limitações registradas para retomada. |
+| 23 · Publicação | Bloqueada | Bloqueada até recuperação externa, aceite do candidato e autorização de janela. |
