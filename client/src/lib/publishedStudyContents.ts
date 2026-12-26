@@ -61,9 +61,12 @@ export function lessonHeading(title:string) {
   else end=/^[A-ZÀ-Ü]{2,10}\s+\d+(?:\.\d+)*(?:\s*·\s*\d+)?$/u.test(parts[0])&&parts.length>1?1:0;
   if (!end) return {context:"",subject:title};
   const key=(s:string)=>normalizeStudySearch(s).replace(/\b0+(?=\d)/g,"");
-  const context=parts.slice(0,end).filter((s,i,a)=>a.findIndex(v=>key(v)===key(s))===i).join(" · ");
+  const labels=parts.slice(0,end).filter((s,i,a)=>a.findIndex(v=>key(v)===key(s))===i);
   const subject=parts.slice(end).filter((s,i,a)=>i===0||s.toLowerCase()!==a[i-1].toLowerCase()).join(" – ");
-  return {context,subject};
+  if(segment.test(subject) && labels.some(s=>key(s)===key(subject))){
+    return {context:labels.slice(0,-1).join(" · "), subject:labels[labels.length-1]};
+  }
+  return {context:labels.join(" · "),subject};
 }
 
 export function lessonLabel(title:string){

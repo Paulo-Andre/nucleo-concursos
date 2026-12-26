@@ -114,7 +114,9 @@ echo "Imagem anterior $ROLLBACK_IMAGE"
 # O contexto contém unicamente arquivos versionados do SHA aprovado e os dois arquivos Docker locais.
 context="$BACKUP/build"
 mkdir "$context"
-git archive "$NUCLEO_RELEASE_SHA" | tar -x -C "$context"
+# A pasta externa continua privada. O usuário node precisa ler os arquivos versionados na imagem.
+git -c tar.umask=0022 archive "$NUCLEO_RELEASE_SHA" | tar --no-same-owner --same-permissions -x -C "$context"
+[[ "$(stat -c %a "$context/package.json")" == 644 ]]
 cp Dockerfile .dockerignore "$context/"
 candidate="nucleo-concursos-app:candidato-$NUCLEO_RELEASE_SHA"
 docker build --target production -t "$candidate" "$context"
@@ -123,7 +125,7 @@ docker build --target production -t "$candidate" "$context"
 candidate_id="$(docker image inspect --format '{{.Id}}' "$candidate")"
 docker run --rm --network none --pull never --entrypoint node \
   -v "$NUCLEO_MYSQL_KEY_FILE:/run/nucleo/mysql-public.pem:ro" "$candidate_id" \
-  -e 'require("node:crypto").createPublicKey(require("node:fs").readFileSync("/run/nucleo/mysql-public.pem"))'
+  -e 'const fs=require("node:fs"); for(const file of ["package.json","dist/index.js","dist/public/index.html"]) fs.accessSync(file,fs.constants.R_OK); require("node:crypto").createPublicKey(fs.readFileSync("/run/nucleo/mysql-public.pem"))'
 QA_CANDIDATE_IMAGE="$candidate_id" QA_RELEASE_TRANSITION=1 bash scripts/rehearse-history.sh "$NUCLEO_RESTORED"
 verify_recovery
 capture_snapshot "$snapshot_tmp/final"

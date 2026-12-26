@@ -20,3 +20,9 @@ Manter o registro www com proxy ativo. Não substituir regras existentes nem alt
 ## Regressão
 
 O fluxo de QA da branch usa banco descartável e chaves sintéticas nos testes de navegador. A verificação de integrações usa somente consultas externas de leitura. Conferir o resultado do SHA em GitHub Actions. O conjunto inclui a abertura do PDF, retomada, permissões, simulados, flashcards, revisão, catálogo com e sem planos e as nove larguras entre 320 e 1920 px. As datas públicas usam o calendário de São Paulo. As datas ISO continuam no transporte e nos campos HTML de data.
+
+## Verificações locais adicionais
+
+A projeção dos títulos das 328 aulas produziu 328 rótulos distintos, sem assunto vazio nem números de aula repetidos no rótulo. Três títulos terminavam apenas repetindo o número da aula. Nesses casos a parte identifica a aula dentro do grupo. O teste usa somente leitura e não grava o acervo em disco.
+
+A primeira imagem de homologação foi compilada com umask 077 na extração do Git e falhou ao ler package.json como usuário node. A pasta do contexto deve continuar privada. Para os arquivos rastreados, preservar os modos normais do Git durante a extração e conferir a leitura dentro do contêiner antes de qualquer troca.

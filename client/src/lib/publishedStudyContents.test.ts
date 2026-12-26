@@ -41,3 +41,7 @@ it("compacta repetições numéricas e mantém a referência jurídica",()=>{
  expect(lessonHeading("Aula 01 - Parte 2 - AULA 1: Art. 5º — Da igualdade")).toEqual({context:"Aula 01 · Parte 2",subject:"Art. 5º – Da igualdade"});
  expect(lessonHeading("Aula 03 — Aula 3 — Juros — Juros")).toEqual({context:"Aula 03",subject:"Juros"});
 });
+it("identifica a parte quando o assunto só repete o número da aula",()=>{
+ expect(lessonHeading("PCMG Português - Aula 07 - Parte 02 - AULA 07 - Aula 07"))
+   .toEqual({context:"PCMG Português · Aula 07",subject:"Parte 02"});
+});
