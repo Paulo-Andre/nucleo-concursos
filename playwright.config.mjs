@@ -7,6 +7,12 @@ export default defineConfig({
   projects:[
     {name:"chromium-mobile",use:{...devices["iPhone 13"],browserName:"chromium"}},
     {name:"chromium-desktop",use:{...devices["Desktop Chrome"],viewport:{width:1440,height:900}}},
+    ...(process.env.QA_CROSS_BROWSER==="1" ? [
+      {name:"webkit-mobile",testMatch:/\/(nucleo-2|study-tools)\.e2e\.mjs$/,retries:0,
+        use:{...devices["iPhone 13"],browserName:"webkit"}},
+      {name:"firefox-desktop",testMatch:/\/(keyboard|study-tools)\.e2e\.mjs$/,retries:0,
+        use:{...devices["Desktop Firefox"],viewport:{width:1440,height:900}}},
+    ] : []),
   ],
   webServer:{
     command:"pnpm start",

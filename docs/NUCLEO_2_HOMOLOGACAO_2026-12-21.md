@@ -2,7 +2,7 @@
 
 ## Decisão de 26/12/2026
 
-**NO-GO para a próxima publicação.** Na [matriz vigente](#aceite-26), 2 seções estão concluídas, 20 parciais e uma bloqueada. A autorização citada abaixo valeu apenas para a versão anterior. Consultar o [procedimento de publicação, cópia externa e retorno](NUCLEO_2_PUBLICACAO.md).
+**NO-GO para a próxima publicação.** Na [matriz vigente](#aceite-26), 4 seções estão concluídas, 18 parciais e uma bloqueada. A autorização citada abaixo valeu apenas para a versão anterior. Consultar o [procedimento de publicação, cópia externa e retorno](NUCLEO_2_PUBLICACAO.md).
 
 ## Histórico
 
@@ -150,35 +150,41 @@ Esta tabela retoma a numeração da matriz de aceite original e substitui o esta
 
 ## Matriz vigente em 26/12/2026
 
-A implementação em `d6a9bd782199a25824e48edb6b22a1236290b100` passou na [regressão completa](https://github.com/Paulo-Andre/nucleo-concursos/actions/runs/51883107848) e nas [integrações de QA](https://github.com/Paulo-Andre/nucleo-concursos/actions/runs/51883107733). Revalidar os dois fluxos para qualquer novo SHA antes de publicar.
+A rodada anterior em `d6a9bd782199a25824e48edb6b22a1236290b100` passou na [regressão completa](https://github.com/Paulo-Andre/nucleo-concursos/actions/runs/51883107848) e nas [integrações de QA](https://github.com/Paulo-Andre/nucleo-concursos/actions/runs/51883107733). Revalidar os dois fluxos para qualquer novo SHA antes de publicar.
 
 - TypeScript, migrações limpas, restauração de SQL sintético e compilação passaram. Vitest aprovou 354 testes em 135 arquivos. Os dois casos de credenciais omitidos nessa suíte passaram no fluxo separado com seis testes de Mercado Pago e um de Resend. Sem cobrança ou envio.
 - Chromium aprovou 42 casos. As duas omissões móveis são verificações únicas de PDF privado e da matriz de nove larguras entre 320 e 1920 px, ambas executadas no perfil desktop.
 - Em MySQL descartável, Firefox desktop e WebKit móvel passaram nos percursos de sincronização do foco e de prova, retomada e gestão. No WebKit foi necessário configurar o Mesa. Houve dois fechamentos inesperados da página em pontos diferentes. O percurso longo passou com renderização por software, duas threads de renderização, JIT concorrente desativado e limite local ampliado de 80 para 180 segundos. A causa dos fechamentos não foi isolada. [Captura da revisão ROOT em WebKit](evidencias/2026-12-26/webkit-mobile-diagnostico.png).
-- O preflight confirmou 32 arquivos SQL. A cópia cifrada local anterior foi restaurada com 39 tabelas verificadas. Falta gerar e restaurar de forma independente o pacote atualizado com override e PEM em mídia externa.
+- O preflight confirmou 32 arquivos SQL. A cópia cifrada local anterior foi restaurada com 39 tabelas verificadas. A política atual consta abaixo.
+
+### Atualização de 26/12 após a opção por cópia local
+
+O proprietário dispensou a mídia externa nesta etapa. A criptografia e a restauração local não evitam perda simultânea do servidor e dos backups. Consultar os riscos e comandos no [procedimento de publicação](NUCLEO_2_PUBLICACAO.md). O aceite de inventário e recuperação local não autoriza a troca de versão.
+
+A revisão técnica inclui d5daee7, 4fb3232 e ad29417. Confirmar os dois resultados em [Actions para a branch](https://github.com/Paulo-Andre/nucleo-concursos/actions?query=branch%3Afeat%2Fnucleo-concursos-2) no SHA exato. Nenhuma publicação ou migração ativa nesta etapa.
 
 | Seção | Estado | Evidência ou pendência |
 | --- | --- | --- |
 | 1 · Origem | Concluída | SHA local e remoto iguais em d6a9bd7, dois fluxos aprovados e main preservada em 23e1843. |
-| 2 · Inventário | Parcial | Pacote GPG local restaurado com assinatura e manifesto válidos. Faltam mídia independente e custódia externa. |
+| 2 · Inventário | Concluída | Pacote local GPG assinado, com banco, dados, configurações, override, PEM público, fonte anterior e referência da imagem. Cópias anteriores preservadas. |
 | 3 · Sistema visual | Parcial | Legenda da demonstração ajustada para herdar o contraste do tema. Falta aceite da paleta institucional definitiva |
 | 4 · Painel | Parcial | Prática adaptativa trata identificadores equivalentes e ordena datas por instante. Falta uso longitudinal em dispositivos reais |
 | 5 · Navegação | Parcial | Avaliação humana da fala e percursos restantes |
 | 6 · Leitor | Parcial | Rolagem automática validada no leitor integrado. Lista de exercícios limitada e memorizada. Conferir mídias reais autorizadas |
 | 7 · Questões | Parcial | Curadoria histórica e definição editorial para provas de domínio alteradas |
-| 8 · Diagnóstico | Parcial | Calibrar dificuldade e recência com dados longitudinais autorizados. |
+| 8 · Diagnóstico | Parcial | Respostas futuras não substituem erros anteriores no diagnóstico. Falta calibrar dificuldade e recência com histórico autorizado. |
 | 9 · Edital | Parcial | Conferência das fontes oficiais |
-| 10 · Revisões | Parcial | Verificar retenção em uso prolongado. Avaliações anteriores ao novo registro não foram reconstruídas |
+| 10 · Revisões | Parcial | Testes nas fronteiras de 2, 7 e 14 dias aprovados. Falta medir retenção em uso prolongado. |
 | 11 · Simulados | Parcial | Conferir regras oficiais por concurso. Salvamento opcional na conta com controle de versão, retomada por até sete dias e conferência do conteúdo vigente. |
 | 12 · Domínio | Parcial | Validar os limiares do mapa e da prova de domínio em uso longitudinal. |
 | 13 · Competição | Parcial | Obter aceite das regras de competição e limites pedagógicos. |
 | 14 · Agenda | Parcial | Validar agenda e reagendamento em uso longitudinal. |
 | 15 · Administração | Parcial | Conferir o acervo autorizado e a cobertura dos controles por categoria administrativa. |
 | 16 · Importação | Parcial | Fila com percentual por arquivo confirmado, retomada por hash e seleção parcial de linhas. Retomada dos lotes confirmados no mesmo navegador testada em celular e desktop. Falta conferir arquivos legados autorizados. |
-| 17 · Comércio | Parcial | Identidade e testes de webhook passaram. Resend confirmou o domínio. Faltam entrega pública de webhook em homologação, meios habilitados e aceite comercial. |
-| 18 · Segurança | Parcial | A autenticação externa passou. Falta revisão independente do histórico e das integrações. |
-| 19 · Desempenho | Parcial | 30 autorizações de PDF em 10 trios concorrentes passaram em 50 ms no MySQL descartável. Medição da função de acesso, sem tráfego HTTP. Falta perfil real de demanda. |
-| 20 · Banco e cópias | Parcial | Última leitura registrada com 32/32 hashes correspondentes. Falta recuperação independente do pacote externo e janela autorizada. |
-| 21 · QA | Parcial | CI externo aprovado. Contraste e temporizador aprovados no CI. Faltam fala, estabilidade do WebKit e aparelhos físicos. |
+| 17 · Comércio | Parcial | Webhook HTTP local assinado e repetido, assinatura inválida, ausente e vencida testados. Falta entrega do provedor em URL pública de QA e aceite dos meios comerciais. |
+| 18 · Segurança | Parcial | Recusas simultâneas serializadas com aprovação. Rejeição de IDs inválidos antes de consulta. Debug removido da compilação. Falta revisão independente. |
+| 19 · Desempenho | Parcial | 30 leituras HTTP em dez trios locais, p95 de 19,4 ms para saúde, prontidão e configurações em conjunto. HTML do build de QA de 367.983 para 761 bytes. Falta perfil representativo de demanda. |
+| 20 · Banco e cópias | Concluída | Cópia local atual restaurada em MySQL 8.4 isolado. 39 tabelas verificadas, 2.971 registros preservados, 32 hashes conferidos, leitura pelas duas versões. Nova captura com escrita suspensa na janela. |
+| 21 · QA | Parcial | Seis varreduras axe sem violações reportadas nos critérios selecionados até WCAG 2.2 AA. WebKit local passou os dois percursos e depois fechou uma página no Radar na segunda rodada. Conferir execução limpa no CI. Faltam fala humana e aparelhos físicos. |
 | 22 · Retomada | Concluída | Execução externa, alterações e limitações registradas para retomada. |
-| 23 · Publicação | Bloqueada | Bloqueada até recuperação externa, aceite do candidato e autorização de janela. |
+| 23 · Publicação | Bloqueada | Exige aceite das pendências, CI no SHA exato, autorização de janela e captura local final. Mídia externa dispensada pelo proprietário. |

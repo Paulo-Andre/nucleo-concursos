@@ -86,10 +86,11 @@ jobs:
         run: pnpm build
       - name: Instalar Playwright apenas neste job de QA
         run: pnpm add -D @playwright/test@1.56.0 @axe-core/playwright@4.10.2 --ignore-scripts
-      - name: Instalar Chromium de homologação
-        run: pnpm exec playwright install --with-deps chromium
+      - name: Instalar Chromium, WebKit e Firefox
+        run: pnpm exec playwright install --with-deps chromium webkit firefox
       - name: Testar jornadas em navegador real (mobile e desktop)
         env:
+          QA_CROSS_BROWSER: '1'
           LOCAL_STORAGE_DIR: /tmp/nucleo-pdf-qa
         run: pnpm exec playwright test --config=playwright.config.mjs
       - name: Guardar evidências de falhas do navegador

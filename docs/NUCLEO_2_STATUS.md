@@ -1,6 +1,12 @@
 # Núcleo Concursos 2.0 • continuidade
 
-## 26/12/2026 • regressão do candidato aprovada
+## 26/12/2026 • preparação local sem publicação
+
+A decisão vigente dispensa a mídia externa e mantém a restauração obrigatória. [Matriz atual](NUCLEO_2_HOMOLOGACAO_2026-12-21.md#aceite-26) com 4 seções encerradas, 18 parciais e publicação bloqueada. [Procedimento local e retorno](NUCLEO_2_PUBLICACAO.md). O pacote local criado às 12h00 de Brasília teve assinatura, manifesto e restauração SQL conferidos. A rotina não congelou escritas. O identificador e os hashes ficam no armazenamento privado.
+
+No WebKit foi identificado envio do coletor de depuração para uma rota ausente no build com NODE_ENV=test. O coletor e as ferramentas de desenvolvimento ficaram restritos ao servidor de desenvolvimento. Outra falha intermitente de fechamento da página não teve causa comprovada. Incluídos percursos sem repetição automática de WebKit e Firefox no CI. As seis avaliações locais axe, o webhook HTTP sintético e 13 testes de aprendizagem passaram.
+
+## 26/12/2026 • regressão anterior (histórico)
 
 A [matriz vigente](NUCLEO_2_HOMOLOGACAO_2026-12-21.md#aceite-26) registra o SHA, as execuções do GitHub e os ensaios locais. 2 de 23 seções encerradas. A publicação segue bloqueada. Conferir a cópia externa independente, os aceites pendentes e a autorização específica antes de executar o [procedimento de publicação](NUCLEO_2_PUBLICACAO.md).
 
