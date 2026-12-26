@@ -57,16 +57,16 @@ export function CommercePanel({ onClose, initialPlanId }: { onClose: () => void;
         <button onClick={onClose} aria-label="Fechar planos" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#d8d0c1] text-[#315a5d]"><X className="h-5 w-5" /></button>
       </header>
       <div className="space-y-8 p-5 sm:p-7">
-        <section className="rounded-2xl border border-[#c8dcd6] bg-[#edf7f5] p-4 sm:flex sm:items-end sm:justify-between sm:gap-5">
+        {plans.isSuccess && catalog.length>0 && <section className="rounded-2xl border border-[#c8dcd6] bg-[#edf7f5] p-4 sm:flex sm:items-end sm:justify-between sm:gap-5">
           <div><div className="flex items-center gap-2"><TicketPercent className="h-5 w-5 text-[#0e5a70]" /><h3 className="font-display font-bold text-[#173d4a]">Possui um cupom?</h3></div><p className="mt-1 text-xs leading-5 text-[#52716f]">O desconto é validado ao solicitar o plano. Um cupom de 100% libera o acesso imediatamente.</p></div>
           <label className="mt-3 block sm:mt-0"><span className="block text-sm font-semibold text-[#315a5d]">Código do cupom (opcional)</span><input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Digite seu cupom" maxLength={48} className="mt-1.5 h-11 w-full rounded-xl border border-[#a9cfc4] bg-white px-3 text-sm font-bold uppercase tracking-wide outline-none focus:ring-2 focus:ring-[#82cfbf] sm:w-52" /></label>
-        </section>
+        </section>}
         {notice && <p role={noticeTone === "error" ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm font-semibold leading-6 ${noticeTone === "error" ? "border-[#d7a8a0] bg-[#fff5f2] text-[#953e38]" : "border-[#b9d6cb] bg-[#edf8f4] text-[#17644e]"}`}>{notice}</p>}
         <section><div className="mb-4 flex items-center gap-2"><ShoppingBag className="h-5 w-5 text-[#0e5a70]" /><h3 className="font-display text-lg font-bold text-[#173d4a]">Catálogo disponível</h3></div>
           {!plans.isLoading && catalog.length > 0 && <div className="mb-4"><CourseFilterToolbar plans={catalog} filters={filters} onChange={setFilters} compact /></div>}
           {filteredCatalog.length>1 && <details className="mb-6 rounded-xl border bg-card p-4 text-card-foreground">
             <summary className="cursor-pointer font-bold">Comparar os {filteredCatalog.length} pacotes encontrados</summary>
-            <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm">
+            <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Comparação dos pacotes"><table className="w-full text-left text-sm">
               <caption className="pb-3 text-left">Valores antes da aplicação de cupons</caption>
               <thead><tr><th>Plano</th><th>Cursos incluídos</th><th>Acesso</th><th>Valor</th></tr></thead>
               <tbody>{filteredCatalog.map(plan=><tr key={plan.id} className="border-t">

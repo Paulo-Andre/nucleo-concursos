@@ -19,3 +19,10 @@ describe("filtros do catálogo comercial", () => {
     expect(marketplaceFilterOptions(plans)).toEqual({ states: ["BA", "Nacional"], areas: ["Policial/Militar", "Saúde"] });
   });
 });
+
+it("combina termos sem acentos e exige todos os filtros no mesmo curso",()=>{
+ const mixed={...plans[0],title:"Pacote",courses:plans.flatMap(p=>p.courses??[])};
+ expect(filterMarketplacePlans([mixed],{search:"saude calculos",area:"Saúde",state:"BA",kind:"all"})).toEqual([mixed]);
+ expect(filterMarketplacePlans([mixed],{search:"",area:"Saúde",state:"Nacional",kind:"all"})).toEqual([]);
+ expect(filterMarketplacePlans([mixed],{search:"federal",area:"Saúde",state:"",kind:"all"})).toEqual([]);
+});

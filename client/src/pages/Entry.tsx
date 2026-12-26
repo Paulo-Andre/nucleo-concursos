@@ -55,7 +55,7 @@ export default function Home() {
   if (loading) return <div className="grid min-h-screen place-items-center bg-[#152d38] text-sm font-bold text-[#e8e4d9]">Carregando credencial...</div>;
   if (storefrontPreview) return <PublicStorefront previewMode onLogin={() => undefined} onChoosePlan={() => undefined} />;
   if (courseMarketplacePath && !isAuthenticated && !accessMode) {
-    return <CourseMarketplace onChoosePlan={startPlanAcquisition} onBack={() => window.location.assign("/")} />;
+    return <CourseMarketplace brandName={identity.data?.brandName} onChoosePlan={startPlanAcquisition} onBack={() => window.location.assign("/")} />;
   }
   if (!isAuthenticated) {
     if (accessMode) return <AccessGate identity={identity.data} initialMode={accessMode} selectedPlanPending={Boolean(pendingPlanId)} onGoHome={goToStorefrontHome} onViewPackages={goToStorefrontPackages} onBackToStorefront={goToStorefrontHome} onAuthenticated={(hadActiveSession) => { if (hadActiveSession) window.sessionStorage.setItem("nucleo-session-replaced-notice", "1"); window.location.reload(); }} />;

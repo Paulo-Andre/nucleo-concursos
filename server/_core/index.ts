@@ -51,6 +51,12 @@ async function startServer() {
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     next();
   });
+  // O hostname de destino é fixo. O www precisa também estar roteado na Cloudflare.
+  app.use((req,res,next)=>{
+    if (!/^www\.nucleoconcursos\.com\.?(?::\d+)?$/i.test(req.headers.host ?? "")) return next();
+    const path=req.originalUrl.startsWith("/") ? req.originalUrl : "/";
+    return res.redirect(308, "https://nucleoconcursos.com"+path);
+  });
   app.get("/api/health", (_req, res) => {
     res.set("Cache-Control", "no-store").json({ status: "ok" });
   });

@@ -1,3 +1,4 @@
+import {lessonLabel} from "@/lib/publishedStudyContents";
 import {formatBrazilDate} from "@shared/brazilStudyDay";
 import {LessonTitle,LessonSummary} from "@/components/LessonSummary";
 import {lessonSummary,lessonStage,stageLabels} from "@/lib/publishedStudyContents";
@@ -617,7 +618,7 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
           {!tutorialCourse && view === "Competição" && <><CompetitionMedal identity={personalCompetitionIdentity} totalPoints={personalCompetitionScoreQuery.data?.totalPoints ?? 0} position={personalCompetitionScoreQuery.data?.position ?? null} loading={personalCompetitionScoreQuery.isLoading} /><CompetitionArea defaultCourseId={effectiveContestId} /><CompetitionProgressPanel defaultCourseId={effectiveContestId} /></>}
           {!tutorialCourse && view === "Revisar" && <ReviewArea questions={activeCourseSearchQuestions} retryErrors={items=>beginAttempt(items,false)} state={state} lessons={lessons as StudyProgressItem[]} loading={contentProgressQuery.isLoading} error={contentProgressQuery.isError} open={openScheduledContent} library={()=>setView("Conteúdo")} personalReviews={[...(personalReviewsQuery.data ?? [])].sort((a,b)=>Number(b.due)-Number(a.due)) as PersonalReviewItem[]} personalReviewsLoading={personalReviewsQuery.isLoading} onStartQuestion={(question) => { setManualQuickQuestion(question); setQuickAnswer(null); setView("Painel"); }} onCompletePersonalReview={completePersonalReview} onRemovePersonalReview={removePersonalReview} reviewPending={completePersonalReviewMutation.isPending || removePersonalReviewMutation.isPending} />}
           {view === "Histórico" && <AttemptHistory key={state.simulations.at(-1)?.id} count={state.simulationCount} items={state.simulations} formatTime={formatTime}/>}
-          {view === "Cursos" && <CourseMarketplace onChoosePlan={(planId) => { setCommercePlanFocus(planId); setCommerceOpen(true); }} onBack={() => setView("Painel")} />}
+          {view === "Cursos" && <CourseMarketplace embedded brandName={platformSettingsQuery.data?.brandName} onChoosePlan={(planId) => { setCommercePlanFocus(planId); setCommerceOpen(true); }} onBack={() => setView("Painel")} />}
           {view === "Acessos" && <MyAccessesArea onBuyMore={() => setView("Cursos")} />}
         </>}</div>
         {!simulation&&!simulationResult&&!menuOpen&&<nav className="nc-dock" aria-label="Acesso rápido">
@@ -903,7 +904,7 @@ function StudyArea({
           Sugestões de aula
           <select value={selectedContentId} onChange={event => setFilters(current => ({ ...current, contentId: event.target.value }))} className="filter-control mt-1.5">
             <option value="all">Todos os resultados</option>
-            {filterPublishedStudyContents(availableByDiscipline,{...activeFilters,contentId:"all"}).filter((l,i)=>i<12||String(l.id)===selectedContentId).map(item => <option key={item.id} value={String(item.id)}>{item.title}</option>)}
+            {filterPublishedStudyContents(availableByDiscipline,{...activeFilters,contentId:"all"}).filter((l,i)=>i<12||String(l.id)===selectedContentId).map(item => <option key={item.id} value={String(item.id)}>{lessonLabel(item.title)}</option>)}
           </select>
         </label>
         <label className="min-w-0 text-sm font-semibold text-[#254751]">
@@ -933,7 +934,7 @@ function StudyArea({
         const done = item.progress?.status === "completed";
         const started = !done && item.progress?.status === "started";
         const status = stageLabels[lessonStage(item)];
-        return <button type="button" key={item.id} onClick={() => legacy ? onOpen(legacy) : onOpenPublished(item)} aria-label={`Abrir aula ${item.title}. Situação: ${status}`} className="group shell-card study-content-card flex min-h-48 flex-col overflow-hidden p-5 text-left">
+        return <button type="button" key={item.id} onClick={() => legacy ? onOpen(legacy) : onOpenPublished(item)} aria-label={`Abrir aula ${lessonLabel(item.title)}. Situação: ${status}`} className="group shell-card study-content-card flex min-h-48 flex-col overflow-hidden p-5 text-left">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             {item.notice && <span className="rounded-full border border-[#8bc9b7] bg-[#ecfaf4] px-2 py-1 text-xs font-semibold text-[#176a5a]">{item.notice.label}</span>}
             <span className={`rounded-lg px-2 py-1 text-xs font-bold ${done ? "bg-[#e4f3ed] text-[#17644e]" : started ? "bg-[#fff1d7] text-[#795213]" : "bg-[#edf0f0] text-[#4b6268]"}`}>{done && <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden="true"/>}{status}</span>
