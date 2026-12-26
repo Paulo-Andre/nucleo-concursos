@@ -41,6 +41,21 @@ class Capture(unittest.TestCase):
                                "qa", str(helper)])
         self.assertNotEqual(proc.returncode, 0)
 
+    def test_backing_disks(self):
+        subprocess.run(["bash", "-euc", """
+            source "$1"
+            media=/qa-media TARGET_DIR=/qa-project NUCLEO_MEDIA_UUID=qa
+            findmnt(){ if [[ "$3" == UUID ]]; then echo qa; else echo "$media"; fi; }
+            stat(){ if [[ "$3" == "$media" ]]; then echo 2; else echo 1; fi; }
+            backing_disks(){ if [[ "$1" == "$media" ]]; then echo "$disks"; else echo 8:0; fi; }
+            disks="8:0 8:16"
+            if verify_media 2>/dev/null; then exit 1; fi
+            disks=""
+            if verify_media; then exit 1; fi
+            disks="8:16"
+            verify_media
+        """, "qa", str(helper)], check=True)
+
 
 if __name__ == "__main__":
     unittest.main()

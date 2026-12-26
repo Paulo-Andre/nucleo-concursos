@@ -1,20 +1,22 @@
 # Núcleo Concursos 2.0 • publicação e retorno
 
-## Estado atual em 24/12/2026
+## Plano da próxima janela
 
-Versão 0607e49 publicada diretamente no Mini PC por autorização expressa, sem novo backup. Ver [execução, configuração local e evidências](NUCLEO_2_STATUS.md). O histórico ativo já tem 32 entradas. Não repetir a reconciliação. O roteiro a seguir documenta a primeira transição planejada e precisa considerar o compose.override.yaml local em versões futuras.
+**NO-GO até autorização expressa e aceite dos requisitos pendentes.** A origem em execução foi identificada como `0607e49`. Conferir a imagem novamente antes da janela. O histórico conferido em leitura contém as 32 entradas esperadas. Não há SQL novo a aplicar neste candidato. Interromper se o preflight divergir. As instruções sobre históricos de 15 ou 31 entradas abaixo descrevem ensaios anteriores e não autorizam intervenções no banco ativo.
 
-## Decisão anterior à autorização
+1. Executar `bash scripts/deploy-once-selfhost.sh --check` no diretório do projeto. Conferir a branch, igualdade do SHA local e remoto, sucesso de **QA segurança e regressão** e **QA integrações externas** nesse SHA, alterações locais e [matriz de aceite](NUCLEO_2_HOMOLOGACAO_2026-12-21.md). Registrar os links e o SHA em inventário privado.
+2. Preservar a imagem anterior por ID com `docker image save` em armazenamento protegido e testar o carregamento em máquina isolada. O pacote do script guarda uma referência à imagem. Na recuperação em outro host, conservar o caminho do PEM definido no override e conferir o hash da chave pública com o servidor autorizado.
+3. Montar mídia externa dedicada com UUID verificado, permissões privadas e suporte a hard links. Conferir com `findmnt -T "$NUCLEO_MEDIA" -o SOURCE,UUID,TARGET` e `lsblk -s`. A verificação rejeita partições no mesmo disco físico e dispositivos sem origem física identificável. Manter chave privada de recuperação e frase em custódia independente. Validar a assinatura por fingerprint conhecido em outra estação. O pacote local de 25/12 é anterior à inclusão explícita de compose.override.yaml e mysql-public.pem. Gerar novo pacote para a janela.
+4. Bloquear externamente gravações somente no Núcleo e executar as etapas abaixo após autorização. O Compose usa compose.yaml e compose.override.yaml no retorno e acrescenta scripts/compose-release.yaml no candidato. Conferir o espaço necessário para capturas, imagem e compilação antes de iniciar. Conservar a pasta local das capturas em volume privado cifrado.
+5. Só liberar gravações após validar o ID da imagem, a raiz, readiness, configurações, autenticação, matrícula, PDF protegido, estudo e painel ROOT. Se houver falha, manter a janela aberta e seguir o retorno por imagem. Não restaurar dados sobre a base ativa.
 
-Manter o serviço atual. A branch de trabalho está apenas no Mini PC. O banco instalado não passou na conferência do histórico. O serviço Render aponta para outra branch. Não iniciar o serviço de migração do Compose, rodar db:push, restaurar o dump sobre a base ativa ou mudar DNS durante a validação.
+## Procedimento de publicação em duas etapas
 
-## Procedimento de publicação em duas etapas • 24/12/2026
-
-Aplicável à primeira transição do Mini PC. Manter bloqueado até a autorização expressa. Toda a execução ocorre em /srv/projetos/nucleo-concursos na branch feat/nucleo-concursos-2. O script não envia código ao GitHub, não altera DNS e não suspende gravações sozinho. Não usar o serviço migrate ou db:push.
+Toda a execução ocorre em /srv/projetos/nucleo-concursos na branch feat/nucleo-concursos-2. O script não altera DNS nem suspende gravações sozinho. Não usar o serviço migrate ou db:push.
 
 ### Antes de abrir a janela
 
-1. Confirmar o destino do domínio e www, a origem Git pública, a política de implantação automática do Render e as permissões. Obter autorização antes de enviar a branch. Validar no CI o SHA exato, revisar seu histórico, testar o artefato em homologação e concluir os aceites da [matriz](NUCLEO_2_HOMOLOGACAO_2026-12-21.md). Executar o fluxo manual de [integrações](NUCLEO_2_RETORNO_FINAL.md) com segredos exclusivos de QA.
+1. Confirmar o destino do domínio e www, a origem Git pública, a política de implantação automática do Render e as permissões. Validar no CI o SHA exato, revisar seu histórico, testar o artefato em homologação e concluir os aceites da [matriz](NUCLEO_2_HOMOLOGACAO_2026-12-21.md). Executar o fluxo de [integrações](NUCLEO_2_RETORNO_FINAL.md) com segredos exclusivos de QA.
 2. Reservar espaço para duas cópias locais, contexto de compilação e imagens. Manter o repositório, a pasta privada de backups e a restauração em armazenamento restrito e protegido. Preservar separadamente a imagem anterior e os segredos. O pacote externo inclui .env, configurações, arquivos locais, fonte de retorno, dump e referência à imagem. A referência sozinha não permite recriar uma imagem perdida.
 3. Conferir as variáveis abaixo em sessão restrita e exportá-las. Não registrar segredos em comandos ou logs. Validar que o usuário do contêiner consegue ler o PEM e que o serviço autentica em uma conexão nova. O caminho automatizado requer o arquivo de chave pública mesmo se houver TLS.
 
@@ -51,7 +53,7 @@ NUCLEO_DEPLOY_CONFIRM=APLICAR NUCLEO_MIGRATE_CONFIRM=RECONCILIAR \
 1. A rotina confere a mídia e a recuperação, etiqueta a imagem anterior, compila o SHA autorizado e ensaia a imagem candidata com a anterior em MySQL sem rede externa. Testa o SQL de transição e o migrador Drizzle em duas restaurações independentes. Uma nova captura precisa coincidir com a original antes da gravação. Diferença exige interromper, investigar e iniciar outra preparação.
 2. Com 15 entradas exatas e DDL correspondente a 0030, o script adiciona 16 metadados em transação. Com 31, aplica apenas 0031. Com 32, só confere. Valida as datas, hashes e valores originais. Em falha de banco, manter escritas bloqueadas e inspecionar o ponto de interrupção. A DDL do MySQL pode confirmar implicitamente. Nunca repetir às cegas ou restaurar sobre a base ativa.
 3. A troca recria somente app. Verifica o ID da imagem, HTML, configurações armazenadas e /api/ready. Em erro de troca ou saúde tenta voltar ao ID anterior e valida HTML e configurações. O retorno da imagem preserva os dados e o histórico já confirmados. Se falhar, seguir o retorno manual abaixo com BACKUP apontando para $HOME/backups-nucleo/$NUCLEO_RELEASE_ID.
-4. Conferir o histórico com `bash scripts/deploy-once-selfhost.sh --check` após a transição. Esse comando de leitura recusa históricos incompletos. Conferir vitrine, acesso ROOT e aluno, aulas, questões, revisões, matrícula e uploads sem disparar cobrança ou envio. Liberar gravações e tráfego só com aceite registrado. Manter NUCLEO_MYSQL_KEY_FILE e os dois arquivos Compose em futuras recriações da candidata, usando `docker compose -f compose.yaml -f scripts/compose-release.yaml`. Remover confirmações da sessão e aplicar a retenção aprovada às cópias locais.
+4. Conferir o histórico com `bash scripts/deploy-once-selfhost.sh --check` após a transição. Esse comando de leitura recusa históricos incompletos. Conferir vitrine, acesso ROOT e aluno, aulas, questões, revisões, matrícula e uploads sem disparar cobrança ou envio. Liberar gravações e tráfego só com aceite registrado. Manter NUCLEO_MYSQL_KEY_FILE e os três arquivos Compose em futuras recriações da candidata, usando `docker compose -f compose.yaml -f compose.override.yaml -f scripts/compose-release.yaml`. Remover confirmações da sessão e aplicar a retenção aprovada às cópias locais.
 
 ### Limites dos ensaios
 
@@ -70,7 +72,7 @@ previous="$(cat "$BACKUP/imagem-anterior.sha")"
 tag="$(cat "$BACKUP/imagem-rollback")"
 test "$(docker image inspect --format '{{.Id}}' "$tag")" = "$previous"
 docker image tag "$tag" nucleo-concursos-app:latest
-docker compose up -d --no-deps --no-build --force-recreate app
+docker compose -f compose.yaml -f compose.override.yaml up -d --no-deps --no-build --force-recreate app
 test "$(docker inspect --format '{{.Image}}' nucleo-app)" = "$previous"
 curl --fail --silent --retry 8 --retry-connrefused http://127.0.0.1:3000/ >/dev/null
 curl --fail --silent http://127.0.0.1:3000/api/trpc/platform.settings >/dev/null

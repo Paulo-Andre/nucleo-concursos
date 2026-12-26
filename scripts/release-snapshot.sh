@@ -19,10 +19,26 @@ capture_snapshot() {
   (cd "$dest"; sha256sum image db.sql.gz files.tar.gz source.tar.gz > SHA256SUMS)
 }
 
+backing_disks() {
+  local device
+  device=$(findmnt -n -o SOURCE -T "$1") || return 1
+  lsblk -snr -o TYPE,MAJ:MIN "$device" | awk '$1=="disk"{print $2}'
+}
+
 verify_media() {
-  [[ "$media" != / && "$(findmnt -n -o TARGET -T "$media")" == "$media" ]]
-  [[ "$(findmnt -n -o UUID -T "$media")" == "${NUCLEO_MEDIA_UUID:?}" ]]
-  [[ "$(stat -c %d "$media")" != "$(stat -c %d "$TARGET_DIR")" ]]
+  [[ "$media" != / && "$(findmnt -n -o TARGET -T "$media")" == "$media" ]] || return 1
+  [[ "$(findmnt -n -o UUID -T "$media")" == "${NUCLEO_MEDIA_UUID:?}" ]] || return 1
+  [[ "$(stat -c %d "$media")" != "$(stat -c %d "$TARGET_DIR")" ]] || return 1
+  local system_disks external_disks disk
+  system_disks=$(backing_disks "$TARGET_DIR") || return 1
+  external_disks=$(backing_disks "$media") || return 1
+  [[ -n "$system_disks" && -n "$external_disks" ]] || return 1
+  for disk in $external_disks; do
+    if grep -Fxq "$disk" <<< "$system_disks"; then
+      echo "A mídia compartilha um disco físico com o projeto." >&2
+      return 1
+    fi
+  done
 }
 
 verify_recovery() {
