@@ -17,7 +17,10 @@ class Capture(unittest.TestCase):
                 set -o pipefail
                 source "$HELPER"
                 mkdir data
-                touch .env compose.yaml Dockerfile .dockerignore
+                touch .env compose.yaml compose.override.yaml Dockerfile .dockerignore
+                echo public-qa > qa.pem
+                NUCLEO_MYSQL_KEY_FILE="$PWD/qa.pem"
+                NUCLEO_MYSQL_KEY_SHA256=$(sha256sum qa.pem | cut -d' ' -f1)
                 echo teste > data/arquivo
                 previous_image=exemplo db_id=qa
                 docker(){ echo 'CREATE TABLE qa (id INT);'; }
@@ -29,6 +32,8 @@ class Capture(unittest.TestCase):
                 ! cmp -s a/SHA256SUMS c/SHA256SUMS || exit 1
                 (cd a; sha256sum --quiet -c SHA256SUMS)
                 tar tzf a/files.tar.gz | grep -Fxq data/arquivo
+                tar tzf a/files.tar.gz | grep -Fxq compose.override.yaml
+                tar xOf a/files.tar.gz mysql-public.pem | cmp - qa.pem
             """], cwd=tmp, env=env, check=True)
 
     def test_no_internal_volume(self):

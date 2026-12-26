@@ -14,11 +14,11 @@ cd "$TARGET_DIR"
 [[ "$(git rev-parse --show-toplevel)" == "$TARGET_DIR" ]]
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME QA_CANDIDATE_MODULES QA_CANDIDATE_DIST
 [[ -z "${DOCKER_HOST:-}" && "$(docker context show)" == default ]]
-for required in .env compose.yaml Dockerfile .dockerignore; do
+for required in .env compose.yaml compose.override.yaml Dockerfile .dockerignore; do
   [[ -f "$required" && ! -L "$required" ]]
 done
 [[ -d data && ! -L data ]]
-compose(){ docker compose -f compose.yaml "$@"; }
+compose(){ docker compose -f compose.yaml -f compose.override.yaml "$@"; }
 compose config --quiet
 db_id="$(compose ps -q db)"
 [[ "$db_id" =~ ^[a-f0-9]{64}$ && "$(docker inspect --format '{{.Name}}' "$db_id")" == /nucleo-db ]]
@@ -73,7 +73,7 @@ verify_media
 [[ "$(sha256sum "$NUCLEO_MYSQL_KEY_FILE" | cut -d' ' -f1)" == "$NUCLEO_MYSQL_KEY_SHA256" ]]
 [[ "$(docker exec "$db_id" cat /var/lib/mysql/public_key.pem | sha256sum | cut -d' ' -f1)" == "$NUCLEO_MYSQL_KEY_SHA256" ]]
 export NUCLEO_MYSQL_KEY_FILE
-candidate_compose(){ docker compose -f compose.yaml -f scripts/compose-release.yaml "$@"; }
+candidate_compose(){ compose -f scripts/compose-release.yaml "$@"; }
 candidate_compose config --quiet
 root="$HOME/backups-nucleo"
 if [[ "$MODE" == --prepare ]]; then
