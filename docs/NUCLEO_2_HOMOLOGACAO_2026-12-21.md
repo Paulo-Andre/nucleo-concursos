@@ -39,10 +39,10 @@ A coluna de evidência reúne o que foi observado no histórico do projeto e nos
 | --- | --- | --- | --- |
 | 1 · Origem | 1 | Branch isolada. main remota em 23e1843, ancestral local na conferência | Conferir destino e SHA autorizados no momento da liberação |
 | 2 · Inventário | 1 | Snapshot assinado, cifrado, recuperado e testado com chaves distintas | Destino externo e custódia definitiva das chaves |
-| 3 · Sistema visual | 3 | Temas, marca, foco, contraste e fontes locais | Oito cenários de contraste passaram. Falta aceite da paleta institucional definitiva |
-| 4 · Painel | 4 | Foco concluído sincronizado e deduplicado por curso, inclusive em gravações concorrentes | Uso longitudinal em dispositivos reais |
+| 3 · Sistema visual | 3 | Temas, marca, foco, contraste e fontes locais | Legenda da demonstração ajustada para herdar o contraste do tema. Falta aceite da paleta institucional definitiva |
+| 4 · Painel | 4 | Foco concluído sincronizado e deduplicado por curso, inclusive em gravações concorrentes | Prática adaptativa trata identificadores equivalentes e ordena datas por instante. Falta uso longitudinal em dispositivos reais |
 | 5 · Navegação | 3 | Login, atalho, navegação e busca por teclado nos três motores. Foco restaurado após Escape | Avaliação humana da fala e percursos restantes |
-| 6 · Leitor | 4 | Aula extensa, retomada, destaques, vídeo opcional, índice pessoal de PDF e fórmulas sob demanda | Rolagem automática validada no leitor integrado. Conferir mídias reais autorizadas |
+| 6 · Leitor | 4 | Aula extensa, retomada, destaques, vídeo opcional, índice pessoal de PDF e fórmulas sob demanda | Rolagem automática validada no leitor integrado. Lista de exercícios limitada e memorizada. Conferir mídias reais autorizadas |
 | 7 · Questões | 2 e 6 | Anulação auditada, preservação das tentativas concluídas e opção de recuperar itens vigentes de rascunhos comuns | Curadoria histórica e definição editorial para provas de domínio alteradas |
 | 8 · Diagnóstico | 5 | Dificuldade, recência, erros e duração observada por questão | Calibração de critérios com resultados educacionais reais |
 | 9 · Edital | 5 | Arquivo paginado, versões, pesos e vínculos manuais sincronizados por curso e titular | Conferência das fontes oficiais |
@@ -142,26 +142,26 @@ Esta tabela retoma a numeração da matriz de aceite original e substitui o esta
 
 | Seção | Estado | Evidência ou pendência |
 | --- | --- | --- |
-| 1 · Origem | Parcial | Branch remota confirmada em 733a7e1. Integrações aprovadas. Conferir a regressão completa do candidato final. |
+| 1 · Origem | Parcial | Branch remota confirmada em 1926a11. Para fechar, conferir a igualdade do SHA e os dois fluxos em Actions no candidato final. |
 | 2 · Inventário | Parcial | Pacote GPG local restaurado com assinatura e manifesto válidos. Faltam mídia independente e custódia externa. |
-| 3 · Sistema visual | Parcial | Oito cenários de contraste passaram. Falta aceite da paleta institucional definitiva |
-| 4 · Painel | Parcial | Uso longitudinal em dispositivos reais |
+| 3 · Sistema visual | Parcial | Legenda da demonstração ajustada para herdar o contraste do tema. Falta aceite da paleta institucional definitiva |
+| 4 · Painel | Parcial | Prática adaptativa trata identificadores equivalentes e ordena datas por instante. Falta uso longitudinal em dispositivos reais |
 | 5 · Navegação | Parcial | Avaliação humana da fala e percursos restantes |
-| 6 · Leitor | Parcial | Rolagem automática validada no leitor integrado. Conferir mídias reais autorizadas |
+| 6 · Leitor | Parcial | Rolagem automática validada no leitor integrado. Lista de exercícios limitada e memorizada. Conferir mídias reais autorizadas |
 | 7 · Questões | Parcial | Curadoria histórica e definição editorial para provas de domínio alteradas |
 | 8 · Diagnóstico | Parcial | Calibrar dificuldade e recência com dados longitudinais autorizados. |
 | 9 · Edital | Parcial | Conferência das fontes oficiais |
 | 10 · Revisões | Parcial | Verificar retenção em uso prolongado. Avaliações anteriores ao novo registro não foram reconstruídas |
-| 11 · Simulados | Parcial | Conferir regras oficiais por concurso. A recuperação do rascunho segue restrita à sessão do navegador. |
+| 11 · Simulados | Parcial | Conferir regras oficiais por concurso. Salvamento opcional na conta com controle de versão, retomada por até sete dias e conferência do conteúdo vigente. |
 | 12 · Domínio | Parcial | Validar os limiares do mapa e da prova de domínio em uso longitudinal. |
 | 13 · Competição | Parcial | Obter aceite das regras de competição e limites pedagógicos. |
 | 14 · Agenda | Parcial | Validar agenda e reagendamento em uso longitudinal. |
 | 15 · Administração | Parcial | Conferir o acervo autorizado e a cobertura dos controles por categoria administrativa. |
-| 16 · Importação | Parcial | Fila com percentual por arquivo confirmado, retomada por hash e seleção parcial de linhas. Falta conferir arquivos legados autorizados e retomada dentro de um arquivo interrompido. |
+| 16 · Importação | Parcial | Fila com percentual por arquivo confirmado, retomada por hash e seleção parcial de linhas. Retomada dos lotes confirmados no mesmo navegador testada em celular e desktop. Falta conferir arquivos legados autorizados. |
 | 17 · Comércio | Parcial | Identidade e testes de webhook passaram. Resend confirmou o domínio. Faltam entrega pública de webhook em homologação, meios habilitados e aceite comercial. |
 | 18 · Segurança | Parcial | A autenticação externa passou. Falta revisão independente do histórico e das integrações. |
 | 19 · Desempenho | Parcial | 30 autorizações de PDF em 10 trios concorrentes passaram em 50 ms no MySQL descartável. Medição da função de acesso, sem tráfego HTTP. Falta perfil real de demanda. |
 | 20 · Banco e cópias | Parcial | Última leitura registrada com 32/32 hashes correspondentes. Falta recuperação independente do pacote externo e janela autorizada. |
-| 21 · QA | Parcial | CI externo aprovado. Ordem de preparação dos alunos corrigida na regressão completa e conferida em YAML. Falta rodar o fluxo completo no candidato final, avaliar fala e aparelhos físicos. |
+| 21 · QA | Parcial | CI externo aprovado. Validar o resultado do candidato em Actions após correções de contraste e temporizador. Faltam fala e aparelhos físicos. |
 | 22 · Retomada | Concluída | Execução externa, alterações e limitações registradas para retomada. |
 | 23 · Publicação | Bloqueada | Bloqueada até recuperação externa, aceite do candidato e autorização de janela. |

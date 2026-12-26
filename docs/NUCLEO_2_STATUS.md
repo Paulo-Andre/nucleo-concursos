@@ -1,5 +1,11 @@
 # Núcleo Concursos 2.0 • continuidade
 
+## 25/12/2026 • candidato para regressão
+
+Revisadas as [23 seções](NUCLEO_2_HOMOLOGACAO_2026-12-21.md) e o [procedimento de publicação e retorno](NUCLEO_2_PUBLICACAO.md). Os registros abaixo são históricos. A publicação continua bloqueada. Consultar os dois resultados do [GitHub Actions da branch](https://github.com/Paulo-Andre/nucleo-concursos/actions?query=branch%3Afeat%2Fnucleo-concursos-2) pelo SHA exato antes de aceitar um candidato.
+
+A execução 51882159851 aprovou integrações. A 51882159767 encontrou falhas em navegador após passar pela restauração SQL. Correções em 0137b35, 819eb5d, 9b504fe e 47c3b0c abrangem prática adaptativa, isolamento físico da cópia, rascunho na conta, contraste, foco e cobertura do PDF. No ensaio local anterior ao rascunho remoto passaram seis percursos Chromium, incluindo retomada de lotes. Os dois casos de PDF privado foram pulados nesse ensaio. A restauração isolada da cópia local cifrada verificou 39 tabelas. Ainda falta a cópia externa do novo pacote e seu ensaio independente.
+
 ## 15/12/2026 • inventário inicial da fase 1
 
 Base local e origem de integração em cc8041c. O GitHub indica repositório público, main em 23e1843 e 22 branches. A branch local feat/nucleo-concursos-2 ainda não está no remoto. A diferença para main abrange 161 arquivos. Preservar o importador universal, a reconciliação dos vínculos e os cinco itens locais não rastreados.
