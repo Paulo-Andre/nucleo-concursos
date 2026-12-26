@@ -1,5 +1,11 @@
 # Núcleo Concursos 2.0 • homologação de 21/12/2026
 
+## Decisão de 26/12/2026
+
+**NO-GO para a próxima publicação.** Na [matriz vigente](#aceite-26), 2 seções estão concluídas, 20 parciais e uma bloqueada. A autorização citada abaixo valeu apenas para a versão anterior. Consultar o [procedimento de publicação, cópia externa e retorno](NUCLEO_2_PUBLICACAO.md).
+
+## Histórico
+
 **Publicação autorizada e realizada em 24/12 às 15h28.** [Registro da execução](NUCLEO_2_STATUS.md). A decisão técnica e as condições da matriz abaixo retratam o momento anterior à autorização. O histórico ativo agora contém as 32 entradas. A homologação integral permanece pendente.
 
 **Referência histórica.** A revisão inicial de referência foi 820df26. Consulte também a [validação complementar](NUCLEO_2_RETORNO_FINAL.md) na branch local `feat/nucleo-concursos-2`. O trabalho de desenvolvimento, as capturas e os testes usam cópias descartáveis. Nenhuma troca de serviço, alteração de dados ativos, envio remoto ou cobrança foi executada.
@@ -140,9 +146,20 @@ Resultados e capturas desta rodada ficam em [NUCLEO_2_STATUS.md](NUCLEO_2_STATUS
 
 Esta tabela retoma a numeração da matriz de aceite original e substitui o estado anterior para a próxima retomada. [Tentativa 4](https://github.com/Paulo-Andre/nucleo-concursos/actions/runs/51877547148/attempts/4) aprovada em `733a7e18de277747b429e689f99fc4c481026460`. Seis testes de Mercado Pago e um de Resend. A API devolveu o nome exato do domínio configurado com status `verified`. O teste de identidade comparou o ID autenticado com o secret de QA. As assinaturas foram exercitadas com eventos simulados. Nenhum pagamento ou e-mail foi criado.
 
+<a id="aceite-26"></a>
+
+## Matriz vigente em 26/12/2026
+
+A implementação em `d6a9bd782199a25824e48edb6b22a1236290b100` passou na [regressão completa](https://github.com/Paulo-Andre/nucleo-concursos/actions/runs/51883107848) e nas [integrações de QA](https://github.com/Paulo-Andre/nucleo-concursos/actions/runs/51883107733). Revalidar os dois fluxos para qualquer novo SHA antes de publicar.
+
+- TypeScript, migrações limpas, restauração de SQL sintético e compilação passaram. Vitest aprovou 354 testes em 135 arquivos. Os dois casos de credenciais omitidos nessa suíte passaram no fluxo separado com seis testes de Mercado Pago e um de Resend. Sem cobrança ou envio.
+- Chromium aprovou 42 casos. As duas omissões móveis são verificações únicas de PDF privado e da matriz de nove larguras entre 320 e 1920 px, ambas executadas no perfil desktop.
+- Em MySQL descartável, Firefox desktop e WebKit móvel passaram nos percursos de sincronização do foco e de prova, retomada e gestão. No WebKit foi necessário configurar o Mesa. Houve dois fechamentos inesperados da página em pontos diferentes. O percurso longo passou com renderização por software, duas threads de renderização, JIT concorrente desativado e limite local ampliado de 80 para 180 segundos. A causa dos fechamentos não foi isolada. [Captura da revisão ROOT em WebKit](evidencias/2026-12-26/webkit-mobile-diagnostico.png).
+- O preflight confirmou 32 arquivos SQL. A cópia cifrada local anterior foi restaurada com 39 tabelas verificadas. Falta gerar e restaurar de forma independente o pacote atualizado com override e PEM em mídia externa.
+
 | Seção | Estado | Evidência ou pendência |
 | --- | --- | --- |
-| 1 · Origem | Parcial | Branch remota confirmada em 1926a11. Para fechar, conferir a igualdade do SHA e os dois fluxos em Actions no candidato final. |
+| 1 · Origem | Concluída | SHA local e remoto iguais em d6a9bd7, dois fluxos aprovados e main preservada em 23e1843. |
 | 2 · Inventário | Parcial | Pacote GPG local restaurado com assinatura e manifesto válidos. Faltam mídia independente e custódia externa. |
 | 3 · Sistema visual | Parcial | Legenda da demonstração ajustada para herdar o contraste do tema. Falta aceite da paleta institucional definitiva |
 | 4 · Painel | Parcial | Prática adaptativa trata identificadores equivalentes e ordena datas por instante. Falta uso longitudinal em dispositivos reais |
@@ -162,6 +179,6 @@ Esta tabela retoma a numeração da matriz de aceite original e substitui o esta
 | 18 · Segurança | Parcial | A autenticação externa passou. Falta revisão independente do histórico e das integrações. |
 | 19 · Desempenho | Parcial | 30 autorizações de PDF em 10 trios concorrentes passaram em 50 ms no MySQL descartável. Medição da função de acesso, sem tráfego HTTP. Falta perfil real de demanda. |
 | 20 · Banco e cópias | Parcial | Última leitura registrada com 32/32 hashes correspondentes. Falta recuperação independente do pacote externo e janela autorizada. |
-| 21 · QA | Parcial | CI externo aprovado. Validar o resultado do candidato em Actions após correções de contraste e temporizador. Faltam fala e aparelhos físicos. |
+| 21 · QA | Parcial | CI externo aprovado. Contraste e temporizador aprovados no CI. Faltam fala, estabilidade do WebKit e aparelhos físicos. |
 | 22 · Retomada | Concluída | Execução externa, alterações e limitações registradas para retomada. |
 | 23 · Publicação | Bloqueada | Bloqueada até recuperação externa, aceite do candidato e autorização de janela. |

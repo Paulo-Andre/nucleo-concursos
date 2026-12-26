@@ -1,5 +1,9 @@
 # Núcleo Concursos 2.0 • continuidade
 
+## 26/12/2026 • regressão do candidato aprovada
+
+A [matriz vigente](NUCLEO_2_HOMOLOGACAO_2026-12-21.md#aceite-26) registra o SHA, as execuções do GitHub e os ensaios locais. 2 de 23 seções encerradas. A publicação segue bloqueada. Conferir a cópia externa independente, os aceites pendentes e a autorização específica antes de executar o [procedimento de publicação](NUCLEO_2_PUBLICACAO.md).
+
 ## 25/12/2026 • candidato para regressão
 
 Revisadas as [23 seções](NUCLEO_2_HOMOLOGACAO_2026-12-21.md) e o [procedimento de publicação e retorno](NUCLEO_2_PUBLICACAO.md). Os registros abaixo são históricos. A publicação continua bloqueada. Consultar os dois resultados do [GitHub Actions da branch](https://github.com/Paulo-Andre/nucleo-concursos/actions?query=branch%3Afeat%2Fnucleo-concursos-2) pelo SHA exato antes de aceitar um candidato.
