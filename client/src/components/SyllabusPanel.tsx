@@ -1,3 +1,4 @@
+import {lessonLabel} from "@/lib/publishedStudyContents";
 import {formatBrazilDate} from "@shared/brazilStudyDay";
 import {trpc} from "@/lib/trpc";
 import {readStudyWeek} from "@shared/studyWeek";
@@ -194,11 +195,11 @@ export function SyllabusPanel({scope, courseId, lessons, questions, state, open,
               <select className="filter-control" value={available?correction:""} onChange={e=>choose(t.key,e.target.value)}>
                 <option value="">Usar sugestão pelo título</option>
                 <option value="0">Nenhuma aula corresponde</option>
-                {lessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.disciplineName} · {lesson.title}</option>)}
+                {lessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.disciplineName} · {lessonLabel(lesson.title)}</option>)}
               </select>
               {linkSync.failed?"Sincronização pendente.":"O ajuste é compartilhado entre as versões deste curso na sua conta."}
             </label>}
-            {matches.map(l=><button className="ghost-button" key={l.id} onClick={()=>open(l.id)}>{l.progress?.status==="completed" ? "✓ " : ""}{l.title}</button>)}
+            {matches.map(l=><button className="ghost-button" key={l.id} onClick={()=>open(l.id)}>{l.progress?.status==="completed" ? "✓ " : ""}{lessonLabel(l.title)}</button>)}
             {!!related.length && <button className="action-button" onClick={()=>practice(related.slice(0,10),false)}>Praticar assunto</button>}
           </details>;
         })}</div>

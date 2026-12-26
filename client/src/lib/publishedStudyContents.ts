@@ -53,12 +53,20 @@ export function lessonSummary(items:TrackedLesson[]) {
 
 // Mantém o título original no cadastro e no índice de busca.
 export function lessonHeading(title:string) {
-  const parts=title.trim().split(/\s+[-–—]\s+/);
+  const parts=title.trim().replace(/(\b(?:aula|parte|módulo|capítulo|unidade)\s+\d+(?:\.\d+)*):\s+/gi,"$1 - ").split(/\s+[-–—]\s+/);
   const segment=/^(?:m[oó]dulo|aula|parte|cap[ií]tulo|unidade)\s+\d+(?:\.\d+)*$/i;
   const first=parts.findIndex(s=>segment.test(s));
   let end=first;
   if(first>=0) while(end<parts.length-1 && segment.test(parts[end])) end++;
   else end=/^[A-ZÀ-Ü]{2,10}\s+\d+(?:\.\d+)*(?:\s*·\s*\d+)?$/u.test(parts[0])&&parts.length>1?1:0;
-  const context=parts.slice(0,end).filter((s,i,a)=>a.findIndex(v=>v.toLowerCase()===s.toLowerCase())===i).join(" · ");
-  return {context,subject:context?parts.slice(end).join(" – "):title};
+  if (!end) return {context:"",subject:title};
+  const key=(s:string)=>normalizeStudySearch(s).replace(/\b0+(?=\d)/g,"");
+  const context=parts.slice(0,end).filter((s,i,a)=>a.findIndex(v=>key(v)===key(s))===i).join(" · ");
+  const subject=parts.slice(end).filter((s,i,a)=>i===0||s.toLowerCase()!==a[i-1].toLowerCase()).join(" – ");
+  return {context,subject};
+}
+
+export function lessonLabel(title:string){
+  const {context,subject}=lessonHeading(title);
+  return context ? [context,subject].join(" · ") : subject;
 }

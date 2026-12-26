@@ -1,3 +1,4 @@
+import {lessonLabel} from "@/lib/publishedStudyContents";
 import { PdfReader } from "./PdfReader";
 import React from "react";
 import { Download, ExternalLink, FileText, PlayCircle } from "lucide-react";
@@ -53,7 +54,7 @@ export function LessonResources({ content }: { content: LessonResourceData }) {
       {pdf && content.materialLabel && <p className="basis-full text-sm text-muted-foreground">{content.materialLabel}</p>}
     </>}
     {reading && pdf && material?.startsWith("/manus-storage/content-pdfs/") &&
-      <PdfReader key={material} material={material} title={content.title}/>}
+      <PdfReader key={material} material={material} title={lessonLabel(content.title)}/>}
     {video && <div id="reprodutor-da-aula" className="mt-4 scroll-mt-5"><LessonVideoPlayer url={video} title={content.videoLabel || content.title} channel={content.videoChannel || undefined} note={content.videoNote || undefined}/></div>}
   </section>;
 }

@@ -36,3 +36,8 @@ it("separa cabeçalhos repetidos sem apagar assuntos ou referências legais",()=
 it("combina termos sem acentos entre disciplina e assunto",()=>{
  expect(filterPublishedStudyContents(contents,{search:"portugues nominal",discipline:"all",status:"all",contentId:"all"}).map(i=>i.id)).toEqual([7]);
 });
+
+it("compacta repetições numéricas e mantém a referência jurídica",()=>{
+ expect(lessonHeading("Aula 01 - Parte 2 - AULA 1: Art. 5º — Da igualdade")).toEqual({context:"Aula 01 · Parte 2",subject:"Art. 5º – Da igualdade"});
+ expect(lessonHeading("Aula 03 — Aula 3 — Juros — Juros")).toEqual({context:"Aula 03",subject:"Juros"});
+});

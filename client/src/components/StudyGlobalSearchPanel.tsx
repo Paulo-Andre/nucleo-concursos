@@ -1,3 +1,4 @@
+import {lessonLabel} from "@/lib/publishedStudyContents";
 import { useMemo, useState } from "react";
 import { BookOpen, HelpCircle, Search } from "lucide-react";
 import { searchStudyLibrary, type SearchableLesson } from "@/lib/globalStudySearch";
@@ -27,7 +28,7 @@ export function StudyGlobalSearchPanel({ lessons, questions, onOpenLesson, onPra
           <button type="button" className="flex min-h-12 w-full items-start gap-3 rounded-xl border border-[#cadbd5] bg-[#f6faf8] p-3 text-left transition hover:border-[#0e5a70] focus-visible:outline-2 focus-visible:outline-[#0e5a70]"
             onClick={() => item.kind === "lesson" ? onOpenLesson(item.id) : questionMap.get(item.id) && onPracticeQuestion(questionMap.get(item.id)!)}>
             {item.kind === "lesson" ? <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#0e5a70]" aria-hidden="true" /> : <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#0e5a70]" aria-hidden="true" />}
-            <span className="min-w-0"><span className="block text-sm font-bold leading-5 text-[#183d49]">{item.title}</span><span className="mt-1 block text-xs text-[#52666f]">{item.kind === "lesson" ? "Aula" : "Questão"} · {item.detail}</span></span>
+            <span className="min-w-0"><span className="block text-sm font-bold leading-5 text-[#183d49]">{item.kind==="lesson"?lessonLabel(item.title):item.title}</span><span className="mt-1 block text-xs text-[#52666f]">{item.kind === "lesson" ? "Aula" : "Questão"} · {item.detail}</span></span>
           </button>
         </div>)}
       </div> : <p className="text-sm text-[#52666f]">Nenhum resultado disponível neste curso. Tente outro termo.</p>}
