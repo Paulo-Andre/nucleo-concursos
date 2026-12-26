@@ -298,6 +298,28 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
   }, [disciplinePerformance]);
   const scope = "nucleo:" + user.id + ":" + effectiveContestId;
   const draftKey = scope + ":attempt";
+  const accountCache=trpc.useUtils();
+  const accountPrefs=trpc.study.preferences.list.useQuery({courseId:effectiveContestId},{
+    enabled:canUseActiveCourse&&!tutorialCourse,staleTime:30000,
+  });
+  const storedAttempt=accountPrefs.data?.attempt;
+  const accountDraft=useMemo(()=>storedAttempt&&canUseActiveCourse&&!tutorialCourse
+    ?restoreAttempt(storedAttempt,activeCourseSearchQuestions):null,
+    [storedAttempt,activeCourseSearchQuestions,canUseActiveCourse,tutorialCourse]);
+  const saveAttempt=trpc.study.preferences.set.useMutation({
+    onSuccess:(result,input)=>{
+      accountCache.study.preferences.list.setData({courseId:input.courseId},prev=>({...prev,attempt:result.value}));
+      if(result.value)toast.success("Rascunho salvo na conta. Retome em outro dispositivo em até sete dias do início.");
+    },
+    onError:(_error,input)=>{
+      void accountCache.study.preferences.list.invalidate({courseId:input.courseId});
+      toast.error("Não foi possível atualizar o rascunho da conta. Confira a versão salva.");
+    },
+  });
+  function saveToAccount(current:Attempt){
+    if(storedAttempt&&storedAttempt!==serializeAttempt(current)&&!window.confirm("Substituir o rascunho salvo na conta pelo desta sessão?"))return;
+    saveAttempt.mutate({courseId:effectiveContestId,field:"attempt",expected:storedAttempt??null,value:serializeAttempt(current)});
+  }
   const [recovery,setRecovery]=useState<ReturnType<typeof recoverAvailableAttempt>>(null);
   const [draft, setDraft] = useState<Attempt | null>(null);
   useEffect(() => {
@@ -325,6 +347,9 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
     catch { toast.warning("O navegador não salvou o rascunho. Evite recarregar a página."); }
   }
   function clearAttempt() {
+    if(accountDraft&&accountDraft.startedAt===simulation?.startedAt&&storedAttempt){
+      saveAttempt.mutate({courseId:effectiveContestId,field:"attempt",expected:storedAttempt,value:""});
+    }
     try { sessionStorage.removeItem(draftKey); } catch { /* Armazenamento indisponível. */ }
     setDraft(null);
     setRecovery(null);
@@ -560,8 +585,16 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
             }}>Recuperar questões disponíveis</button>
           </section>}
           {draft && !simulation && !simulationResult && <button className="action-button mb-5" onClick={()=>{ setView("Simulados"); changeAttempt(draft); }}>Retomar tentativa · {Object.keys(draft.answers).length}/{draft.questions.length}</button>}
+          {accountDraft&&!simulation&&!simulationResult&&(!draft||serializeAttempt(draft)!==storedAttempt)&&
+            <button className="ghost-button mb-5" onClick={()=>{
+              if((draft||recovery)&&!window.confirm("Substituir a tentativa desta sessão pelo rascunho da conta?"))return;
+              setView("Simulados");changeAttempt(accountDraft);
+            }}>Retomar rascunho da conta · {Object.keys(accountDraft.answers).length} de {accountDraft.questions.length}</button>}
+          {simulation&&!tutorialCourse&&<button type="button" className="ghost-button mb-3"
+            disabled={!accountPrefs.isSuccess||saveAttempt.isPending||simulationMutation.isPending}
+            onClick={()=>saveToAccount(simulation)}>{saveAttempt.isPending?"Salvando…":"Salvar rascunho na conta"}</button>}
           {view === "Painel" && user.role !== "admin" && <StudentAlerts />}{simulation?.exam ?
-            <ExamSheet attempt={simulation} change={changeAttempt} finish={finishAttempt} saving={simulationMutation.isPending}
+            <ExamSheet attempt={simulation} change={changeAttempt} finish={finishAttempt} saving={simulationMutation.isPending||saveAttempt.isPending}
               cancel={()=>{if(window.confirm("Descartar as respostas desta tentativa?")) clearAttempt();}}/>
             : simulation ? <SimulationScreen simulation={simulation} onAnswer={submitSimulationAnswer} onExit={() => { if (!simulationMutation.isPending && window.confirm("Abandonar este simulado? Suas respostas desta tentativa ainda não serão registradas.")) clearAttempt(); }} /> : simulationResult ? <><SimulationResult result={simulationResult} onAgain={() => submitted ? beginAttempt(submitted.questions, !!submitted.exam, submitted.mastery) : startSimulation(simulationResult.total)} onClose={() => { setSimulationResult(null); setSubmitted(null); setView("Histórico"); }} />
           {submitted && <AnswerKey courseId={effectiveContestId} attempt={submitted} scope={scope}/>}</> : <>

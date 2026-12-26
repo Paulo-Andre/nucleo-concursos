@@ -28,6 +28,14 @@ it.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("separa preferênci
    await api.set({courseId,field:"weekdays",value:"34",expected:"12"});
    await expect(api.set({courseId,field:"weekdays",value:"4",expected:"12"})).rejects.toThrow();
    expect((await api.list({courseId})).weekdays).toBe("34");
+   const attempt=JSON.stringify({startedAt:Date.now(),index:0,entries:[{id:"central-4",version:27,option:false}]});
+   await api.set({courseId,field:"attempt",value:attempt,expected:null});
+   expect((await api.list({courseId})).attempt).toBe(attempt);
+   expect((await api.list({courseId:courseId+"z"})).attempt).toBeUndefined();
+   await expect(api.set({courseId,field:"attempt",value:"",expected:null})).rejects.toThrow();
+   await expect(api.set({courseId,field:"attempt",value:JSON.stringify({...JSON.parse(attempt),statement:"texto"}),expected:attempt})).rejects.toThrow();
+   await api.set({courseId,field:"attempt",value:"",expected:attempt});
+   expect((await api.list({courseId})).attempt).toBe("");
    const now=Date.now();
    const record=(at:number)=>api.set({courseId,field:"focus",value:JSON.stringify([{minutes:15,at}])});
    await Promise.all([record(now),record(now-1000000),record(now)]);
@@ -49,6 +57,6 @@ it.skipIf(!process.env.DATABASE_URL?.endsWith("/nucleo_qa"))("separa preferênci
    for(const [field,value] of [["exam","2026-02-30"],["goal","0"],["favorites","a,b,c<"],["role","admin"],["weekdays","11"],["weekdays",""],["week","{}"]] as const)
      await expect(api.set({courseId,field:field as "goal",value})).rejects.toThrow();
  }finally{
-   for(const field of ["goal","favorites","links","weekdays","focus","scores"])await db.delete(studyNotes).where(and(eq(studyNotes.userId,user.id),eq(studyNotes.moduleId,settingKey(courseId,field))));
+   for(const field of ["goal","favorites","links","weekdays","focus","focusState","scores","attempt"])await db.delete(studyNotes).where(and(eq(studyNotes.userId,user.id),eq(studyNotes.moduleId,settingKey(courseId,field))));
  }
 });

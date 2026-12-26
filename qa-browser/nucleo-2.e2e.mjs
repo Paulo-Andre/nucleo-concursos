@@ -59,6 +59,15 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await expect(answer).toHaveAttribute("aria-pressed","true");
   await expect(button("Desmarcar revisão")).toBeVisible();
   await expect(button("Questão 1, respondida, marcada para revisão")).toBeVisible();
+  const saved=page.waitForResponse(r=>r.url().includes("study.preferences.set")&&r.ok());
+  await button("Salvar rascunho na conta").click();
+  await saved;
+  const fresh=await page.context().newPage();
+  await fresh.goto("/");
+  await fresh.getByRole("button",{name:/Retomar rascunho da conta/}).click();
+  await expect(fresh.getByRole("button",{name:"Questão 1, respondida, marcada para revisão",exact:true})).toBeVisible();
+  await fresh.close();
+  await page.bringToFront();
   await button("Finalizar prova").click();
   await expect(page.getByRole("heading",{name:"Gabarito comentado"})).toBeVisible({timeout:10000});
   await expect(page.getByText(/Tempo ativo .* s/)).toBeVisible();

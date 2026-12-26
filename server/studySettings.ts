@@ -8,14 +8,28 @@ import {z} from "zod";
 import {studyNotes} from "../drizzle/schema";
 import {assertStudyCourseAccess,getDb} from "./db";
 
-const fields=["goal","minutes","dailyMinutes","exam","favorites","weekdays","week","links","focus","scores","readerStyle","focusState"] as const;
+const fields=["goal","minutes","dailyMinutes","exam","favorites","weekdays","week","links","focus","scores","readerStyle","focusState","attempt"] as const;
 type Field=typeof fields[number];
 const links=z.array(z.tuple([z.string().regex(/^[^|]+[|][^|]+$/),z.number().int().min(0).max(2147483647)]));
 const sessions=z.array(z.object({minutes:z.union([z.literal(15),z.literal(25),z.literal(40),z.literal(60)]),at:z.number().int().positive()}).strict()).max(100);
 function matches(schema:z.ZodType,value:string){
   try{return Buffer.byteLength(value)<=60000&&schema.safeParse(JSON.parse(value)).success;}catch{return false;}
 }
+const questionRef=z.string().regex(/^[a-zA-Z0-9._:-]{1,100}$/);
+const attemptSchema=z.object({
+  startedAt:z.number().int().positive(), index:z.number().int().nonnegative(),
+  exam:z.boolean().optional(), mastery:z.boolean().optional(),
+  entries:z.array(z.object({
+    id:questionRef,version:z.number().int().min(0).max(4294967295),
+    option:z.union([z.boolean(),z.number().int().nonnegative()]).optional(),
+  }).strict()).min(1).max(250),
+  marks:z.array(questionRef).max(250).optional(),
+  crossed:z.array(z.string().regex(/^[a-zA-Z0-9._:-]{1,100}:\d+$/)).max(2500).optional(),
+  activeMs:z.array(z.number().int().min(0).max(604800000)).max(250).optional(),
+}).strict().refine(a=>a.index<a.entries.length&&new Set(a.entries.map(e=>e.id)).size===a.entries.length&&
+  (!a.activeMs||a.activeMs.length===a.entries.length));
 const valid:Record<Field,(value:string)=>boolean>={
+  attempt:value=>value===""||matches(attemptSchema,value),
   readerStyle:value=>matches(z.object({
     size:z.number().refine(n=>[16,18,20,22,24,28].includes(n)),
     leading:z.number().refine(n=>[1.5,1.8,2,2.3].includes(n)),paper:z.boolean(),
@@ -50,6 +64,7 @@ export async function loadPreferences(userId:number,courseId:string,admin:boolea
 export async function setPreference(userId:number,input:z.infer<typeof preferenceInput>&{courseId:string},admin:boolean){
   const {courseId,field,value}=input;
   await assertStudyCourseAccess(userId,courseId,admin);
+  if(field==="attempt"&&input.expected===undefined)throw Error("Confira o rascunho atual antes de salvar.");
   if(!valid[field](value))throw Error("Valor inválido para a preferência.");
   const db=await getDb();
   if(!db)throw Error("Banco indisponível");
