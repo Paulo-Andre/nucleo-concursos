@@ -1,6 +1,9 @@
 name: QA segurança e regressão
 
 on:
+  push:
+    branches:
+      - feat/nucleo-concursos-2
   pull_request:
     branches:
       - feat/nucleo-concursos-2
@@ -67,7 +70,7 @@ jobs:
       - name: Checar TypeScript
         run: pnpm check
       - name: Testar migrações em MySQL limpo
-        run: pnpm db:push
+        run: pnpm exec drizzle-kit migrate
       - name: Preparar dados exclusivos de QA
         run: pnpm exec tsx scripts/seed-qa.ts
       - name: Preparar alunos para os testes de autorização e de navegador
