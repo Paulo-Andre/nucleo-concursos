@@ -412,6 +412,7 @@ html {scroll-padding-block:5.5rem}
 @media(max-width:640px){.nc-reader .nc-lesson-title small{display:none}.nc-stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .nc-tour {width:min(100% - 2rem,76rem);margin:clamp(2rem,5vw,5rem) auto;display:grid;gap:clamp(1.25rem,4vw,4rem);align-items:center}
+.nc-tour .nc-caption {color:inherit}
 .nc-tour h2,.nc-tour-page h3 {font:700 clamp(1.5rem,3vw,2.45rem)/1.15 var(--font-display);letter-spacing:-.035em;text-wrap:balance;margin:.75rem 0 1rem}
 .nc-tour-steps {display:flex;flex-wrap:wrap;gap:.5rem}
 .nc-tour-steps button {display:flex;align-items:center;gap:.5rem;min-height:44px;padding:.5rem .85rem;border-radius:.75rem;border:1px solid currentColor;font-weight:600;font-size:.875rem}

@@ -89,6 +89,8 @@ jobs:
       - name: Instalar Chromium de homologação
         run: pnpm exec playwright install --with-deps chromium
       - name: Testar jornadas em navegador real (mobile e desktop)
+        env:
+          LOCAL_STORAGE_DIR: /tmp/nucleo-pdf-qa
         run: pnpm exec playwright test --config=playwright.config.mjs
       - name: Guardar evidências de falhas do navegador
         if: failure()

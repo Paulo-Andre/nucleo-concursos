@@ -31,7 +31,8 @@ test("C01 Treinador oferece busca integrada e cronômetro sincronizado entre dis
   await focus.getByRole("button", { name: "Iniciar foco" }).click();
   await expect(focus.getByRole("button", { name: "Pausar" })).toBeVisible();
   await focus.getByRole("button", { name: "Pausar" }).click();
-  await expect(focus.getByRole("button", { name: "Continuar" })).toBeVisible();
+  await expect(focus.getByRole("button", { name: "Continuar" })).toBeEnabled();
+  await expect(focus).toHaveAttribute("aria-busy","false");
   await page.reload();
   await expect(page.locator("#area-de-estudos")).toBeVisible({timeout:15000});
   if(test.info().project.name.endsWith("-mobile"))await drawer.click();
