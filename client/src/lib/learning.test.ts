@@ -51,6 +51,8 @@ it("treino adaptativo recupera erros, intercala assuntos e ajusta dificuldade",a
   const {adaptiveSession}=await import("./learning");
   const bank=[{...questions[0],difficulty:"Difícil"},{...questions[1],difficulty:"Fácil"},
     {...questions[2],subject:"Álgebra",difficulty:"Fácil"}, {...questions[3],difficulty:"Fácil"}];
+  const aliases=[bank[0],{...bank[0],id:"1"}];
+  expect(adaptiveSession(aliases,[],2,now)).toEqual([bank[0]]);
   const first=adaptiveSession(bank,[],4,now);
   expect(first[0].difficulty).toBe("Fácil");
   expect(first[0].subject).not.toBe(first[1].subject);
@@ -81,4 +83,12 @@ it("explica a falta de evidência antes de classificar o desempenho",()=>{
  expect(analyzeTopics(questions,answers.slice(0,2),now)[0].level).toBe("Dados insuficientes");
  expect(analyzeTopics(questions,answers.slice(0,4),now)[0].level).toBe("Em aprendizagem");
  expect(analyzeTopics(questions,answers.slice(0,6),now)[0].level).toBe("Consolidando");
+});
+
+it("considera o instante real da última resposta entre fusos",()=>{
+  const history=[
+    {...answers[0],answeredAt:"2026-12-15T12:00:00-03:00",correct:false},
+    {...answers[0],answeredAt:"2026-12-15T14:00:00Z",correct:true},
+  ];
+  expect(analyzeTopics(questions,history,now)[0].correct).toBe(0);
 });

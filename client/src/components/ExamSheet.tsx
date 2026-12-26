@@ -47,7 +47,7 @@ export function ExamSheet({ attempt, change:commit, finish, cancel, saving }: {
       <span role="timer" className="font-mono">{String(Math.floor(elapsed/3600)).padStart(2,"0")}:{String(Math.floor(elapsed/60)%60).padStart(2,"0")}:{String(elapsed%60).padStart(2,"0")}</span>
       <button type="button" disabled={saving} className="ghost-button" onClick={cancel}>Abandonar</button>
     </div>
-    <p className="text-sm">Questão {index+1} de {questions.length} · {answered} respondidas · {marks.length} marcadas</p>
+    <p role="status" className="text-sm">Questão {index+1} de {questions.length} · {answered} respondidas · {marks.length} marcadas</p>
     <progress className="w-full accent-primary" aria-label="Questões respondidas" max={questions.length} value={answered}/>
     <fieldset disabled={saving} className="min-w-0 space-y-4">
       <legend className="mb-2 text-sm font-semibold">{current.discipline} · {attempt.mastery?current.subject+" · ":""}{current.source}</legend>
@@ -63,6 +63,7 @@ export function ExamSheet({ attempt, change:commit, finish, cancel, saving }: {
             {typeof option === "string" ? String.fromCharCode(i+65) + ". " + option : option ? "Certo" : "Errado"}
           </button>
           <button type="button" disabled={selected} aria-pressed={disabled} className="ghost-button disabled:opacity-50"
+            aria-label={(disabled?"Restaurar":"Riscar")+" alternativa "+(typeof option==="string"?String.fromCharCode(65+i):option?"Certo":"Errado")}
             onClick={()=>change({...attempt,crossed:disabled ? crossed.filter(x=>x!==key) : [...crossed,key]})}>{disabled ? "Restaurar" : "Riscar"}</button>
         </div>;
       })}
@@ -79,6 +80,7 @@ export function ExamSheet({ attempt, change:commit, finish, cancel, saving }: {
       </div>
       <nav aria-label="Folha de respostas" className="flex flex-wrap gap-2">
         {questions.map((q,i)=><button type="button" key={q.id} aria-current={i===index ? "step" : undefined}
+          aria-label={`Questão ${i+1}, ${Object.hasOwn(answers,q.id)?"respondida":"sem resposta"}${marks.includes(q.id)?", marcada para revisão":""}`}
           className={"min-h-11 min-w-11 rounded-lg border p-2 " + (index===i ? "border-primary font-bold" : "")}
           onClick={()=>change({...attempt,index:i})}>{i+1}{Object.hasOwn(answers,q.id) ? " ✓" : ""}{marks.includes(q.id) && " ★"}</button>)}
       </nav>

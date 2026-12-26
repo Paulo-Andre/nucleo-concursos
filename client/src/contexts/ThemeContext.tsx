@@ -23,8 +23,10 @@ export function ThemeProvider({
 }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(() => {
     if (switchable) {
-      const stored = localStorage.getItem("theme");
-      return (stored as Theme) || defaultTheme;
+      try {
+        const stored = localStorage.getItem("theme");
+        if (stored === "dark" || stored === "light") return stored;
+      } catch { /* Usar o tema padrão quando o armazenamento estiver bloqueado. */ }
     }
     return defaultTheme;
   });
@@ -38,7 +40,7 @@ export function ThemeProvider({
     }
 
     if (switchable) {
-      localStorage.setItem("theme", theme);
+      try { localStorage.setItem("theme", theme); } catch { /* Tema da sessão atual. */ }
     }
   }, [theme, switchable]);
 

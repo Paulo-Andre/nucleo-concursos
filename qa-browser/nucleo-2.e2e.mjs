@@ -49,6 +49,8 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await expect(page.getByLabel("Caderno",{exact:true})).toHaveValue(book);
   await page.getByLabel("Quantidade",{exact:false}).first().selectOption("1");
   await page.getByRole("button",{name:/Modo prova · 1 /}).click();
+  await expect(button("Questão 1, sem resposta")).toHaveAttribute("aria-current","step");
+  await expect(page.getByRole("button",{name:/^Riscar alternativa /}).first()).toBeVisible();
   const answer = page.locator("fieldset button[aria-pressed]").first();
   await answer.click();
   await button("Marcar para revisão").click();
@@ -56,6 +58,7 @@ test("Núcleo 2 • mapa, modo prova, retomada e gestão", async ({page}, info) 
   await page.getByRole("button",{name:/Retomar tentativa/}).click();
   await expect(answer).toHaveAttribute("aria-pressed","true");
   await expect(button("Desmarcar revisão")).toBeVisible();
+  await expect(button("Questão 1, respondida, marcada para revisão")).toBeVisible();
   await button("Finalizar prova").click();
   await expect(page.getByRole("heading",{name:"Gabarito comentado"})).toBeVisible({timeout:10000});
   await expect(page.getByText(/Tempo ativo .* s/)).toBeVisible();

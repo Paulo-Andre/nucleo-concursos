@@ -33,7 +33,7 @@ function latestAnswers(answers: AnswerRecord[]) {
   for (const answer of answers) {
     const id = questionKey(answer.questionId);
     const previous = latest.get(id);
-    if (Number.isFinite(Date.parse(answer.answeredAt)) && (!previous || previous.answeredAt <= answer.answeredAt))
+    if (Number.isFinite(Date.parse(answer.answeredAt)) && (!previous || Date.parse(previous.answeredAt) <= Date.parse(answer.answeredAt)))
       latest.set(id, answer);
   }
   return latest;
@@ -117,13 +117,12 @@ export function missionProgress(answers:AnswerRecord[],today:string) {
 
 // Alterna assuntos dentro dos filtros e só usa a última resposta de cada questão.
 export function adaptiveSession<T extends StudyItem>(questions:T[],answers:AnswerRecord[],count:number,now=Date.now()) {
-  const last = new Map<string,AnswerRecord>();
-  for (const answer of answers) {
-    const id=questionKey(answer.questionId);
-    const time=Date.parse(answer.answeredAt);
-    if(Number.isFinite(time) && time>=(last.has(id)?Date.parse(last.get(id)!.answeredAt):0)) last.set(id,answer);
+  const last = latestAnswers(answers);
+  const bank=new Map<string,T>();
+  for(const q of questions){
+    const id=questionKey(q.id);
+    if(!bank.has(id))bank.set(id,q);
   }
-  const bank=new Map(questions.map(q=>[q.id,q]));
   const groups=analyzeTopics([...bank.values()],answers,now).map(topic=>{
     const target=topic.total<3 || topic.correct/topic.total<.6 ? 0 : topic.correct/topic.total<.85 ? 1 : 2;
     const rank=(q:StudyItem)=>{
@@ -134,10 +133,11 @@ export function adaptiveSession<T extends StudyItem>(questions:T[],answers:Answe
     return topic.items.sort((a,b)=>rank(a)-rank(b));
   });
   const selected:T[]=[];
-  for(let round=0;selected.length<Math.min(count,bank.size,250);round++){
+  const limit=Math.min(Math.floor(count),bank.size,250);
+  for(let round=0;round<bank.size && selected.length<limit;round++){
     for(const group of groups){
-      if(group[round]) selected.push(bank.get(group[round].id)!);
-      if(selected.length>=Math.min(count,250)) break;
+      if(group[round]) selected.push(bank.get(questionKey(group[round].id))!);
+      if(selected.length>=limit) break;
     }
   }
   return selected;

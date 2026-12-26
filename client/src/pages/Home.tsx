@@ -134,8 +134,8 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
     };
   }, [menuOpen]);
   const [contestId, setContestId] = useState<string>(() => {
-    const stored = window.localStorage.getItem("estudos-pf-active-contest");
-    return stored ?? activeContestId;
+    try { return window.localStorage.getItem("estudos-pf-active-contest") ?? activeContestId; }
+    catch { return activeContestId; }
   });
   const [openedModule, setOpenedModule] = useState<StudyModule | null>(() => studyModules.find((module) => module.id === new URLSearchParams(window.location.search).get("aula")) ?? null);
   const [openedPublishedContentId, setOpenedPublishedContentId] = useState<number | null>(null);
@@ -150,7 +150,10 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
   const [commercePlanFocus, setCommercePlanFocus] = useState<string | null>(initialCommercePlanId ?? null);
   const [rootManagementOpen, setRootManagementOpen] = useState(false);
   const [rootManagementSection, setRootManagementSection] = useState<RootManagementSection>("business");
-  const [sessionReplacementNotice, setSessionReplacementNotice] = useState(() => window.sessionStorage.getItem("nucleo-session-replaced-notice") === "1");
+  const [sessionReplacementNotice, setSessionReplacementNotice] = useState(() => {
+    try { return window.sessionStorage.getItem("nucleo-session-replaced-notice") === "1"; }
+    catch { return false; }
+  });
   const platformSettingsQuery = trpc.platform.settings.useQuery(undefined, { refetchOnWindowFocus: false });
   const brand = {
     logoUrl: platformSettingsQuery.data?.logoUrl ?? null,
@@ -211,7 +214,8 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
   }, [tutorialCourse, view]);
 
   useEffect(() => {
-    window.localStorage.setItem("estudos-pf-active-contest", contestId);
+    try { window.localStorage.setItem("estudos-pf-active-contest", contestId); }
+    catch { /* A seleção continua na memória da página. */ }
   }, [contestId]);
 
   useEffect(() => {
@@ -221,7 +225,10 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
   }, [initialCommercePlanId, onCommercePlanConsumed]);
 
   useEffect(() => {
-    if (sessionReplacementNotice) window.sessionStorage.removeItem("nucleo-session-replaced-notice");
+    if (sessionReplacementNotice) {
+      try { window.sessionStorage.removeItem("nucleo-session-replaced-notice"); }
+      catch { /* Armazenamento bloqueado pelo navegador. */ }
+    }
   }, [sessionReplacementNotice]);
 
   const privateState = trpc.study.state.useQuery(undefined, { enabled: hasConfirmedCourseAccess, refetchOnWindowFocus: false });
@@ -348,6 +355,22 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
 
   useEffect(() => { setQuickAnswer(null); }, [quickQuestion?.id]);
 
+  const openedContent=openedModule?contentByModuleId.get(openedModule.id):lessons.find(item=>item.id===openedPublishedContentId);
+  const readingLesson=openedContent&&(!openedModule||openedContent.body?.trim()||openedContent.videoUrl||openedContent.materialUrl)?openedContent:undefined;
+  const lessonIndex=readingLesson?lessons.findIndex(item=>item.id===readingLesson.id):-1;
+  const related=useMemo(()=>{
+    if(!readingLesson||tutorialCourse)return [];
+    const linked=new Set<number>();
+    for(const question of centralQuestionsQuery.data?.questions??[]){
+      if(question.contentIds.includes(readingLesson.id))linked.add(question.id);
+    }
+    const selected:SimulationQuestion[]=[];
+    for(const question of activeCourseSearchQuestions){
+      if(question.persistentQuestionId&&linked.has(question.persistentQuestionId))selected.push(question);
+      if(selected.length===10)break;
+    }
+    return selected;
+  },[readingLesson?.id,tutorialCourse,centralQuestionsQuery.data,activeCourseSearchQuestions]);
   if (workspaceAccessState === "loading") return <div className="grid min-h-screen place-items-center bg-[#152d38] text-sm font-bold text-[#e8e4d9]">Preparando sua área de estudos...</div>;
   if (workspaceAccessState === "error") return <div className="grid min-h-screen place-items-center bg-[#152d38] p-5 text-center text-[#e8e4d9]"><div><p className="text-sm font-bold">Não foi possível confirmar seus cursos agora.</p><button type="button" onClick={() => void courseCatalogQuery.refetch()} className="mt-4 min-h-11 rounded-lg border border-[#a3d6ca] px-4 text-xs font-bold tracking-wide text-[#e8e4d9] hover:bg-white/10">TENTAR NOVAMENTE</button></div></div>;
   if (workspaceAccessState === "no-course") return <>{commerceOpen && <CommercePanel initialPlanId={commercePlanFocus} onClose={() => { setCommerceOpen(false); setCommercePlanFocus(null); }} />}<CourseAccessRequired userName={user.name} onLogout={logout} onBrowsePlans={() => setCommerceOpen(true)} /></>;
@@ -474,11 +497,6 @@ export default function StudyWorkspace({ user, logout, initialView, initialComme
   }
 
 
-  const openedContent=openedModule?contentByModuleId.get(openedModule.id):lessons.find(item=>item.id===openedPublishedContentId);
-  const readingLesson=openedContent&&(!openedModule||openedContent.body?.trim()||openedContent.videoUrl||openedContent.materialUrl)?openedContent:undefined;
-  const lessonIndex=readingLesson?lessons.findIndex(item=>item.id===readingLesson.id):-1;
-  const relatedIds=new Set(readingLesson&&!tutorialCourse?centralQuestionsQuery.data?.questions.filter(q=>q.contentIds.includes(readingLesson.id)).map(q=>q.id):[]);
-  const related=readingLesson?activeCourseSearchQuestions.filter(q=>q.persistentQuestionId&&relatedIds.has(q.persistentQuestionId)).slice(0,10):[];
   function closeLesson(){setOpenedPublishedContentId(null);setOpenedModule(null);}
   function navigateLesson(index:number){closeLesson();openScheduledContent(lessons[index].id);}
 
