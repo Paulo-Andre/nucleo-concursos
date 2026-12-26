@@ -7,12 +7,13 @@ test("indicadores e acessibilidade",async ({page,request},info)=>{
   }
   const check=async label=>{
     await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))));
-    const result=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();
+    const result=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]).analyze();
     console.log("AXE",label,info.project.name,JSON.stringify(result.violations.map(v=>[v.id,v.nodes.length,v.nodes.map(n=>n.html.slice(0,100))])));
     await page.screenshot({path:info.outputPath(label+".png")});
     expect.soft(result.violations.map(v=>v.id),label).toEqual([]);
   };
   await page.goto("/");
+  await expect(page.locator("script[src*=__manus__], #manus-runtime")).toHaveCount(0);
   const login=page.getByRole("button",{name:/entrar|acessar/i}).first();
   await expect(login).toBeVisible();
   await check("public");

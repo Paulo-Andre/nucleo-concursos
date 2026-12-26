@@ -92,3 +92,20 @@ it("considera o instante real da última resposta entre fusos",()=>{
   ];
   expect(analyzeTopics(questions,history,now)[0].correct).toBe(0);
 });
+
+it("a revisão usa a última resposta disponível na data do diagnóstico", () => {
+  const future={...answers[0],answeredAt:new Date(now+86400000).toISOString()};
+  const history=[{...answers[0],correct:false,answeredAt:new Date(now-2*86400000).toISOString()},future];
+  expect(analyzeTopics(questions,history,now)[0]).toMatchObject({level:"Necessita revisão",correct:0});
+  expect(analyzeTopics(questions,[future],now)[0].level).toBe("Não iniciado");
+  expect(analyzeTopics(questions,history,now+86400000)[0].correct).toBe(1);
+});
+
+it("respeita intervalos de revisão de dois, sete e quatorze dias",()=>{
+  for(const [correct,days] of [[5,2],[6,7],[8,14]]){
+    const history=answers.map((a,i)=>({...a,correct:i<correct}));
+    const due=now+days*86400000;
+    expect(analyzeTopics(questions,history,due-1)[0].level).not.toBe("Necessita revisão");
+    expect(analyzeTopics(questions,history,due)[0].level).toBe("Necessita revisão");
+  }
+});

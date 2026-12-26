@@ -28,12 +28,14 @@ export function matchQuestions<T extends StudyItem>(questions: T[], filters: Fil
 }
 
 // Uma questão fornece um voto, mesmo se o aluno a repetir várias vezes.
-function latestAnswers(answers: AnswerRecord[]) {
+function latestAnswers(answers: AnswerRecord[], now = Date.now()) {
   const latest = new Map<string, AnswerRecord>();
   for (const answer of answers) {
+    const timestamp = Date.parse(answer.answeredAt);
+    if (!Number.isFinite(timestamp) || timestamp > now) continue;
     const id = questionKey(answer.questionId);
     const previous = latest.get(id);
-    if (Number.isFinite(Date.parse(answer.answeredAt)) && (!previous || Date.parse(previous.answeredAt) <= Date.parse(answer.answeredAt)))
+    if (!previous || Date.parse(previous.answeredAt) <= timestamp)
       latest.set(id, answer);
   }
   return latest;
@@ -60,7 +62,7 @@ export function masterySession<T extends StudyItem>(
 }
 
 export function analyzeTopics(questions: StudyItem[], answers: AnswerRecord[], now = Date.now()) {
-  const latest = latestAnswers(answers);
+  const latest = latestAnswers(answers, now);
   const topics = new Map<string, StudyItem[]>();
   const seen = new Set<string>();
   for (const question of questions) {
@@ -117,7 +119,7 @@ export function missionProgress(answers:AnswerRecord[],today:string) {
 
 // Alterna assuntos dentro dos filtros e só usa a última resposta de cada questão.
 export function adaptiveSession<T extends StudyItem>(questions:T[],answers:AnswerRecord[],count:number,now=Date.now()) {
-  const last = latestAnswers(answers);
+  const last = latestAnswers(answers, now);
   const bank=new Map<string,T>();
   for(const q of questions){
     const id=questionKey(q.id);
