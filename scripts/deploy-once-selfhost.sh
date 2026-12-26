@@ -66,7 +66,12 @@ available_kb="$(df -Pk "$TARGET_DIR" | awk 'END { print $4 }')"
 }
 source scripts/release-snapshot.sh
 source scripts/release-transition.sh
-media="$(realpath -e "${NUCLEO_MEDIA:?}")"
+if [[ "${NUCLEO_BACKUP_MODE:-external}" == local ]]; then
+  media="${NUCLEO_LOCAL_DIR:?}"
+else
+  media="$(realpath -e "${NUCLEO_MEDIA:?}")"
+fi
+snapshot_workspace
 verify_media
 [[ "${NUCLEO_MYSQL_KEY_FILE:?}" == /* && -f "$NUCLEO_MYSQL_KEY_FILE" ]]
 [[ "${NUCLEO_MYSQL_KEY_SHA256:?}" =~ ^[a-f0-9]{64}$ ]]
@@ -86,19 +91,18 @@ if [[ "$MODE" == --prepare ]]; then
   printf '%s\n' "$previous_image" > "$BACKUP/image-id"
   printf '%s\n' "$NUCLEO_RELEASE_SHA" > "$BACKUP/approved"
   printf '%s\n' "$NUCLEO_PREVIOUS_SHA" > "$BACKUP/previous"
-  capture_snapshot "$BACKUP/snapshot"
-  python3 scripts/protected-backup.py pack "$BACKUP/snapshot" "$media/$release.gpg" "$NUCLEO_SIGNER" --recipient "$NUCLEO_RECIPIENT"
-  sync -f "$media/$release.gpg"
-  verify_media
-  sha256sum "$media/$release.gpg" | cut -d' ' -f1 > "$BACKUP/encrypted.sha"
-  echo "Confira a cópia em estação independente e restaure antes da etapa --apply."
+  seal_snapshot
+  echo "Restaure o pacote em ambiente isolado antes da etapa --apply."
   exit 0
 fi
 release="${NUCLEO_RELEASE_ID:?}"
 [[ "$release" =~ ^deploy-[a-zA-Z0-9]{8}$ ]]
 BACKUP="$root/$release"
 [[ -d "$BACKUP" && ! -L "$BACKUP" ]]
-[[ "$(realpath -e "${NUCLEO_RESTORED:?}")" != "$(realpath "$BACKUP/snapshot")" ]]
+if [[ "${NUCLEO_BACKUP_MODE:-external}" == local ]]; then
+  NUCLEO_RESTORED="$snapshot_tmp/restored"
+  python3 scripts/protected-backup.py restore "$media/$release.gpg" "$NUCLEO_RESTORED" "${NUCLEO_SIGNER:?}"
+fi
 verify_recovery
 printf '%s\n' "$previous_image" > "$BACKUP/imagem-anterior.sha"
 ROLLBACK_IMAGE="nucleo-concursos-app:rollback-$(date +%Y%m%d%H%M%S)"
@@ -122,8 +126,8 @@ docker run --rm --network none --pull never --entrypoint node \
   -e 'require("node:crypto").createPublicKey(require("node:fs").readFileSync("/run/nucleo/mysql-public.pem"))'
 QA_CANDIDATE_IMAGE="$candidate_id" QA_RELEASE_TRANSITION=1 bash scripts/rehearse-history.sh "$NUCLEO_RESTORED"
 verify_recovery
-capture_snapshot "$BACKUP/final"
-cmp "$BACKUP/final/SHA256SUMS" "$BACKUP/snapshot/SHA256SUMS"
+capture_snapshot "$snapshot_tmp/final"
+cmp "$snapshot_tmp/final/SHA256SUMS" "$BACKUP/SHA256SUMS"
 [[ "$(compose ps -q db)" == "$db_id" && "$(compose ps -q app)" == "$app_id" ]]
 [[ "$(git rev-parse HEAD)" == "$NUCLEO_RELEASE_SHA" ]]
 git diff --quiet

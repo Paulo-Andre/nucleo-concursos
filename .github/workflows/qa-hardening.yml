@@ -63,7 +63,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Validar sintaxe dos scripts de publicação e restauração
         run: |
-          for file in scripts/{deploy-once-selfhost,verify-qa-restore,rehearse-history,release-*,test-release-switch}.sh; do bash -n "$file"; done
+          for file in scripts/{backup-local,deploy-once-selfhost,verify-qa-restore,rehearse-history,release-*,test-release-switch}.sh; do bash -n "$file"; done
           python3 scripts/test-release.py
           python3 scripts/test-release-snapshot.py
           bash scripts/test-release-switch.sh

@@ -36,6 +36,24 @@ class Capture(unittest.TestCase):
                 tar xOf a/files.tar.gz mysql-public.pem | cmp - qa.pem
             """], cwd=tmp, env=env, check=True)
 
+    def test_local_opt_in(self):
+        with tempfile.TemporaryDirectory() as folder:
+            subprocess.run(["bash", "-euc", """
+                source "$1"
+                media="$2" TARGET_DIR="$PWD"
+                NUCLEO_BACKUP_MODE=local
+                NUCLEO_LOCAL_DIR="$media"
+                verify_media
+                chmod 755 "$media"
+                if verify_media; then exit 1; fi
+                chmod 700 "$media"
+                ln -s "$media" "$media/link"
+                if (media="$media/link"; verify_media); then exit 1; fi
+                if (NUCLEO_BACKUP_MODE=typo; verify_media); then exit 1; fi
+                if (unset NUCLEO_BACKUP_MODE; verify_media); then exit 1; fi
+                if (TARGET_DIR="$media"; verify_media); then exit 1; fi
+            """, "qa", str(helper), folder], check=True)
+
     def test_no_internal_volume(self):
         proc = subprocess.run(["bash", "-euc", 'source "$1"; media=/; TARGET_DIR=$PWD; verify_media',
                                "qa", str(helper)])

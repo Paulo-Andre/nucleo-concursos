@@ -1,12 +1,27 @@
 # Núcleo Concursos 2.0 • publicação e retorno
 
+## Política local decidida pelo proprietário em 26/12/2026
+
+O proprietário dispensou a cópia externa por enquanto. O pacote, as chaves e o servidor compartilham um ponto de falha. Perda do disco, furto, incêndio ou comprometimento do host podem destruir simultaneamente o serviço e a recuperação ou permitir a leitura das cópias. A criptografia protege o arquivo isolado. A memória temporária pode usar swap. Não há garantia de recuperação em desastre. Reavaliar periodicamente a decisão.
+
+A política vale para os novos pacotes do Núcleo. Não excluir cópias antigas nem alterar rotinas de outros sistemas. O script requer uma escolha explícita do modo local. Sem ela, permanece a validação original de mídia externa. Em sessão privada, exportar os fingerprints já validados, NUCLEO_PREVIOUS_SHA e NUCLEO_PREVIOUS_IMAGE (ID completo sha256 da imagem anterior conferida). Usar os caminhos locais abaixo. Não colocar a frase em comandos, histórico ou repositório.
+
+```bash
+export NUCLEO_BACKUP_MODE=local
+export NUCLEO_LOCAL_DIR=/srv/backups/nucleo-concursos
+export NUCLEO_GPG_FILE="$HOME/.config/nucleo-concursos-backup/gpg-passphrase"
+bash scripts/backup-local.sh
+```
+
+O destino deve pertencer ao operador e ter modo 0700. Arquivo da frase em 0600 dentro de diretório privado. A captura cria arquivos novos com data UTC e identificador aleatório, sem sobrescrever os anteriores. Ela usa leitura transacional, inclui configurações, override, PEM público, documentos e fonte anterior. Confere o SHA-256, restaura a assinatura e o conteúdo em tmpfs e testa o banco sem rede externa. Só considerar recuperável após a mensagem final e saída zero. Repetir antes de mudanças relevantes e testar periodicamente. A rotina avulsa não instala agendador. A captura da janela exige escrita suspensa para garantir consistência entre banco e documentos.
+
 ## Plano da próxima janela
 
 **NO-GO até autorização expressa e aceite dos requisitos pendentes.** A origem em execução foi identificada como `0607e49`. Conferir a imagem novamente antes da janela. O histórico conferido em leitura contém as 32 entradas esperadas. Não há SQL novo a aplicar neste candidato. Interromper se o preflight divergir. As instruções sobre históricos de 15 ou 31 entradas abaixo descrevem ensaios anteriores e não autorizam intervenções no banco ativo.
 
 1. Executar `bash scripts/deploy-once-selfhost.sh --check` no diretório do projeto. Conferir a branch, igualdade do SHA local e remoto, sucesso de **QA segurança e regressão** e **QA integrações externas** nesse SHA, alterações locais e [matriz de aceite](NUCLEO_2_HOMOLOGACAO_2026-12-21.md). Registrar os links e o SHA em inventário privado.
 2. Preservar a imagem anterior por ID com `docker image save` em armazenamento protegido e testar o carregamento em máquina isolada. O pacote do script guarda uma referência à imagem. Na recuperação em outro host, conservar o caminho do PEM definido no override e conferir o hash da chave pública com o servidor autorizado.
-3. Montar mídia externa dedicada com UUID verificado, permissões privadas e suporte a hard links. Conferir com `findmnt -T "$NUCLEO_MEDIA" -o SOURCE,UUID,TARGET` e `lsblk -s`. A verificação rejeita partições no mesmo disco físico e dispositivos sem origem física identificável. Manter chave privada de recuperação e frase em custódia independente. Validar a assinatura por fingerprint conhecido em outra estação. O pacote local de 25/12 é anterior à inclusão explícita de compose.override.yaml e mysql-public.pem. Gerar novo pacote para a janela.
+3. Usar a política local descrita abaixo. Validar espaço livre no destino e em /dev/shm. Conferir as chaves e a imagem anterior.
 4. Bloquear externamente gravações somente no Núcleo e executar as etapas abaixo após autorização. O Compose usa compose.yaml e compose.override.yaml no retorno e acrescenta scripts/compose-release.yaml no candidato. Conferir o espaço necessário para capturas, imagem e compilação antes de iniciar. Conservar a pasta local das capturas em volume privado cifrado.
 5. Só liberar gravações após validar o ID da imagem, a raiz, readiness, configurações, autenticação, matrícula, PDF protegido, estudo e painel ROOT. Se houver falha, manter a janela aberta e seguir o retorno por imagem. Não restaurar dados sobre a base ativa.
 
@@ -23,12 +38,12 @@ Toda a execução ocorre em /srv/projetos/nucleo-concursos na branch feat/nucleo
 | Variáveis | Requisito |
 | --- | --- |
 | NUCLEO_RELEASE_SHA e NUCLEO_PREVIOUS_SHA | SHA completo homologado coincidente com HEAD e origin, e SHA comprovado do código da imagem anterior |
-| NUCLEO_MEDIA e NUCLEO_MEDIA_UUID | Ponto de montagem real da mídia externa aprovada e UUID do sistema de arquivos. Exige dispositivo distinto, espaço disponível e suporte a hard links |
-| NUCLEO_SIGNER e NUCLEO_RECIPIENT | Fingerprints completos e distintos das chaves GPG conferidas por canal independente. Manter a chave privada de recuperação fora do servidor |
+| NUCLEO_MEDIA e NUCLEO_MEDIA_UUID | Apenas se a opção externa for reativada. Montagem e UUID de mídia em disco distinto |
+| NUCLEO_SIGNER e NUCLEO_RECIPIENT | Fingerprints completos e distintos das chaves GPG já conferidas. Guardar a frase separada do pacote |
 | NUCLEO_MYSQL_KEY_FILE e NUCLEO_MYSQL_KEY_SHA256 | Caminho absoluto persistente do PEM público RSA e SHA-256 do arquivo exato, incluindo eventual NUL final, conferido com o administrador |
 | NUCLEO_WRITES_FROZEN | SIM somente depois de bloquear externamente acessos de escrita, webhooks, tarefas e demais gravadores do Núcleo. Confirmar que não há transações pendentes. Manter o bloqueio até o aceite |
 
-### Preparação autorizada e recuperação independente
+### Preparação autorizada e recuperação isolada
 
 Com a janela autorizada e o serviço em manutenção, executar uma vez.
 
@@ -36,11 +51,10 @@ Com a janela autorizada e o serviço em manutenção, executar uma vez.
 NUCLEO_DEPLOY_CONFIRM=PREPARAR bash scripts/deploy-once-selfhost.sh --prepare
 ```
 
-Guardar NUCLEO_RELEASE_ID impresso e o hash de $HOME/backups-nucleo/$NUCLEO_RELEASE_ID/encrypted.sha em inventário independente. O script gera e cifra o snapshot. Remontar a mídia em estação autorizada, conferir o hash por canal separado, restaurar com o script versionado e registrar o responsável. Usar destino inédito em volume privado criptografado. Transferir a cópia restaurada por canal protegido para a área privada de conferência no Mini PC e exportar NUCLEO_RESTORED com seu caminho. Remontar a mídia externa original no Mini PC. O script compara os arquivos e o manifesto. A confirmação da custódia e da recuperação em outra estação cabe ao responsável.
+Guardar NUCLEO_RELEASE_ID impresso e o hash de $HOME/backups-nucleo/$NUCLEO_RELEASE_ID/encrypted.sha. Verificar o arquivo com o comando abaixo. No modo local, a aplicação restaura em tmpfs, valida a assinatura e o manifesto, confere o SHA cifrado e ensaia o SQL em MySQL isolado antes da troca. No modo externo, restaurar primeiro em estação autorizada com protected-backup.py e informar NUCLEO_RESTORED.
 
 ```bash
-sha256sum "$NUCLEO_MEDIA/$NUCLEO_RELEASE_ID.gpg"
-python3 scripts/protected-backup.py restore "$NUCLEO_MEDIA/$NUCLEO_RELEASE_ID.gpg" "$NUCLEO_RESTORED" "$NUCLEO_SIGNER"
+(cd "$NUCLEO_LOCAL_DIR" && sha256sum --check "$NUCLEO_RELEASE_ID.gpg.sha256")
 ```
 
 ### Aplicação com autorização específica para o banco e a publicação

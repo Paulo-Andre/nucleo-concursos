@@ -44,6 +44,13 @@ def main():
     if dest.exists() or dest.is_symlink():
         raise FileExistsError(dest)
     gpg = ["gpg", "--no-options", "--batch", "--no-auto-key-retrieve"]
+    if os.environ.get("NUCLEO_GPG_FILE"):
+        keyfile = Path(os.environ["NUCLEO_GPG_FILE"])
+        if (not keyfile.is_absolute() or keyfile.resolve() != keyfile or not keyfile.is_file()
+                or keyfile.stat().st_uid != os.getuid() or keyfile.stat().st_mode & 0o077
+                or keyfile.parent.stat().st_uid != os.getuid() or keyfile.parent.stat().st_mode & 0o077):
+            raise ValueError("A frase GPG requer arquivo e diretório privados.")
+        gpg += ["--pinentry-mode", "loopback", "--passphrase-file", str(keyfile)]
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
         archive = Path(temp) / "archive"
         if args.mode == "pack":
