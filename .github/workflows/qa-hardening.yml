@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   full-qa:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Compatível com Chromium do Playwright 1.56
     timeout-minutes: 35
     services:
       mysql:
