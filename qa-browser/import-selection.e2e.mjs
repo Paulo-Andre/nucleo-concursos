@@ -37,5 +37,22 @@ test("Prévia parcial de planilha e troca de seleção", async ({page}, info) =>
   await button("Validar e visualizar").click();
   await expect(page.getByText(/ID de disciplina não encontrado/)).toBeVisible();
   await expect(confirm).toHaveCount(0);
+  const partial={
+    name:"retomada.csv",mimeType:"text/csv",
+    buffer:Buffer.from("titulo;disciplina_ids;status\nQA "+crypto.randomUUID()+";1;draft\n\nPendente;999999999;draft\n"),
+  };
+  const upload=page.getByLabel(/Planilha .xlsx ou .csv/);
+  await upload.setInputFiles(partial);
+  await field.fill("2");
+  await button("Validar e visualizar").click();
+  page.once("dialog",dialog=>dialog.accept());
+  await confirm.click();
+  await expect(page.getByText(/Seleção confirmada/)).toBeVisible();
+  await upload.setInputFiles(partial);
+  await expect(field).toHaveValue("");
+  await button("Validar e visualizar").click();
+  await button("Selecionar linha pendente").click();
+  await expect(field).toHaveValue("4");
+  await expect(confirm).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -18,6 +18,12 @@ function makeZip(name:string,source:string) {
  return Buffer.concat([local,file,bytes,central,file,end]).toString("base64");
 }
 describe("leitor de importação Excel",()=>{
+ it("preserva linhas vazias e índices esparsos na seleção parcial",()=>{
+  const data=Buffer.from("titulo\n\nAula\n").toString("base64");
+  expect(readSpreadsheet("a.csv",data)[0].line).toBe(3);
+  const xml='<sheetData><row r="1"><c><v>titulo</v></c></row><row r="2"/><row r="9"><c><v>Aula</v></c></row></sheetData>';
+  expect(readSpreadsheet("a.xlsx",makeZip("xl/worksheets/sheet1.xml",xml))[0].line).toBe(9);
+ });
  it("lê cabeçalho e linhas CSV de Excel brasileiro com ponto e vírgula",()=>{
   const data=Buffer.from("titulo;objetivo;corpo\r\nAula válida;Estudar direitos;\"Texto; interno\"\r\n").toString("base64");
   expect(readSpreadsheet("aula.csv",data)).toEqual([{line:2,values:{titulo:"Aula válida",objetivo:"Estudar direitos",corpo:"Texto; interno"}}]);

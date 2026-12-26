@@ -18,7 +18,7 @@ type QuestionRow = {
   source:string;banca:string;year:number|null;contentIds:number[];fallbackDisciplineId?:number;status:Status;requiresReview:boolean;
 };
 type Parsed = {
- kind:ImportKind;columns:string[];errorMessages:string[];data:(ContentRow|QuestionRow)[];
+ kind:ImportKind;sourceLines:number[];columns:string[];errorMessages:string[];data:(ContentRow|QuestionRow)[];
  toCreate:number;toUpdate:number;toLink:number;
  duplicateAudit:{alreadyInSelected:number;inOtherOnly:number;noDiscipline:number;unpublished:number};
  preview:{line:number;label:string;status:Status;action:"create"|"update"|"link";existingId?:number;existingDisciplines?:string[]}[];
@@ -131,7 +131,7 @@ export async function prepareSpreadsheetImport(input:Input,mode:"create"|"upsert
   }
  }
  const inFile=new Set<string>();
- const parsed:Parsed={kind:input.kind,columns,errorMessages:[],data:[],toCreate:0,toUpdate:0,toLink:0,duplicateAudit:{alreadyInSelected:0,inOtherOnly:0,noDiscipline:0,unpublished:0},preview:[]};
+ const parsed:Parsed={kind:input.kind,sourceLines:sheet.map(row=>row.line),columns,errorMessages:[],data:[],toCreate:0,toUpdate:0,toLink:0,duplicateAudit:{alreadyInSelected:0,inOtherOnly:0,noDiscipline:0,unpublished:0},preview:[]};
  for(const entry of sheet){
   if(requested&&!requested.has(entry.line))continue;
   const row=entry.values;
@@ -273,7 +273,7 @@ export async function importSpreadsheet(actorUserId:number,input:Input,expectedC
  const columns=prepared.columns;
  if(!checkOnly&&input.lines&&!input.expectedDigest)throw Error("Valide a seleção na prévia antes de confirmar.");
  if(!checkOnly && input.expectedDigest && input.expectedDigest!==digest)throw new Error("A planilha ou os vínculos mudaram desde a prévia. Valide o arquivo novamente.");
- if(checkOnly||prepared.errorMessages.length) return {columns,digest,valid:!prepared.errorMessages.length,count:prepared.data.length,errors:prepared.errorMessages,preview:prepared.preview.slice(0,30),toCreate:prepared.toCreate,toUpdate:prepared.toUpdate,toLink:prepared.toLink,duplicateAudit:prepared.duplicateAudit,created:0,updated:0,linked:0};
+ if(checkOnly||prepared.errorMessages.length) return {columns,sourceLines:prepared.sourceLines,digest,valid:!prepared.errorMessages.length,count:prepared.data.length,errors:prepared.errorMessages,preview:prepared.preview.slice(0,30),toCreate:prepared.toCreate,toUpdate:prepared.toUpdate,toLink:prepared.toLink,duplicateAudit:prepared.duplicateAudit,created:0,updated:0,linked:0};
  if(prepared.data.length!==expectedCount||(expectedUpdates!==undefined&&prepared.toUpdate!==expectedUpdates)||(expectedLinks!==undefined&&prepared.toLink!==expectedLinks))throw new Error("Os registros ou vínculos mudaram desde a prévia. Revise e confirme novamente.");
  const db=await getDb();if(!db)throw new Error("Banco indisponível.");
  // Todas as criações, relações e logs são uma operação ACID. Uma falha cancela todo o lote.
@@ -377,5 +377,5 @@ export async function importSpreadsheet(actorUserId:number,input:Input,expectedC
   }
   await tx.insert(adminAuditLogs).values({actorUserId,action:"IMPORTACAO_EM_LOTE",detail:`Planilha ${input.kind}: ${prepared.toCreate} novos, ${prepared.toUpdate} conteúdos atualizados, ${prepared.toLink} questões existentes reaproveitadas (${linked} novos vínculos). IDs canônicos preservados.${input.lines?" Linhas selecionadas "+input.lines.join(", "):""}`});
  });
- return {columns,digest,valid:true,count:prepared.data.length,errors:[],preview:prepared.preview.slice(0,30),toCreate:prepared.toCreate,toUpdate:prepared.toUpdate,toLink:prepared.toLink,duplicateAudit:prepared.duplicateAudit,created:prepared.toCreate,updated:prepared.toUpdate,linked};
+ return {columns,sourceLines:prepared.sourceLines,digest,valid:true,count:prepared.data.length,errors:[],preview:prepared.preview.slice(0,30),toCreate:prepared.toCreate,toUpdate:prepared.toUpdate,toLink:prepared.toLink,duplicateAudit:prepared.duplicateAudit,created:prepared.toCreate,updated:prepared.toUpdate,linked};
 }

@@ -1,4 +1,15 @@
 export type ImportEntry={file:File;id:string;done:boolean};
+export function remainingLines(source:number[], confirmed:number[]){
+  const completed=new Set(confirmed);
+  return source.filter(line=>!completed.has(line));
+}
+export function readConfirmedLines(raw:string|null):number[]{
+  try{
+    const rows=JSON.parse(raw??"[]");
+    return Array.isArray(rows)&&rows.length<=1000&&rows.every(n=>Number.isInteger(n)&&n>=2&&n<=1048576)
+      ? [...new Set<number>(rows)] : [];
+  }catch{return [];}
+}
 export function readReceipts(raw:string|null):string[]{
   try{
     const rows=JSON.parse(raw??"[]");

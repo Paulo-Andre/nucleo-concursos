@@ -61,15 +61,20 @@ function indexFromLetters(letters: string) {
   return col-1;
 }
 
-function parseWorksheet(xml: string, shared: string[]): string[][] {
- const rows: string[][]=[];
- const rowRe=/<(?:\w+:)?row\b[^>]*>([\s\S]*?)<\/(?:\w+:)?row>/gi;
+type SourceRow = {line:number; cells:string[]};
+function parseWorksheet(xml: string, shared: string[]): SourceRow[] {
+ const rows: SourceRow[]=[];
+ let previous=0;
+ const rowRe=/<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/gi;
  for (const row of Array.from(xml.matchAll(rowRe))) {
   if (rows.length>=MAX_ROWS+1) throw new Error("Limite de 1000 linhas excedido.");
+  const line=Number(/\br=["'](\d+)["']/.exec(row[1])?.[1] ?? previous+1);
+  if(line<=previous||line>1048576)throw Error("Numeração de linhas inválida.");
+  previous=line;
   const values:string[]=[];
   const cellRe=/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/gi;
   let nextCol=0;
-  for (const cell of Array.from(row[1].matchAll(cellRe))) {
+  for (const cell of Array.from((row[2]??"").matchAll(cellRe))) {
     const attr=cell[1]||"",inner=cell[2]||"";
     const position=/\br=["']([A-Z]+)\d+["']/i.exec(attr)?.[1];
     const col=position?indexFromLetters(position):nextCol;
@@ -82,22 +87,22 @@ function parseWorksheet(xml: string, shared: string[]): string[][] {
     const textValues=inline?Array.from(inline.matchAll(/<(?:\w+:)?t\b[^>]*>([\s\S]*?)<\/(?:\w+:)?t>/gi)).map(x=>xmlText(x[1])).join(""):"";
     values[col]=type==="s"?shared[Number(value)]??"":type==="inlineStr"?textValues:xmlText(value??"");
   }
-  rows.push(values);
+  if(values.some(v=>v.trim()))rows.push({line,cells:values});
  }
  return rows;
 }
-function splitCsv(raw: string): string[][] {
+function splitCsv(raw: string): SourceRow[] {
  const head=raw.slice(0,4096).split(/\r?\n/,1)[0];const delimiter=(head.match(/;/g)||[]).length>(head.match(/,/g)||[]).length?";":",";
- const rows:string[][]=[];let row:string[]=[],value="",quoted=false;
+ const rows:SourceRow[]=[];let line=1;let row:string[]=[],value="",quoted=false;
  for(let i=0;i<raw.length;i++){
   const c=raw[i];
   if(c==='"'){if(quoted&&raw[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}
   else if(c===delimiter&&!quoted){row.push(value);value="";}
-  else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&raw[i+1]==="\n")i++;row.push(value);if(row.some(v=>v.trim()))rows.push(row);row=[];value="";if(rows.length>MAX_ROWS+1)throw new Error("Limite de 1000 linhas excedido.");}
+  else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&raw[i+1]==="\n")i++;row.push(value);if(row.some(v=>v.trim()))rows.push({line,cells:row});line++;row=[];value="";if(rows.length>MAX_ROWS+1)throw new Error("Limite de 1000 linhas excedido.");}
   else value+=c;
  }
  if(quoted)throw new Error("Aspas não fechadas no CSV.");
- row.push(value);if(row.some(v=>v.trim()))rows.push(row);
+ row.push(value);if(row.some(v=>v.trim()))rows.push({line,cells:row});
  return rows;
 }
 function normalizeTitle(s:string){return s.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[\s -]+/g,"_");}
@@ -106,7 +111,7 @@ export function readSpreadsheet(fileName:string,base64:string,mapping:Record<str
  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))throw new Error("O arquivo não contém base64 válido.");
  const data=Buffer.from(base64,"base64");
  if(data.length===0||data.length>MAX_FILE)throw new Error("Arquivo vazio ou maior que 3 MB.");
- let values:string[][];
+ let values:SourceRow[];
  if(/\.xlsx$/i.test(fileName)){
    const entries=extractZip(data);
    const sheet=entries.get("xl/worksheets/sheet1.xml");
@@ -121,16 +126,16 @@ export function readSpreadsheet(fileName:string,base64:string,mapping:Record<str
    values=splitCsv(text);
  }
  if(values.length<2)throw new Error("Inclua cabeçalho e pelo menos uma linha preenchida.");
- const original=values[0].map(normalizeTitle);
+ const original=values[0].cells.map(normalizeTitle);
  const allowed=new Set([...templates.contents,...templates.questions]);
  for(const [source,dest] of Object.entries(mapping)){
    if(!source||!original.includes(source)||!allowed.has(dest))throw new Error("Mapeamento de coluna inválido.");
  }
  const headers=original.map(key=>Object.hasOwn(mapping,key)?mapping[key]:key);
  if(new Set(headers.filter(Boolean)).size!==headers.filter(Boolean).length)throw new Error("Existem cabeçalhos duplicados.");
- return values.slice(1).filter(row=>row.some(value=>value?.trim())).map((row,index)=>{
+ return values.slice(1).map(({line,cells:row})=>{
    const fields:Record<string,string>=Object.create(null);
    headers.forEach((key,i)=>{if(key && key!=="index") fields[key]=String(row[i]??"").trim();});
-   return {line:index+2,values:fields};
+   return {line,values:fields};
  });
 }
