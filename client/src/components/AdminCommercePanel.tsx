@@ -1,3 +1,4 @@
+import {brazilDateInput as toDateInput, couponBoundary, formatBrazilDate} from "@shared/brazilStudyDay";
 import { useMemo, useState } from "react";
 import { Check, ClipboardList, CreditCard, Edit3, ImagePlus, Loader2, PackagePlus, ReceiptText, Tag, Trash2, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -10,8 +11,7 @@ const initialPlanForm: PlanForm = { code: "", title: "", description: "", coverI
 const initialCouponForm: CouponForm = { code: "", description: "", discountType: "percentage", discountValue: "", maxRedemptions: "", startsAt: "", endsAt: "", isActive: true };
 
 function formatCurrency(cents: number) { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100); }
-function formatDate(value: Date | string | null | undefined) { return value ? new Date(value).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"; }
-function toDateInput(value: Date | string | null | undefined) { return value ? new Date(value).toISOString().slice(0, 10) : ""; }
+function formatDate(value?:Date|string|null) { return value ? formatBrazilDate(value) : "—"; }
 function statusLabel(status: string) { return ({ pending_payment: "Aguardando", paid: "Pago / liberado", cancelled: "Cancelado", expired: "Expirado", refunded: "Estornado" } as Record<string, string>)[status] ?? status; }
 function MetricCard({ label, value }: { label: string; value: string }) { return <div className="nc-metric rounded-xl border border-[#d8e6e1] bg-white px-3 py-3"><p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#5d777d]">{label}</p><p className="mt-1 break-words text-lg font-extrabold text-[#173d4a]">{value}</p></div>; }
 function readImageAsBase64(file: File) {
@@ -62,7 +62,12 @@ export function AdminCommercePanel({ onClose, embedded = false }: { onClose?: ()
   const sendCoupon = () => {
     const discountValue = Math.round(Number(couponForm.discountValue.replace(",", ".")) * (couponForm.discountType === "fixed_amount" ? 100 : 1));
     if (!Number.isFinite(discountValue) || discountValue <= 0) { notify("Informe um desconto válido.", "error"); return; }
-    const input = { code: couponForm.code.trim().toUpperCase(), description: couponForm.description, discountType: couponForm.discountType, discountValue, maxRedemptions: couponForm.maxRedemptions ? Number(couponForm.maxRedemptions) : null, startsAt: couponForm.startsAt ? new Date(`${couponForm.startsAt}T12:00:00`) : null, endsAt: couponForm.endsAt ? new Date(`${couponForm.endsAt}T23:59:59`) : null, isActive: couponForm.isActive };
+    const existing=coupons.data?.find(item=>item.id===editingCouponId);
+    if(couponForm.startsAt && couponForm.endsAt && couponForm.startsAt>couponForm.endsAt){
+      notify("A validade não pode terminar antes do início.", "error");
+      return;
+    }
+    const input = { code: couponForm.code.trim().toUpperCase(), description: couponForm.description, discountType: couponForm.discountType, discountValue, maxRedemptions: couponForm.maxRedemptions ? Number(couponForm.maxRedemptions) : null, startsAt: couponBoundary(couponForm.startsAt,false,existing?.startsAt), endsAt: couponBoundary(couponForm.endsAt,true,existing?.endsAt), isActive: couponForm.isActive };
     if (editingCouponId) updateCoupon.mutate({ id: editingCouponId, data: input }); else createCoupon.mutate(input);
   };
   const editPlan = (plan: NonNullable<typeof plans.data>[number]) => { setEditingPlanId(plan.id); setPlanForm({ code: plan.code, title: plan.title, description: plan.description || "", coverImageUrls: plan.coverImageUrls ?? [], planType: plan.planType, accessDurationDays: plan.accessDurationDays, priceReais: (plan.priceCents / 100).toFixed(2).replace(".", ","), isActive: plan.isActive, isHighlighted: plan.isHighlighted, courseIds: plan.courseIds }); };

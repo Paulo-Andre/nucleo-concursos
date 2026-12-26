@@ -28,3 +28,33 @@ export function formatBrazilDate(value:Date|string|number,withTime=false){
   if(!Number.isFinite(+date))return "—";
   return dateFormat.format(date)+(withTime?", "+timeFormat.format(date):"");
 }
+
+export function brazilDateInput(value?:Date|string|null) {
+  if (!value) return "";
+  if (typeof value==="string" && /^\d{4}-\d\d-\d\d$/.test(value)) return formatBrazilDate(value)==="—"?"":value;
+  const date=new Date(value);
+  return Number.isFinite(+date)?brazilStudyDayKey(date):"";
+}
+
+export function brazilDateTimeInput(value:Date) {
+  return brazilStudyDayKey(value)+"T"+timeFormat.format(value);
+}
+
+export function parseBrazilDateTime(value:string) {
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)) return new Date(NaN);
+  const wall=Date.parse(value+":00Z");
+  if (!Number.isFinite(wall)) return new Date(NaN);
+  // Calcular o deslocamento do fuso na data solicitada, sem depender do fuso do dispositivo.
+  const guess=new Date(wall+3*3600000);
+  const delta=wall-Date.parse(brazilDateTimeInput(guess)+":00Z");
+  const result=new Date(+guess+delta);
+  return brazilDateTimeInput(result)===value ? result : new Date(NaN);
+}
+
+export function couponBoundary(day:string,end:boolean,original?:Date|string|null) {
+  if (!day) return null;
+  if (original && brazilDateInput(original)===day) return new Date(original);
+  const time=parseBrazilDateTime(day+(end?"T23:59":"T00:00"));
+  if (!Number.isFinite(+time)) throw new Error("Data de validade inválida.");
+  return new Date(+time+(end?59000:0));
+}
