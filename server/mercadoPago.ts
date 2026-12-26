@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { MercadoPagoConfig, Payment, Preference, WebhookSignatureValidator } from "mercadopago";
-import { commerceOrders, commerceTransactions } from "../drizzle/schema";
-import { getDb, writeAdminAudit } from "./db";
+import { adminAuditLogs, commerceOrders, commerceTransactions } from "../drizzle/schema";
+import { getDb } from "./db";
 import { approveCommerceOrder } from "./commerce";
 
 const PROVIDER = "mercado_pago";
@@ -99,18 +99,19 @@ export function resolveMercadoPagoNotificationDataId(input: {
 }
 
 export async function processMercadoPagoWebhook(input: MercadoPagoWebhookInput) {
-  if (input.topic && input.topic !== "payment") return { action: "ignored" as const };
   const secret = process.env.MERCADO_PAGO_WEBHOOK_SECRET?.trim();
   if (!secret) throw new Error("A assinatura do webhook do Mercado Pago ainda não está configurada.");
   WebhookSignatureValidator.validate({ xSignature: input.xSignature, xRequestId: input.xRequestId, dataId: input.dataId, secret, toleranceSeconds: 300 });
+  if (input.topic && input.topic !== "payment") return { action: "ignored" as const };
   const paymentId = Array.isArray(input.dataId) ? input.dataId[0] : input.dataId;
-  if (!paymentId) throw new Error("A notificação não informou o pagamento.");
+  if (!paymentId || !/^[1-9]\d*$/.test(paymentId) || !Number.isSafeInteger(Number(paymentId))) throw new Error("A notificação não informou o pagamento.");
   // O painel do Mercado Pago testa a URL com o evento assinado, não vivo, de
   // id 123456. Ele comprova a entrega, mas não representa um pagamento ou
   // pedido da plataforma e nunca pode criar matrícula.
   if (input.isOfficialSimulation && paymentId === "123456") return { action: "simulation" as const };
 
   const payment = await new Payment(clientConfig()).get({ id: Number(paymentId) });
+  if (String(payment.id) !== paymentId) throw new Error("Pagamento divergente da notificação.");
   const externalReference = typeof payment.external_reference === "string" ? payment.external_reference : null;
   if (!externalReference) throw new Error("O pagamento não está vinculado a um pedido interno.");
   const db = await getDb();
@@ -125,9 +126,23 @@ export async function processMercadoPagoWebhook(input: MercadoPagoWebhookInput) 
     return { action: "approved" as const, order: approved };
   }
   if (["rejected", "cancelled", "refunded", "charged_back"].includes(paymentStatus) && order.status === "pending_payment") {
-    await db.update(commerceTransactions).set({ provider: PROVIDER, providerReference: String(payment.id), status: paymentStatus === "refunded" ? "refunded" : paymentStatus === "cancelled" ? "cancelled" : "rejected", processedAt: new Date() }).where(eq(commerceTransactions.orderId, order.id));
-    await writeAdminAudit(order.userId, order.userId, "ATUALIZACAO_DE_PAGAMENTO_MERCADO_PAGO", `Pagamento ${payment.id} informado como ${paymentStatus} para o pedido ${order.id}.`);
-    return { action: "recorded" as const, status: paymentStatus };
+    const status = paymentStatus === "refunded" ? "refunded" : paymentStatus === "cancelled" ? "cancelled" : "rejected";
+    return db.transaction(async tx => {
+      // Mesma ordem de bloqueio da aprovação. Uma recusa atrasada não pode desfazer o pagamento.
+      await tx.execute(sql`SELECT ${commerceOrders.id} FROM ${commerceOrders} WHERE ${commerceOrders.id} = ${order.id} FOR UPDATE`);
+      const [current] = await tx.select().from(commerceOrders).where(eq(commerceOrders.id, order.id));
+      if (current?.status !== "pending_payment") return { action: "ignored" as const };
+      const [prior] = await tx.select().from(commerceTransactions).where(eq(commerceTransactions.orderId, order.id)).limit(1);
+      if (!prior) throw new Error("Transação não encontrada.");
+      if (prior.provider === PROVIDER && prior.providerReference === paymentId && prior.status === status) {
+        return { action: "ignored" as const };
+      }
+      await tx.update(commerceTransactions).set({ provider: PROVIDER, providerReference: paymentId, status, processedAt: new Date() })
+        .where(eq(commerceTransactions.orderId, order.id));
+      await tx.insert(adminAuditLogs).values({actorUserId:order.userId,affectedUserId:order.userId,
+        action:"ATUALIZACAO_DE_PAGAMENTO_MERCADO_PAGO",detail:`Pagamento ${paymentId} informado como ${paymentStatus} para o pedido ${order.id}.`});
+      return { action: "recorded" as const, status: paymentStatus };
+    });
   }
   return { action: "pending" as const, status: paymentStatus || "unknown" };
 }

@@ -1,5 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { createHmac } from "node:crypto";
+import { Payment } from "mercadopago";
+import { describe, expect, it, vi } from "vitest";
 import {
   commerceCoupons,
   commerceOrderItems,
@@ -12,7 +14,7 @@ import {
 } from "../drizzle/schema";
 import { approveCommerceOrder, createCommerceCoupon, createCommerceOrder, createCommercePlan, deleteCommerceCoupon, listUserCommerceAccesses, updateCommercePlan } from "./commerce";
 import { createLocalUser, deleteManagedUser, getDb } from "./db";
-import { createMercadoPagoCheckout } from "./mercadoPago";
+import { createMercadoPagoCheckout, processMercadoPagoWebhook } from "./mercadoPago";
 
 describe("ciclo comercial de planos e matrículas", () => {
   it("aplica cupom integral, cria pedido pendente, aprova pagamento e renova o acesso", async () => {
@@ -85,6 +87,21 @@ describe("ciclo comercial de planos e matrículas", () => {
         expect(checkout.orderId).toBe(paidOrder.id);
         expect(checkout.preferenceId).toBeTruthy();
         expect(checkout.checkoutUrl).toMatch(/^https:\/\//);
+      }
+
+      const requestId="qa-replay";
+      const timestamp=String(Math.floor(Date.now()/1000));
+      const secret=process.env.MERCADO_PAGO_WEBHOOK_SECRET!.trim();
+      const signature=createHmac("sha256",secret).update(`id:456789;request-id:${requestId};ts:${timestamp};`).digest("hex");
+      const notice={topic:"payment",dataId:"456789",xRequestId:requestId,xSignature:`ts=${timestamp},v1=${signature}`};
+      const provider=vi.spyOn(Payment.prototype,"get").mockResolvedValue({
+        id:456789,external_reference:paidOrder.id,status:"rejected",currency_id:"BRL",transaction_amount:199,
+      } as Awaited<ReturnType<Payment["get"]>>);
+      try {
+        const events=await Promise.all([processMercadoPagoWebhook(notice),processMercadoPagoWebhook(notice)]);
+        expect(events.map(event=>event.action).sort()).toEqual(["ignored","recorded"]);
+      } finally {
+        provider.mockRestore();
       }
 
       const [approvedOrder, duplicateApproval] = await Promise.all([

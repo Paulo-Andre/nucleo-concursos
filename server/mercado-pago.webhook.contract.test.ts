@@ -46,3 +46,21 @@ describe("contrato de segurança do webhook Mercado Pago", () => {
     expect(getSpy).toHaveBeenCalledWith({ id: Number(dataId) });
   });
 });
+
+it("ignora tópico alheio somente depois de validar a assinatura", async () => {
+  await expect(processMercadoPagoWebhook({
+    topic:"merchant_order",dataId:"123456",xRequestId:"qa",xSignature:undefined,
+  })).rejects.toThrow();
+});
+
+it.each(["0","123.5","9007199254740993"])("recusa id de pagamento inválido %s antes de consultar o provedor",async dataId=>{
+  const timestamp=String(Math.floor(Date.now()/1000));
+  const requestId="qa-id";
+  const digest=createHmac("sha256",process.env.MERCADO_PAGO_WEBHOOK_SECRET!.trim())
+    .update(`id:${dataId};request-id:${requestId};ts:${timestamp};`).digest("hex");
+  const get=vi.spyOn(Payment.prototype,"get").mockRejectedValue(new Error("consulta inesperada"));
+  await expect(processMercadoPagoWebhook({
+    topic:"payment",dataId,xRequestId:requestId,xSignature:`ts=${timestamp},v1=${digest}`,
+  })).rejects.toThrow();
+  expect(get).not.toHaveBeenCalled();
+});
