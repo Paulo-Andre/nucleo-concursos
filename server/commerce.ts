@@ -1,5 +1,7 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { checkoutConfiguration } from "./checkoutConfiguration";
+import { and, count, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import {
+  adminAuditLogs,
   commerceCoupons,
   commerceOrderItems,
   commerceOrders,
@@ -219,7 +221,8 @@ async function serializeOrder(order: typeof commerceOrders.$inferSelect) {
   if (!db) throw new Error("Banco de dados indisponível");
   const item = (await db.select().from(commerceOrderItems).where(eq(commerceOrderItems.orderId, order.id)).limit(1))[0] ?? null;
   const transactions = await db.select().from(commerceTransactions).where(eq(commerceTransactions.orderId, order.id)).orderBy(desc(commerceTransactions.createdAt));
-  return { ...order, item: item ? { ...item, courseIds: parseCourseIds(item.courseIdsSnapshotJson) } : null, transactions };
+  const status = order.status === "pending_payment" && order.expiresAt && order.expiresAt <= new Date() ? "expired" as const : order.status;
+  return { ...order, status, item: item ? { ...item, courseIds: parseCourseIds(item.courseIdsSnapshotJson) } : null, transactions };
 }
 
 export async function createCommerceOrder(userId: number, planId: string, couponCode?: string | null) {
@@ -227,22 +230,31 @@ export async function createCommerceOrder(userId: number, planId: string, coupon
   if (!db) throw new Error("Banco de dados indisponível");
   const plan = (await db.select().from(commercePlans).where(and(eq(commercePlans.id, planId), eq(commercePlans.isActive, true))).limit(1))[0];
   if (!plan) throw new Error("Este plano não está disponível para compra.");
-  const courseIds = await courseIdsForPlan(plan.id);
-  if (!courseIds.length) throw new Error("Este plano não possui cursos liberados.");
+  const courseIds = await ensurePlanCourses(await courseIdsForPlan(plan.id));
   const normalizedCoupon = couponCode ? normalizeCode(couponCode) : null;
-  const coupon = normalizedCoupon ? (await db.select().from(commerceCoupons).where(eq(commerceCoupons.code, normalizedCoupon)).limit(1))[0] ?? null : null;
-  if (normalizedCoupon && (!coupon || !isCouponAvailable(coupon))) throw new Error("Este cupom não está disponível.");
-  const subtotalCents = plan.priceCents;
-  const discountCents = calculateDiscount(subtotalCents, coupon);
-  const totalCents = subtotalCents - discountCents;
-  const now = new Date();
   const orderId = crypto.randomUUID();
-  const provider = totalCents === 0 ? "coupon" : "manual";
-  // Pedido, itens e transação devem existir juntos ou nenhum deles existir.
-  await db.transaction(async tx => {
+  const total = await db.transaction(async tx => {
+    // O bloqueio precede a primeira leitura consistente para enxergar reservas concorrentes.
+    const coupon = normalizedCoupon ? (await tx.select().from(commerceCoupons)
+      .where(eq(commerceCoupons.code, normalizedCoupon)).for("update"))[0] : null;
+    const now = new Date();
+    if (normalizedCoupon && (!coupon || !isCouponAvailable(coupon, now))) throw new Error("Este cupom não está disponível.");
+    if (coupon && coupon.maxRedemptions !== null) {
+      const [pending] = await tx.select({ reserved: count() }).from(commerceOrders).where(and(
+        eq(commerceOrders.couponCode, coupon.code), eq(commerceOrders.status, "pending_payment"), gt(commerceOrders.expiresAt, now),
+      ));
+      if (coupon.redeemedCount + pending.reserved >= coupon.maxRedemptions) throw new Error("Este cupom não está disponível.");
+    }
+    const subtotalCents = plan.priceCents;
+    const discountCents = calculateDiscount(subtotalCents, coupon);
+    const totalCents = subtotalCents - discountCents;
+    if (totalCents > 0 && process.env.NODE_ENV === "production") checkoutConfiguration();
+    const provider = totalCents === 0 ? "coupon" : "manual";
+    const expiresAt = new Date(Math.min(now.getTime() + 7 * 86400000, coupon?.endsAt?.getTime() ?? Infinity));
+    if (expiresAt <= now) throw new Error("Este cupom expirou.");
     await tx.insert(commerceOrders).values({
       id: orderId, userId, planId: plan.id, couponCode: normalizedCoupon, subtotalCents, discountCents, totalCents, provider,
-      expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+      expiresAt,
     });
     await tx.insert(commerceOrderItems).values({
       orderId, planId: plan.id, titleSnapshot: plan.title, planTypeSnapshot: plan.planType,
@@ -252,8 +264,9 @@ export async function createCommerceOrder(userId: number, planId: string, coupon
       id: crypto.randomUUID(), orderId, provider, status: "pending", amountCents: totalCents,
       processedAt: null,
     });
+    return totalCents;
   });
-  if (totalCents === 0) await approveCommerceOrder(userId, orderId, "coupon", "Cupom integral");
+  if (total === 0) await approveCommerceOrder(userId, orderId, "coupon", "Cupom integral");
   const order = (await db.select().from(commerceOrders).where(eq(commerceOrders.id, orderId)).limit(1))[0];
   if (!order) throw new Error("Pedido não foi salvo.");
   return serializeOrder(order);
@@ -299,9 +312,14 @@ export async function listUserCommerceAccesses(userId: number) {
 export async function listManagedCommerceOrders(status?: typeof commerceOrders.$inferSelect["status"]) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  const orders = status
-    ? await db.select().from(commerceOrders).where(eq(commerceOrders.status, status)).orderBy(desc(commerceOrders.createdAt))
-    : await db.select().from(commerceOrders).orderBy(desc(commerceOrders.createdAt));
+  const now = new Date();
+  const pending = eq(commerceOrders.status, "pending_payment");
+  const filter = status === "expired"
+    ? or(eq(commerceOrders.status, "expired"), and(pending, lte(commerceOrders.expiresAt, now)))
+    : status === "pending_payment"
+      ? and(pending, or(isNull(commerceOrders.expiresAt), gt(commerceOrders.expiresAt, now)))
+      : status ? eq(commerceOrders.status, status) : undefined;
+  const orders = await db.select().from(commerceOrders).where(filter).orderBy(desc(commerceOrders.createdAt));
   return Promise.all(orders.map(async order => {
     const buyer = (await db.select({ id: users.id, name: users.name, username: users.username, email: users.email }).from(users).where(eq(users.id, order.userId)).limit(1))[0] ?? null;
     return { ...(await serializeOrder(order)), buyer };
@@ -314,7 +332,7 @@ export async function getCommerceMetrics() {
   const [orders, transactions, activeEnrollments] = await Promise.all([
     db.select({ status: commerceOrders.status, totalCents: commerceOrders.totalCents }).from(commerceOrders),
     db.select({ status: commerceTransactions.status }).from(commerceTransactions),
-    db.select({ id: courseEnrollments.id }).from(courseEnrollments).where(eq(courseEnrollments.status, "active")),
+    db.select({ id: courseEnrollments.id }).from(courseEnrollments).where(and(eq(courseEnrollments.status, "active"), lte(courseEnrollments.startAt, new Date()), gt(courseEnrollments.expiresAt, new Date()))),
   ]);
   const paidOrders = orders.filter(order => order.status === "paid");
   return {
@@ -327,6 +345,8 @@ export async function getCommerceMetrics() {
   };
 }
 
+export class PaymentReviewRequired extends Error {}
+
 export async function approveCommerceOrder(actorUserId: number, orderId: string, provider = "manual", providerReference?: string | null) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
@@ -336,9 +356,25 @@ export async function approveCommerceOrder(actorUserId: number, orderId: string,
     await tx.execute(sql`SELECT ${commerceOrders.id} FROM ${commerceOrders} WHERE ${commerceOrders.id} = ${orderId} FOR UPDATE`);
     const order = (await tx.select().from(commerceOrders).where(eq(commerceOrders.id, orderId)).limit(1))[0];
     if (!order) throw new Error("Pedido não encontrado.");
+    if (provider === "mercado_pago" && (order.provider !== provider || !providerReference)) {
+      throw new Error("Pagamento divergente do pedido.");
+    }
+    if (provider === "mercado_pago" && order.status === "paid" && order.providerReference !== providerReference)
+      throw new PaymentReviewRequired("Segundo pagamento para pedido já quitado.");
+    if (order.status === "cancelled" || order.status === "expired")
+      throw new PaymentReviewRequired("Pedido cancelado ou expirado.");
     if (order.status === "paid") return { saved: order, newlyPaid: false as const };
     if (order.status !== "pending_payment") throw new Error("Somente pedidos aguardando pagamento podem ser aprovados.");
 
+    // Duas compras distintas da mesma conta também precisam somar as vigências.
+    const [buyer] = await tx.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, order.userId)).for("update");
+    if (!buyer) throw new Error("Conta não encontrada.");
+    if (order.expiresAt && order.expiresAt <= new Date()) throw new PaymentReviewRequired("Este pedido expirou.");
+    if (order.couponCode) {
+      const [coupon] = await tx.select().from(commerceCoupons).where(eq(commerceCoupons.code, order.couponCode)).for("update");
+      if (!coupon || !isCouponAvailable(coupon) || calculateDiscount(order.subtotalCents, coupon) !== order.discountCents)
+        throw new PaymentReviewRequired("Este cupom não está disponível.");
+    }
     const item = (await tx.select().from(commerceOrderItems).where(eq(commerceOrderItems.orderId, orderId)).limit(1))[0];
     if (!item) throw new Error("Item do pedido não encontrado.");
     const courseIds = parseCourseIds(item.courseIdsSnapshotJson);
@@ -346,14 +382,18 @@ export async function approveCommerceOrder(actorUserId: number, orderId: string,
     const now = new Date();
     const durationMs = item.accessDurationDaysSnapshot * 24 * 60 * 60 * 1000;
 
+    let expiration: Date | undefined;
     for (const courseId of courseIds) {
-      const enrollment = (await tx.select().from(courseEnrollments).where(and(eq(courseEnrollments.userId, order.userId), eq(courseEnrollments.courseId, courseId))).limit(1))[0];
+      const enrollment = (await tx.select().from(courseEnrollments).where(and(eq(courseEnrollments.userId, order.userId), eq(courseEnrollments.courseId, courseId))).limit(1).for("update"))[0];
+      const base = enrollment?.status === "active" && enrollment.expiresAt > now ? enrollment.expiresAt : now;
+      const end = new Date(base.getTime() + durationMs);
+      if (!expiration || end < expiration) expiration = end;
       if (enrollment && enrollment.status === "active" && enrollment.expiresAt > now) {
-        await tx.update(courseEnrollments).set({ expiresAt: new Date(enrollment.expiresAt.getTime() + durationMs), status: "active", revokedAt: null, sourceOrderId: order.id, sourcePlanId: item.planId }).where(eq(courseEnrollments.id, enrollment.id));
+        await tx.update(courseEnrollments).set({ expiresAt: end, status: "active", revokedAt: null, sourceOrderId: order.id, sourcePlanId: item.planId }).where(eq(courseEnrollments.id, enrollment.id));
       } else if (enrollment) {
-        await tx.update(courseEnrollments).set({ startAt: now, expiresAt: new Date(now.getTime() + durationMs), status: "active", revokedAt: null, sourceOrderId: order.id, sourcePlanId: item.planId }).where(eq(courseEnrollments.id, enrollment.id));
+        await tx.update(courseEnrollments).set({ startAt: now, expiresAt: end, status: "active", revokedAt: null, sourceOrderId: order.id, sourcePlanId: item.planId }).where(eq(courseEnrollments.id, enrollment.id));
       } else {
-        await tx.insert(courseEnrollments).values({ userId: order.userId, courseId, startAt: now, expiresAt: new Date(now.getTime() + durationMs), status: "active", createdByUserId: actorUserId, sourceOrderId: order.id, sourcePlanId: item.planId });
+        await tx.insert(courseEnrollments).values({ userId: order.userId, courseId, startAt: now, expiresAt: end, status: "active", createdByUserId: actorUserId, sourceOrderId: order.id, sourcePlanId: item.planId });
       }
     }
     await tx.update(commerceOrders).set({ status: "paid", provider, providerReference: providerReference || null, paidAt: now, accessGrantedAt: now }).where(eq(commerceOrders.id, orderId));
@@ -361,8 +401,8 @@ export async function approveCommerceOrder(actorUserId: number, orderId: string,
     if (order.couponCode) await tx.update(commerceCoupons).set({ redeemedCount: sql`${commerceCoupons.redeemedCount} + 1` }).where(eq(commerceCoupons.code, order.couponCode));
     const saved = (await tx.select().from(commerceOrders).where(eq(commerceOrders.id, orderId)).limit(1))[0];
     if (!saved) throw new Error("Pedido não foi atualizado.");
-    const buyer = (await tx.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, order.userId)).limit(1))[0];
-    return { saved, newlyPaid: true as const, buyer, itemTitle: item.titleSnapshot, courseCount: courseIds.length, expiration: new Date(now.getTime() + durationMs) };
+
+    return { saved, newlyPaid: true as const, buyer, itemTitle: item.titleSnapshot, courseCount: courseIds.length, expiration: expiration! };
   });
 
   if (!committed.newlyPaid) return serializeOrder(committed.saved);
@@ -386,14 +426,15 @@ export async function approveCommerceOrder(actorUserId: number, orderId: string,
 export async function cancelCommerceOrder(actorUserId: number, orderId: string) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  const order = (await db.select().from(commerceOrders).where(eq(commerceOrders.id, orderId)).limit(1))[0];
-  if (!order) throw new Error("Pedido não encontrado.");
-  if (order.status !== "pending_payment") throw new Error("Somente pedidos aguardando pagamento podem ser cancelados.");
-  const now = new Date();
-  await db.update(commerceOrders).set({ status: "cancelled", cancelledAt: now }).where(eq(commerceOrders.id, orderId));
-  await db.update(commerceTransactions).set({ status: "cancelled", processedAt: now }).where(eq(commerceTransactions.orderId, orderId));
-  await writeAdminAudit(actorUserId, order.userId, "CANCELAMENTO_DE_PEDIDO_COMERCIAL", `Pedido ${order.id} cancelado.`);
-  const saved = (await db.select().from(commerceOrders).where(eq(commerceOrders.id, orderId)).limit(1))[0];
-  if (!saved) throw new Error("Pedido não foi atualizado.");
+  const saved = await db.transaction(async tx => {
+    const [order] = await tx.select().from(commerceOrders).where(eq(commerceOrders.id, orderId)).for("update");
+    if (!order) throw new Error("Pedido não encontrado.");
+    if (order.status !== "pending_payment") throw new Error("Somente pedidos aguardando pagamento podem ser cancelados.");
+    const now = new Date();
+    await tx.update(commerceOrders).set({ status: "cancelled", cancelledAt: now }).where(eq(commerceOrders.id, orderId));
+    await tx.update(commerceTransactions).set({ status: "cancelled", processedAt: now }).where(eq(commerceTransactions.orderId, orderId));
+    await tx.insert(adminAuditLogs).values({ actorUserId, affectedUserId: order.userId, action: "CANCELAMENTO_DE_PEDIDO_COMERCIAL", detail: `Pedido ${order.id} cancelado.` });
+    return { ...order, status: "cancelled" as const, cancelledAt: now };
+  });
   return serializeOrder(saved);
 }

@@ -1,8 +1,9 @@
-import { eq, sql } from "drizzle-orm";
+import { checkoutConfiguration, expectedSeller } from "./checkoutConfiguration";
+import { and, eq, sql } from "drizzle-orm";
 import { MercadoPagoConfig, Payment, Preference, WebhookSignatureValidator } from "mercadopago";
 import { adminAuditLogs, commerceOrders, commerceTransactions } from "../drizzle/schema";
 import { getDb } from "./db";
-import { approveCommerceOrder } from "./commerce";
+import { approveCommerceOrder, PaymentReviewRequired } from "./commerce";
 
 const PROVIDER = "mercado_pago";
 
@@ -14,10 +15,6 @@ function accessToken() {
 
 function clientConfig() {
   return new MercadoPagoConfig({ accessToken: accessToken(), options: { timeout: 10000 } });
-}
-
-function checkoutExpiry() {
-  return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 }
 
 export type CheckoutOrigin = {
@@ -36,6 +33,9 @@ export async function createMercadoPagoCheckout(userId: number, orderId: string,
 
   const item = (await db.select().from(commerceTransactions).where(eq(commerceTransactions.orderId, orderId)).limit(1))[0];
   if (!item) throw new Error("Transação do pedido não encontrada.");
+  const { seller, origin } = checkoutConfiguration();
+  if (urls.origin !== origin || urls.notificationUrl !== origin + "/api/payments/mercado-pago/webhook")
+    throw new Error("URL do checkout divergente.");
   const preference = new Preference(clientConfig());
   const result = await preference.create({
     body: {
@@ -45,18 +45,27 @@ export async function createMercadoPagoCheckout(userId: number, orderId: string,
       back_urls: { success: `${urls.origin}/?payment=success&order=${encodeURIComponent(order.id)}`, pending: `${urls.origin}/?payment=pending&order=${encodeURIComponent(order.id)}`, failure: `${urls.origin}/?payment=failure&order=${encodeURIComponent(order.id)}` },
       auto_return: "approved",
       expires: true,
-      expiration_date_to: checkoutExpiry(),
+      expiration_date_to: (order.expiresAt ?? new Date(Date.now() + 7 * 86400000)).toISOString(),
       statement_descriptor: "NUCLEO CONCURSOS",
       metadata: { order_id: order.id, user_id: userId },
     },
     requestOptions: { idempotencyKey: `checkout-${order.id}` },
-  });
-  if (!result.id || (!result.init_point && !result.sandbox_init_point)) throw new Error("O Mercado Pago não retornou uma URL de checkout.");
+  }).catch(() => { throw new Error("Não foi possível abrir o checkout. Tente novamente."); });
+  if (seller && String(result.collector_id) !== seller) throw new Error("Vendedor divergente do configurado.");
+  const checkoutUrl = seller ? result.init_point : result.sandbox_init_point;
+  const checkoutHost = seller ? "www.mercadopago.com.br" : "sandbox.mercadopago.com.br";
+  if (!result.id || !checkoutUrl?.startsWith(`https://${checkoutHost}/`))
+    throw new Error("O Mercado Pago não retornou uma URL de checkout válida.");
 
-  await db.update(commerceOrders).set({ provider: PROVIDER, providerReference: String(result.id) }).where(eq(commerceOrders.id, order.id));
-  await db.update(commerceTransactions).set({ provider: PROVIDER, providerReference: String(result.id) }).where(eq(commerceTransactions.orderId, order.id));
-  const isProductionToken = !accessToken().startsWith("TEST-");
-  return { orderId: order.id, preferenceId: String(result.id), checkoutUrl: isProductionToken ? result.init_point! : (result.sandbox_init_point ?? result.init_point)! };
+  await db.transaction(async tx => {
+    const [current] = await tx.select().from(commerceOrders).where(eq(commerceOrders.id, order.id)).for("update");
+    if (current?.status !== "pending_payment" || (current.expiresAt && current.expiresAt <= new Date()))
+      throw new Error("Este pedido não está disponível para pagamento.");
+    const reference = { provider: PROVIDER, providerReference: String(result.id) };
+    await tx.update(commerceOrders).set(reference).where(eq(commerceOrders.id, order.id));
+    await tx.update(commerceTransactions).set(reference).where(eq(commerceTransactions.orderId, order.id));
+  });
+  return { orderId: order.id, preferenceId: String(result.id), checkoutUrl };
 }
 
 export type MercadoPagoWebhookInput = {
@@ -112,21 +121,61 @@ export async function processMercadoPagoWebhook(input: MercadoPagoWebhookInput) 
 
   const payment = await new Payment(clientConfig()).get({ id: Number(paymentId) });
   if (String(payment.id) !== paymentId) throw new Error("Pagamento divergente da notificação.");
+  const seller = expectedSeller();
+  if (seller && (payment.live_mode !== true || String(payment.collector_id) !== seller))
+    throw new Error("Pagamento de outro ambiente ou vendedor.");
   const externalReference = typeof payment.external_reference === "string" ? payment.external_reference : null;
   if (!externalReference) throw new Error("O pagamento não está vinculado a um pedido interno.");
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
   const order = (await db.select().from(commerceOrders).where(eq(commerceOrders.id, externalReference)).limit(1))[0];
-  if (!order) throw new Error("Pedido interno não encontrado.");
+  if (!order || order.id !== externalReference || order.totalCents <= 0) throw new Error("Pedido interno não encontrado.");
   if (Math.round(Number(payment.transaction_amount) * 100) !== order.totalCents || payment.currency_id !== "BRL") throw new Error("O valor ou a moeda do pagamento não confere com o pedido.");
 
   const paymentStatus = String(payment.status || "");
-  if (paymentStatus === "approved") {
-    const approved = await approveCommerceOrder(order.userId, order.id, PROVIDER, String(payment.id));
-    return { action: "approved" as const, order: approved };
+  const refunded = Math.round((payment.transaction_amount_refunded ?? 0) * 100);
+  if (!Number.isSafeInteger(refunded) || refunded < 0 || refunded > order.totalCents) throw new Error("Valor estornado inválido.");
+  const reversal = ["refunded", "charged_back"].includes(paymentStatus) || refunded === order.totalCents;
+  let reviewReason: string | undefined;
+  if (paymentStatus === "approved" && refunded === 0) {
+    try {
+      const approved = await approveCommerceOrder(order.userId, order.id, PROVIDER, paymentId);
+      return { action: "approved" as const, order: approved };
+    } catch (error) {
+      if (!(error instanceof PaymentReviewRequired)) throw error;
+      reviewReason = error.message;
+    }
   }
-  if (["rejected", "cancelled", "refunded", "charged_back"].includes(paymentStatus) && order.status === "pending_payment") {
-    const status = paymentStatus === "refunded" ? "refunded" : paymentStatus === "cancelled" ? "cancelled" : "rejected";
+  if (reviewReason || reversal || refunded > 0) {
+    return db.transaction(async tx => {
+      const [current] = await tx.select().from(commerceOrders).where(eq(commerceOrders.id, order.id)).for("update");
+      if (!current || current.provider !== PROVIDER ||
+          (current.paidAt && !reviewReason && current.providerReference !== paymentId))
+        throw new Error("Estorno divergente do pagamento.");
+      if (current.status === "refunded") return { action: "ignored" as const };
+      const [transaction] = await tx.select().from(commerceTransactions).where(eq(commerceTransactions.orderId, order.id)).for("update");
+      if (!transaction || (!reviewReason && current.status === "paid" && transaction.providerReference !== paymentId))
+        throw new Error("Transação divergente do pagamento.");
+      // A matrícula pode somar concessões manuais e renovações. A equipe decide o ajuste de acesso.
+      const action = reviewReason ? "CONCILIACAO_MERCADO_PAGO" : reversal ? "ESTORNO_MERCADO_PAGO" : "ESTORNO_PARCIAL_MERCADO_PAGO";
+      const reason = reviewReason ?? `Estorno informado em centavos ${refunded}.`;
+      const detail = `Pedido ${order.id}, pagamento ${paymentId}, estado ${paymentStatus}. ${reason} Conferir acesso e conciliação.`;
+      if (!reversal) {
+        const [prior] = await tx.select({id:adminAuditLogs.id}).from(adminAuditLogs).where(and(
+          eq(adminAuditLogs.affectedUserId, order.userId), eq(adminAuditLogs.action, action), eq(adminAuditLogs.detail, detail)
+        )).limit(1);
+        if (prior) return { action: "ignored" as const };
+      } else {
+        await tx.update(commerceOrders).set({status:"refunded",providerReference:paymentId}).where(eq(commerceOrders.id, order.id));
+        await tx.update(commerceTransactions).set({status:"refunded",providerReference:paymentId,processedAt:new Date()})
+          .where(eq(commerceTransactions.id, transaction.id));
+      }
+      await tx.insert(adminAuditLogs).values({actorUserId:order.userId,affectedUserId:order.userId,action,detail});
+      return { action: reversal ? "refunded" as const : "review" as const };
+    });
+  }
+  if (["rejected", "cancelled"].includes(paymentStatus) && order.status === "pending_payment") {
+    const status = paymentStatus === "cancelled" ? "cancelled" : "rejected";
     return db.transaction(async tx => {
       // Mesma ordem de bloqueio da aprovação. Uma recusa atrasada não pode desfazer o pagamento.
       await tx.execute(sql`SELECT ${commerceOrders.id} FROM ${commerceOrders} WHERE ${commerceOrders.id} = ${order.id} FOR UPDATE`);

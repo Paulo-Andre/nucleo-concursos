@@ -2,6 +2,7 @@
 services:
   app:
     environment:
+      MERCADO_PAGO_COLLECTOR_ID: ${MERCADO_PAGO_COLLECTOR_ID:-}
       MYSQL_SERVER_PUBLIC_KEY_FILE: /run/nucleo/mysql-public.pem
     volumes:
       - type: bind

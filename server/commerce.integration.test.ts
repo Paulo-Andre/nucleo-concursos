@@ -14,9 +14,9 @@ import {
 } from "../drizzle/schema";
 import { approveCommerceOrder, createCommerceCoupon, createCommerceOrder, createCommercePlan, deleteCommerceCoupon, listUserCommerceAccesses, updateCommercePlan } from "./commerce";
 import { createLocalUser, deleteManagedUser, getDb } from "./db";
-import { createMercadoPagoCheckout, processMercadoPagoWebhook } from "./mercadoPago";
+import { processMercadoPagoWebhook } from "./mercadoPago";
 
-describe("ciclo comercial de planos e matrículas", () => {
+describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))("ciclo comercial de planos e matrículas", () => {
   it("aplica cupom integral, cria pedido pendente, aprova pagamento e renova o acesso", async () => {
     const db = await getDb();
     expect(db).toBeTruthy();
@@ -78,17 +78,7 @@ describe("ciclo comercial de planos e matrículas", () => {
       expect(paidOrder.status).toBe("pending_payment");
       expect(paidOrder.totalCents).toBe(19_900);
 
-      // A aprovação e matrícula são testadas sempre; checkout externo exige opt-in e credencial próprios.
-      if (process.env.RUN_EXTERNAL_PAYMENTS_TESTS === "1" && process.env.MERCADO_PAGO_ACCESS_TOKEN) {
-        const checkout = await createMercadoPagoCheckout(learner.id, paidOrder.id, {
-          origin: "https://estudospf-peiyfhjy.manus.space",
-          notificationUrl: "https://estudospf-peiyfhjy.manus.space/api/payments/mercado-pago/webhook",
-        });
-        expect(checkout.orderId).toBe(paidOrder.id);
-        expect(checkout.preferenceId).toBeTruthy();
-        expect(checkout.checkoutUrl).toMatch(/^https:\/\//);
-      }
-
+      // A preferência é coberta com o SDK isolado em commercial-flow.integration.test.ts.
       const requestId="qa-replay";
       const timestamp=String(Math.floor(Date.now()/1000));
       const secret=process.env.MERCADO_PAGO_WEBHOOK_SECRET!.trim();

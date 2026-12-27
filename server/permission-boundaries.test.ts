@@ -14,6 +14,8 @@ describe("limites de permissão", () => {
   it("não libera dados de estudo a uma sessão inexistente", async () => {
     const caller = appRouter.createCaller(contextFor(null));
 
+    await expect(caller.commerce.myOrders()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(caller.commerce.checkout({ orderId: crypto.randomUUID() })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     await expect(caller.study.state()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
@@ -33,6 +35,10 @@ describe("limites de permissão", () => {
       lastSignedIn: new Date(),
     }));
 
+    const id = crypto.randomUUID();
+    await expect(caller.admin.commerce.orders({})).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.admin.commerce.approveOrder({ id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.admin.commerce.cancelOrder({ id })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(caller.admin.stats()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
