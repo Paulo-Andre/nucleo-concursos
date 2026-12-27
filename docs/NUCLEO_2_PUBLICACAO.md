@@ -22,7 +22,7 @@ O destino deve pertencer ao operador e ter modo 0700. Arquivo da frase em 0600 d
 1. Executar `bash scripts/deploy-once-selfhost.sh --check` no diretório do projeto. Conferir a branch, igualdade do SHA local e remoto, sucesso de **QA segurança e regressão** e **QA integrações externas** nesse SHA, alterações locais e [matriz de aceite](NUCLEO_2_HOMOLOGACAO_2026-12-21.md). Registrar os links e o SHA em inventário privado.
 2. Preservar a imagem anterior por ID com `docker image save` em armazenamento protegido e testar o carregamento em máquina isolada. O pacote do script guarda uma referência à imagem. Na recuperação em outro host, conservar o caminho do PEM definido no override e conferir o hash da chave pública com o servidor autorizado.
 3. Usar a política local descrita abaixo. Validar espaço livre no destino e em /dev/shm. Conferir as chaves e a imagem anterior.
-4. Bloquear externamente gravações somente no Núcleo e executar as etapas abaixo após autorização. O Compose usa compose.yaml e compose.override.yaml no retorno e acrescenta scripts/compose-release.yaml no candidato. Conferir o espaço necessário para capturas, imagem e compilação antes de iniciar. Conservar a pasta local das capturas em volume privado cifrado.
+4. Bloquear externamente gravações somente no Núcleo e executar as etapas abaixo após autorização. O wrapper `scripts/compose-with-credentials.py` carrega o cofre local em memória em toda operação Compose e inclui `scripts/compose-secrets.yaml`. O Compose usa compose.yaml e compose.override.yaml no retorno e acrescenta scripts/compose-release.yaml no candidato. Conferir o espaço necessário para capturas, imagem e compilação antes de iniciar. Conservar a pasta local das capturas em volume privado cifrado.
 5. Só liberar gravações após validar o ID da imagem, a raiz, readiness, configurações, autenticação, matrícula, PDF protegido, estudo e painel ROOT. Se houver falha, manter a janela aberta e seguir o retorno por imagem. Não restaurar dados sobre a base ativa.
 
 ## Procedimento de publicação em duas etapas
@@ -67,7 +67,7 @@ NUCLEO_DEPLOY_CONFIRM=APLICAR NUCLEO_MIGRATE_CONFIRM=RECONCILIAR \
 1. A rotina confere a mídia e a recuperação, etiqueta a imagem anterior, compila o SHA autorizado e ensaia a imagem candidata com a anterior em MySQL sem rede externa. Testa o SQL de transição e o migrador Drizzle em duas restaurações independentes. Uma nova captura precisa coincidir com a original antes da gravação. Diferença exige interromper, investigar e iniciar outra preparação.
 2. Com 15 entradas exatas e DDL correspondente a 0030, o script adiciona 16 metadados em transação. Com 31, aplica apenas 0031. Com 32, só confere. Valida as datas, hashes e valores originais. Em falha de banco, manter escritas bloqueadas e inspecionar o ponto de interrupção. A DDL do MySQL pode confirmar implicitamente. Nunca repetir às cegas ou restaurar sobre a base ativa.
 3. A troca recria somente app. Verifica o ID da imagem, HTML, configurações armazenadas e /api/ready. Em erro de troca ou saúde tenta voltar ao ID anterior e valida HTML e configurações. O retorno da imagem preserva os dados e o histórico já confirmados. Se falhar, seguir o retorno manual abaixo com BACKUP apontando para $HOME/backups-nucleo/$NUCLEO_RELEASE_ID.
-4. Conferir o histórico com `bash scripts/deploy-once-selfhost.sh --check` após a transição. Esse comando de leitura recusa históricos incompletos. Conferir vitrine, acesso ROOT e aluno, aulas, questões, revisões, matrícula e uploads sem disparar cobrança ou envio. Liberar gravações e tráfego só com aceite registrado. Manter NUCLEO_MYSQL_KEY_FILE e os três arquivos Compose em futuras recriações da candidata, usando `docker compose -f compose.yaml -f compose.override.yaml -f scripts/compose-release.yaml`. Remover confirmações da sessão e aplicar a retenção aprovada às cópias locais.
+4. Conferir o histórico com `bash scripts/deploy-once-selfhost.sh --check` após a transição. Esse comando de leitura recusa históricos incompletos. Conferir vitrine, acesso ROOT e aluno, aulas, questões, revisões, matrícula e uploads sem disparar cobrança ou envio. Liberar gravações e tráfego só com aceite registrado. Manter NUCLEO_MYSQL_KEY_FILE e usar `python3 scripts/compose-with-credentials.py -f compose.yaml -f compose.override.yaml -f scripts/compose-release.yaml` em futuras recriações da candidata. O wrapper usa ainda `scripts/compose-secrets.yaml`. Remover confirmações da sessão e aplicar a retenção aprovada às cópias locais.
 
 ### Limites dos ensaios
 
@@ -86,7 +86,7 @@ previous="$(cat "$BACKUP/imagem-anterior.sha")"
 tag="$(cat "$BACKUP/imagem-rollback")"
 test "$(docker image inspect --format '{{.Id}}' "$tag")" = "$previous"
 docker image tag "$tag" nucleo-concursos-app:latest
-docker compose -f compose.yaml -f compose.override.yaml up -d --no-deps --no-build --force-recreate app
+python3 scripts/compose-with-credentials.py -f compose.yaml -f compose.override.yaml -f scripts/compose-release.yaml up -d --no-deps --no-build --force-recreate app
 test "$(docker inspect --format '{{.Image}}' nucleo-app)" = "$previous"
 curl --fail --silent --retry 8 --retry-connrefused http://127.0.0.1:3000/ >/dev/null
 curl --fail --silent http://127.0.0.1:3000/api/trpc/platform.settings >/dev/null

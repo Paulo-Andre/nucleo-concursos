@@ -14,11 +14,11 @@ cd "$TARGET_DIR"
 [[ "$(git rev-parse --show-toplevel)" == "$TARGET_DIR" ]]
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME QA_CANDIDATE_MODULES QA_CANDIDATE_DIST
 [[ -z "${DOCKER_HOST:-}" && "$(docker context show)" == default ]]
-for required in .env compose.yaml compose.override.yaml Dockerfile .dockerignore; do
+for required in .env compose.yaml compose.override.yaml Dockerfile .dockerignore scripts/compose-secrets.yaml scripts/compose-with-credentials.py; do
   [[ -f "$required" && ! -L "$required" ]]
 done
 [[ -d data && ! -L data ]]
-compose(){ docker compose -f compose.yaml -f compose.override.yaml "$@"; }
+compose(){ python3 scripts/compose-with-credentials.py -f compose.yaml -f compose.override.yaml "$@"; }
 compose config --quiet
 db_id="$(compose ps -q db)"
 [[ "$db_id" =~ ^[a-f0-9]{64}$ && "$(docker inspect --format '{{.Name}}' "$db_id")" == /nucleo-db ]]

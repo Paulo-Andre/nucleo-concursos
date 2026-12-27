@@ -13,7 +13,7 @@ exec 9>.git/nucleo-release.lock
 flock -n 9
 [[ "${NUCLEO_PREVIOUS_SHA:?}" =~ ^[a-f0-9]{40}$ ]]
 git cat-file -e "$NUCLEO_PREVIOUS_SHA^{commit}"
-compose(){ docker compose -f compose.yaml -f compose.override.yaml "$@"; }
+compose(){ python3 scripts/compose-with-credentials.py -f compose.yaml -f compose.override.yaml "$@"; }
 db_id="$(compose ps -q db)"
 app_id="$(compose ps -q app)"
 [[ "$(docker inspect --format '{{.Name}}' "$db_id")" == /nucleo-db ]]
