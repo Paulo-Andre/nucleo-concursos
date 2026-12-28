@@ -15,9 +15,15 @@ bash scripts/backup-local.sh
 
 O destino deve pertencer ao operador e ter modo 0700. Arquivo da frase em 0600 dentro de diretório privado. A captura cria arquivos novos com data UTC e identificador aleatório, sem sobrescrever os anteriores. Ela usa leitura transacional, inclui configurações, override, PEM público, documentos e fonte anterior. Confere o SHA-256, restaura a assinatura e o conteúdo em tmpfs e testa o banco sem rede externa. Só considerar recuperável após a mensagem final e saída zero. Repetir antes de mudanças relevantes e testar periodicamente. A rotina avulsa não instala agendador. A captura da janela exige escrita suspensa para garantir consistência entre banco e documentos.
 
-## Plano da próxima janela
+## Publicação individual de cursos • 28/12/2026
 
-**NO-GO até autorização expressa e aceite dos requisitos pendentes.** A origem em execução foi identificada como `0607e49`. Conferir a imagem novamente antes da janela. O histórico conferido em leitura contém as 32 entradas esperadas. Não há SQL novo a aplicar neste candidato. Interromper se o preflight divergir. As instruções sobre históricos de 15 ou 31 entradas abaixo descrevem ensaios anteriores e não autorizam intervenções no banco ativo.
+O commit `0f28bbb` introduziu a migração 0032 para preço unitário por curso, validade e bloqueios de publicação/vendas com defaults neutros. A base ativa foi conferida em leitura com o prefixo exato de 32/33 registros; 0032 estava pendente. Nenhum DDL foi executado nessa conferência.
+
+O guard `scripts/check-migration-history.py` e o ensaio `scripts/rehearse-history.mjs` agora reconhecem somente prefixos exatos de 15, 31, 32 ou 33 registros. Para 32, o procedimento aplica as seis instruções versionadas de 0032, valida o ledger de 33 entradas e compara os valores de todas as colunas anteriores antes/depois. A conversão de `courseEnrollments.expiresAt` é testada em MySQL 8.4 restaurado. O ensaio também confirma preço zero, nenhum preço promocional, validade vitalícia neutra e publicação/vendas desligadas em todos os cursos. Qualquer prefixo, hash, DDL ou valor inesperado interrompe a publicação.
+
+**Os estados comerciais permanecem bloqueados por padrão.** Não criar ofertas nem alterar preços durante a migração. A publicação não libera vendas e não cria planos.
+
+## Plano da janela autorizada
 
 1. Executar `bash scripts/deploy-once-selfhost.sh --check` no diretório do projeto. Conferir a branch, igualdade do SHA local e remoto, sucesso de **QA segurança e regressão** e **QA integrações externas** nesse SHA, alterações locais e [matriz de aceite](NUCLEO_2_HOMOLOGACAO_2026-12-21.md). Registrar os links e o SHA em inventário privado.
 2. Preservar a imagem anterior por ID com `docker image save` em armazenamento protegido e testar o carregamento em máquina isolada. O pacote do script guarda uma referência à imagem. Na recuperação em outro host, conservar o caminho do PEM definido no override e conferir o hash da chave pública com o servidor autorizado.
@@ -65,7 +71,7 @@ NUCLEO_DEPLOY_CONFIRM=APLICAR NUCLEO_MIGRATE_CONFIRM=RECONCILIAR \
 ```
 
 1. A rotina confere a mídia e a recuperação, etiqueta a imagem anterior, compila o SHA autorizado e ensaia a imagem candidata com a anterior em MySQL sem rede externa. Testa o SQL de transição e o migrador Drizzle em duas restaurações independentes. Uma nova captura precisa coincidir com a original antes da gravação. Diferença exige interromper, investigar e iniciar outra preparação.
-2. Com 15 entradas exatas e DDL correspondente a 0030, o script adiciona 16 metadados em transação. Com 31, aplica apenas 0031. Com 32, só confere. Valida as datas, hashes e valores originais. Em falha de banco, manter escritas bloqueadas e inspecionar o ponto de interrupção. A DDL do MySQL pode confirmar implicitamente. Nunca repetir às cegas ou restaurar sobre a base ativa.
+2. Com 15 entradas exatas e DDL correspondente a 0030, o script adiciona metadados e aplica 0031/0032. Com 31, aplica 0031/0032; com 32, aplica somente 0032; com 33, apenas confere. Valida datas, hashes e valores originais. Em falha de banco, manter escritas bloqueadas e inspecionar o ponto de interrupção. A DDL do MySQL pode confirmar implicitamente. Nunca repetir às cegas ou restaurar sobre a base ativa.
 3. A troca recria somente app. Verifica o ID da imagem, HTML, configurações armazenadas e /api/ready. Em erro de troca ou saúde tenta voltar ao ID anterior e valida HTML e configurações. O retorno da imagem preserva os dados e o histórico já confirmados. Se falhar, seguir o retorno manual abaixo com BACKUP apontando para $HOME/backups-nucleo/$NUCLEO_RELEASE_ID.
 4. Conferir o histórico com `bash scripts/deploy-once-selfhost.sh --check` após a transição. Esse comando de leitura recusa históricos incompletos. Conferir vitrine, acesso ROOT e aluno, aulas, questões, revisões, matrícula e uploads sem disparar cobrança ou envio. Liberar gravações e tráfego só com aceite registrado. Manter NUCLEO_MYSQL_KEY_FILE e usar `python3 scripts/compose-with-credentials.py -f compose.yaml -f compose.override.yaml -f scripts/compose-release.yaml` em futuras recriações da candidata. O wrapper usa ainda `scripts/compose-secrets.yaml`. Remover confirmações da sessão e aplicar a retenção aprovada às cópias locais.
 
@@ -98,7 +104,7 @@ A reversão real do contêiner de produção não foi acionada. Não houve alter
 
 ## Ensaio de reconciliação de 21/12
 
-O ensaio novo substitui o limite anterior de verificação até a 0030 apenas para a cópia. O histórico da instalação continua divergente. Usar no diretório do projeto um snapshot privado e íntegro gerado no mesmo formato de 21/12, com banco, arquivos locais, fonte e ID da imagem. O script usa a imagem local Node do Núcleo, MySQL 8.4 em memória temporária sem rede externa e o manifesto versionado. Não aceita conexão parametrizada ao banco ativo. O ensaio aceita somente prefixos exatos do manifesto com 15, 31 ou 32 entradas e DDL correspondente. Com 15, exige estrutura equivalente à 0030 e ensaia recompor os metadados. Com 31, aplica somente a 0031. Com 32, confere a cópia sem reaplicar migrações. Qualquer outro cenário exige revisão.
+O ensaio de reconciliação opera somente numa cópia privada íntegra. Usa MySQL 8.4 temporário, sem rede externa, e nunca aceita conexão parametrizada ao banco ativo. Prefixos aceitos: 15, 31, 32 e 33 entradas exatas. No estado atual, a cópia do prefixo 32 deve passar pela aplicação de 0032 e pelas comparações completas de valores. Qualquer outro cenário exige revisão.
 
 ```bash
 bash scripts/rehearse-history.sh "$SNAPSHOT"

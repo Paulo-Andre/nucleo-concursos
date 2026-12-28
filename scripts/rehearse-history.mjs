@@ -45,17 +45,19 @@ async function rehearse(){
   const migrations=readMigrationFiles(all);
   const expected=migrations.map(m=>[String(m.folderMillis),m.hash]);
   const current=await ledger(restored);
-  requireCheck(expected.length===32&&[15,31,32].includes(current.length)&&same(current,expected.slice(0,current.length)),"Histórico de origem desconhecido");
+  requireCheck(expected.length===33&&[15,31,32,33].includes(current.length)&&same(current,expected.slice(0,current.length)),"Histórico de origem desconhecido");
   cpSync("/manifest","/tmp/baseline",{recursive:true});
   const journal="/tmp/baseline/meta/_journal.json";
   const data=JSON.parse(readFileSync(journal,"utf8"));
   requireCheck(data.entries[31].tag==="0031_platform_favicon","Versão de destino inesperada");
-  data.entries=data.entries.slice(0,31);
+  requireCheck(data.entries[32].tag==="0032_individual_course_commerce","Migração comercial inesperada");
+  const referenceCount=current.length>=32?current.length:31;
+  data.entries=data.entries.slice(0,referenceCount);
   writeFileSync(journal,JSON.stringify(data));
   const baseline={migrationsFolder:"/tmp/baseline"};
-  const complete=current.length===32;
+  const complete=current.length===33;
   await migrate(drizzle(reference),complete?all:baseline);
-  requireCheck(same(await ledger(reference),complete?expected:expected.slice(0,31)),"Referência inválida");
+  requireCheck(same(await ledger(reference),complete?expected:expected.slice(0,referenceCount)),"Referência inválida");
   requireCheck(await schema(restored)===await schema(reference),"DDL divergente antes da reconciliação");
   for(const query of [
     "SELECT userId FROM authSessions GROUP BY userId HAVING COUNT(*)>1",
@@ -69,10 +71,10 @@ async function rehearse(){
   requireCheck(original.tables===38,"Número de tabelas inesperado");
   if(complete){
     requireCheck(same(await fingerprint(restored,columns),original),"Conteúdo alterado durante a verificação");
-    console.log("Histórico completo, sem reaplicação. Tabelas:",original.tables,"Registros:",original.rows);
+    console.log("Histórico completo (33 migrações), sem reaplicação. Tabelas:",original.tables,"Registros:",original.rows);
     return;
   }
-  console.log("Equivalência lógica até 0030 confirmada. Origem com",current.length,"registros.");
+  console.log("Equivalência lógica do prefixo",current.length,"confirmada antes da 0032.");
   for(const rollback of current.length===15?[true,false]:[]){
     await restored.beginTransaction();
     try{
@@ -87,12 +89,14 @@ async function rehearse(){
   }
   await migrate(drizzle(reference),all);
   await migrate(drizzle(restored),all);
-  requireCheck(await schema(restored)===await schema(reference),"DDL divergente após 0031");
+  requireCheck(await schema(restored)===await schema(reference),"DDL divergente após 0032");
   requireCheck(same(await ledger(restored),expected),"Histórico final divergente");
   const [[{n}]]=await restored.query("SELECT COUNT(*) n FROM platformGeneralSettings WHERE faviconUrl IS NOT NULL");
   requireCheck(Number(n)===0,"Valor inesperado na nova coluna");
+  const [[defaults]]=await restored.query("SELECT COUNT(*) n FROM courses WHERE priceCents<>0 OR promotionalPriceCents IS NOT NULL OR accessDurationDays IS NOT NULL OR isStorePublished<>0 OR salesEnabled<>0");
+  requireCheck(Number(defaults)===0,"Valores comerciais não iniciaram em estado bloqueado e neutro");
   requireCheck(same(await fingerprint(restored,columns),original),"Conteúdo alterado pela migração");
-  console.log("0031 aplicada separadamente.",original.tables,"tabelas e",original.rows,"registros de aplicação preservados.");
+  console.log("Migrações pendentes aplicadas em isolamento.",original.tables,"tabelas e",original.rows,"registros de aplicação preservados.");
 }
 try{await rehearse()}catch(error){
   console.error(error.sqlMessage||error.sql?"Erro SQL no ensaio "+(error.code??""):error.message);
