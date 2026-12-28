@@ -6,17 +6,15 @@ import {
   commerceCoupons,
   commerceOrderItems,
   commerceOrders,
-  commercePlanCourses,
-  commercePlans,
   commerceTransactions,
   courseEnrollments,
   courses,
 } from "../drizzle/schema";
-import { approveCommerceOrder, createCommerceCoupon, createCommerceOrder, createCommercePlan, deleteCommerceCoupon, listUserCommerceAccesses, updateCommercePlan } from "./commerce";
+import { approveCommerceOrder, createCommerceCoupon, createCommerceOrder, deleteCommerceCoupon, listUserCommerceAccesses } from "./commerce";
 import { createLocalUser, deleteManagedUser, getDb } from "./db";
 import { processMercadoPagoWebhook } from "./mercadoPago";
 
-describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))("ciclo comercial de planos e matrículas", () => {
+describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))("ciclo de venda individual de curso e matrícula", () => {
   it("aplica cupom integral, cria pedido pendente, aprova pagamento e renova o acesso", async () => {
     const db = await getDb();
     expect(db).toBeTruthy();
@@ -29,29 +27,18 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
     const token = `qa-commerce-${Date.now().toString(36)}`;
     const actor = await createLocalUser({ name: "ROOT comercial QA", username: `${token}-root`, email: `${token}-root@example.invalid`, cpf: null, passwordHash: "hash-de-teste-nao-utilizado", role: "admin" });
     const learner = await createLocalUser({ name: "Aluno comercial QA", username: `${token}-student`, email: `${token}-student@example.invalid`, cpf: null, passwordHash: "hash-de-teste-nao-utilizado" });
-    let planId: string | null = null;
+    const previousCommercial = { priceCents: course.priceCents, promotionalPriceCents: course.promotionalPriceCents, accessDurationDays: course.accessDurationDays, isStorePublished: course.isStorePublished, salesEnabled: course.salesEnabled };
+    await db.update(courses).set({ priceCents: 19_900, promotionalPriceCents: null, accessDurationDays: 30, isStorePublished: true, salesEnabled: true }).where(eq(courses.id, course.id));
     let couponId: string | null = null;
     let orderIds: string[] = [];
 
     try {
-      const plan = await createCommercePlan(actor.id, {
-        code: `${token}-plan`, title: "Plano temporário de QA", description: "Cobertura de integração comercial.", planType: "course_access",
-        coverImageUrls: ["https://cdn.example.invalid/plano-a.webp", "https://cdn.example.invalid/plano-a.webp", "https://cdn.example.invalid/plano-b.webp", "https://cdn.example.invalid/plano-c.webp", "https://cdn.example.invalid/plano-excedente.webp"],
-        accessDurationDays: 30, priceCents: 19_900, isActive: true, isHighlighted: false, courseIds: [course.id],
-      });
-      planId = plan.id;
-      expect(plan.coverImageUrls).toEqual(["https://cdn.example.invalid/plano-a.webp", "https://cdn.example.invalid/plano-b.webp", "https://cdn.example.invalid/plano-c.webp"]);
-      const updatedPlan = await updateCommercePlan(actor.id, plan.id, {
-        code: `${token}-plan`, title: "Plano temporário de QA", description: "Cobertura de integração comercial.", planType: "course_access",
-        coverImageUrls: [`/manus-storage/${token}-capa-enviada.webp`, "https://cdn.example.invalid/plano-atualizado.webp"], accessDurationDays: 30, priceCents: 19_900, isActive: true, isHighlighted: false, courseIds: [course.id],
-      });
-      expect(updatedPlan.coverImageUrls).toEqual([`/manus-storage/${token}-capa-enviada.webp`, "https://cdn.example.invalid/plano-atualizado.webp"]);
       const coupon = await createCommerceCoupon(actor.id, {
         code: `${token}-free`, description: "Cupom integral de QA", discountType: "percentage", discountValue: 100, maxRedemptions: 1, isActive: true,
       });
       couponId = coupon?.id ?? null;
 
-      const freeOrder = await createCommerceOrder(learner.id, plan.id, `${token}-free`);
+      const freeOrder = await createCommerceOrder(learner.id, course.id, `${token}-free`);
       orderIds.push(freeOrder.id);
       expect(freeOrder.status).toBe("paid");
       expect(freeOrder.totalCents).toBe(0);
@@ -73,7 +60,7 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
         sourceOrderId: freeOrder.id,
       });
 
-      const paidOrder = await createCommerceOrder(learner.id, plan.id);
+      const paidOrder = await createCommerceOrder(learner.id, course.id);
       orderIds.push(paidOrder.id);
       expect(paidOrder.status).toBe("pending_payment");
       expect(paidOrder.totalCents).toBe(19_900);
@@ -123,10 +110,7 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
       }
       await db.delete(courseEnrollments).where(eq(courseEnrollments.userId, learner.id));
       if (couponId) await db.delete(commerceCoupons).where(eq(commerceCoupons.id, couponId));
-      if (planId) {
-        await db.delete(commercePlanCourses).where(eq(commercePlanCourses.planId, planId));
-        await db.delete(commercePlans).where(eq(commercePlans.id, planId));
-      }
+      await db.update(courses).set(previousCommercial).where(eq(courses.id, course.id));
       await deleteManagedUser(learner.id).catch(() => undefined);
       await deleteManagedUser(actor.id).catch(() => undefined);
     }

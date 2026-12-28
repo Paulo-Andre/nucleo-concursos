@@ -225,6 +225,13 @@
       "when": 1797416718856,
       "tag": "0031_platform_favicon",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "5",
+      "when": 1798459732148,
+      "tag": "0032_individual_course_commerce",
+      "breakpoints": true
     }
   ]
 }

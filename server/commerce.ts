@@ -1,4 +1,3 @@
-import { checkoutConfiguration } from "./checkoutConfiguration";
 import { and, count, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import {
   adminAuditLogs,
@@ -15,6 +14,7 @@ import {
 import { getDb, writeAdminAudit } from "./db";
 import { sendPurchaseConfirmation } from "./email";
 import { getEnrollmentLifecycleStatus } from "./enrollmentStatus";
+import { effectiveCoursePrice, validateIndividualCoursePrice } from "../shared/courseCommerce";
 
 export type CommercePlanInput = {
   code: string;
@@ -115,8 +115,47 @@ async function ensurePlanCourses(courseIds: string[]) {
 export async function listPublicCommercePlans() {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  const plans = await db.select().from(commercePlans).where(eq(commercePlans.isActive, true)).orderBy(desc(commercePlans.isHighlighted), commercePlans.priceCents, commercePlans.title);
-  return Promise.all(plans.map(serializePlan));
+  const rows = await db.select().from(courses).where(and(
+    eq(courses.isActive, true), eq(courses.isStorePublished, true), eq(courses.salesEnabled, true),
+  )).orderBy(courses.title);
+  return rows.map(course => ({
+    id: course.id, title: course.title, description: course.description,
+    coverImageUrls: course.coverImageUrl ? [course.coverImageUrl] : [],
+    priceCents: effectiveCoursePrice(course), regularPriceCents: course.priceCents,
+    promotionalPriceCents: course.promotionalPriceCents, accessDurationDays: course.accessDurationDays,
+    planType: "single_course" as const, courseIds: [course.id],
+    courses: [{ id: course.id, title: course.title, track: course.track, courseType: course.courseType,
+      courseArea: course.courseArea, stateCode: course.stateCode, description: course.description,
+      coverImageUrl: course.coverImageUrl }], isHighlighted: false,
+  }));
+}
+
+export async function listManagedCourseCommerce() {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  return db.select({
+    id: courses.id, title: courses.title, track: courses.track, isActive: courses.isActive,
+    priceCents: courses.priceCents, promotionalPriceCents: courses.promotionalPriceCents,
+    accessDurationDays: courses.accessDurationDays, isStorePublished: courses.isStorePublished,
+    salesEnabled: courses.salesEnabled,
+  }).from(courses).orderBy(courses.title);
+}
+
+export async function updateCourseCommerce(actorUserId: number, courseId: string, input: {
+  priceCents: number; promotionalPriceCents: number | null; accessDurationDays: number | null;
+  isStorePublished: boolean; salesEnabled: boolean;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const validation = validateIndividualCoursePrice(input);
+  if (validation) throw new Error(validation);
+  if (input.salesEnabled && !input.isStorePublished) throw new Error("Publique o curso antes de habilitar as vendas.");
+  const [course] = await db.select({id:courses.id,title:courses.title,isActive:courses.isActive}).from(courses).where(eq(courses.id,courseId)).limit(1);
+  if (!course) throw new Error("Curso não encontrado.");
+  if (input.salesEnabled && !course.isActive) throw new Error("Ative o curso antes de habilitar vendas.");
+  await db.update(courses).set(input).where(eq(courses.id,courseId));
+  await writeAdminAudit(actorUserId,null,"ATUALIZACAO_COMERCIAL_CURSO",`Configuração comercial atualizada para o curso ${course.id}.`);
+  return (await listManagedCourseCommerce()).find(row=>row.id===courseId)!;
 }
 
 export async function listManagedCommercePlans() {
@@ -225,49 +264,70 @@ async function serializeOrder(order: typeof commerceOrders.$inferSelect) {
   return { ...order, status, item: item ? { ...item, courseIds: parseCourseIds(item.courseIdsSnapshotJson) } : null, transactions };
 }
 
-export async function createCommerceOrder(userId: number, planId: string, couponCode?: string | null) {
+export async function createCommerceOrder(userId: number, courseId: string, couponCode?: string | null) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  const plan = (await db.select().from(commercePlans).where(and(eq(commercePlans.id, planId), eq(commercePlans.isActive, true))).limit(1))[0];
-  if (!plan) throw new Error("Este plano não está disponível para compra.");
-  const courseIds = await ensurePlanCourses(await courseIdsForPlan(plan.id));
-  const normalizedCoupon = couponCode ? normalizeCode(couponCode) : null;
   const orderId = crypto.randomUUID();
-  const total = await db.transaction(async tx => {
-    // O bloqueio precede a primeira leitura consistente para enxergar reservas concorrentes.
-    const coupon = normalizedCoupon ? (await tx.select().from(commerceCoupons)
-      .where(eq(commerceCoupons.code, normalizedCoupon)).for("update"))[0] : null;
+  const syntheticProductId = crypto.randomUUID();
+  const normalizedCoupon = couponCode ? normalizeCode(couponCode) : null;
+  const immediate = await db.transaction(async tx => {
+    // Serializa concessões gratuitas da mesma conta antes de testar acesso existente.
+    const [buyer] = await tx.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.id, userId)).for("update");
+    if (!buyer) throw new Error("Conta não encontrada.");
+    const [course] = await tx.select().from(courses).where(eq(courses.id, courseId)).for("update");
+    if (!course || !course.isActive || !course.isStorePublished || !course.salesEnabled)
+      throw new Error("Este curso não está disponível para compra.");
+    const validation = validateIndividualCoursePrice(course);
+    if (validation) throw new Error(validation);
+    const coupon = normalizedCoupon ? (await tx.select().from(commerceCoupons).where(eq(commerceCoupons.code,normalizedCoupon)).for("update"))[0] : null;
     const now = new Date();
-    if (normalizedCoupon && (!coupon || !isCouponAvailable(coupon, now))) throw new Error("Este cupom não está disponível.");
+    if (normalizedCoupon && (!coupon || !isCouponAvailable(coupon,now))) throw new Error("Este cupom não está disponível.");
     if (coupon && coupon.maxRedemptions !== null) {
-      const [pending] = await tx.select({ reserved: count() }).from(commerceOrders).where(and(
-        eq(commerceOrders.couponCode, coupon.code), eq(commerceOrders.status, "pending_payment"), gt(commerceOrders.expiresAt, now),
+      const [pending] = await tx.select({reserved:count()}).from(commerceOrders).where(and(
+        eq(commerceOrders.couponCode,coupon.code),eq(commerceOrders.status,"pending_payment"),gt(commerceOrders.expiresAt,now),
       ));
       if (coupon.redeemedCount + pending.reserved >= coupon.maxRedemptions) throw new Error("Este cupom não está disponível.");
     }
-    const subtotalCents = plan.priceCents;
-    const discountCents = calculateDiscount(subtotalCents, coupon);
-    const totalCents = subtotalCents - discountCents;
-    if (totalCents > 0 && process.env.NODE_ENV === "production") checkoutConfiguration();
-    const provider = totalCents === 0 ? "coupon" : "manual";
-    const expiresAt = new Date(Math.min(now.getTime() + 7 * 86400000, coupon?.endsAt?.getTime() ?? Infinity));
-    if (expiresAt <= now) throw new Error("Este cupom expirou.");
-    await tx.insert(commerceOrders).values({
-      id: orderId, userId, planId: plan.id, couponCode: normalizedCoupon, subtotalCents, discountCents, totalCents, provider,
-      expiresAt,
-    });
-    await tx.insert(commerceOrderItems).values({
-      orderId, planId: plan.id, titleSnapshot: plan.title, planTypeSnapshot: plan.planType,
-      accessDurationDaysSnapshot: plan.accessDurationDays, courseIdsSnapshotJson: JSON.stringify(courseIds), unitPriceCents: subtotalCents,
-    });
-    await tx.insert(commerceTransactions).values({
-      id: crypto.randomUUID(), orderId, provider, status: "pending", amountCents: totalCents,
-      processedAt: null,
-    });
-    return totalCents;
+    const payableBeforeCoupon = effectiveCoursePrice(course);
+    const couponDiscount = calculateDiscount(payableBeforeCoupon,coupon);
+    const totalCents = payableBeforeCoupon-couponDiscount;
+    // O subtotal é o preço comercial vigente, já considerando promoção.
+    // discountCents registra apenas o cupom, pois a validação posterior refaz esse cálculo.
+    const subtotalCents = payableBeforeCoupon;
+    const discountCents = couponDiscount;
+    const provider = totalCents===0 ? "course_free_or_coupon" : "manual";
+    const expiresAt = new Date(Math.min(now.getTime()+7*86400000,coupon?.endsAt?.getTime() ?? Infinity));
+    if (expiresAt<=now) throw new Error("Este cupom expirou.");
+    const existingEnrollment = totalCents === 0
+      ? (await tx.select().from(courseEnrollments).where(and(eq(courseEnrollments.userId,userId),eq(courseEnrollments.courseId,course.id))).for("update"))[0]
+      : undefined;
+    if (existingEnrollment?.status === "active" && existingEnrollment.expiresAt > now)
+      throw new Error("Você já possui acesso ativo a este curso.");
+    const accessExpiresAt = course.accessDurationDays === null
+      ? new Date("9999-12-31T23:59:59.000Z")
+      : new Date(now.getTime()+course.accessDurationDays*86400000);
+    await tx.insert(commerceOrders).values({id:orderId,userId,planId:syntheticProductId,couponCode:normalizedCoupon,
+      subtotalCents,discountCents,totalCents,provider,expiresAt,
+      ...(totalCents===0?{status:"paid" as const,paidAt:now,accessGrantedAt:now}:{})});
+    await tx.insert(commerceOrderItems).values({orderId,planId:syntheticProductId,titleSnapshot:course.title,
+      planTypeSnapshot:"course_access",accessDurationDaysSnapshot:course.accessDurationDays ?? 0,
+      courseIdsSnapshotJson:JSON.stringify([course.id]),unitPriceCents:payableBeforeCoupon});
+    await tx.insert(commerceTransactions).values({id:crypto.randomUUID(),orderId,provider,
+      status:totalCents===0?"approved":"pending",amountCents:totalCents,processedAt:totalCents===0?now:null});
+    if (totalCents === 0) {
+      if (existingEnrollment) await tx.update(courseEnrollments).set({startAt:now,expiresAt:accessExpiresAt,status:"active",revokedAt:null,sourceOrderId:orderId,sourcePlanId:syntheticProductId}).where(eq(courseEnrollments.id,existingEnrollment.id));
+      else await tx.insert(courseEnrollments).values({userId,courseId:course.id,startAt:now,expiresAt:accessExpiresAt,status:"active",createdByUserId:userId,sourceOrderId:orderId,sourcePlanId:syntheticProductId});
+      if (normalizedCoupon) await tx.update(commerceCoupons).set({redeemedCount:sql`${commerceCoupons.redeemedCount} + 1`}).where(eq(commerceCoupons.code,normalizedCoupon));
+    }
+    return { totalCents, buyer, courseTitle:course.title, accessExpiresAt };
   });
-  if (total === 0) await approveCommerceOrder(userId, orderId, "coupon", "Cupom integral");
-  const order = (await db.select().from(commerceOrders).where(eq(commerceOrders.id, orderId)).limit(1))[0];
+  if (immediate.totalCents === 0) {
+    try { await writeAdminAudit(userId,userId,"LIBERACAO_AUTOMATICA_CURSO_GRATUITO",`Acesso liberado ao curso ${courseId} pelo pedido ${orderId}.`); }
+    catch (error) { console.error("[commerce] Falha ao registrar auditoria de curso gratuito", { orderId, message: error instanceof Error ? error.message : "erro desconhecido" }); }
+    if (immediate.buyer.email) void sendPurchaseConfirmation({to:immediate.buyer.email,name:immediate.buyer.name,planTitle:immediate.courseTitle,accessExpiresAt:immediate.accessExpiresAt})
+      .catch(error=>console.error("[commerce] Falha ao enviar confirmação de curso gratuito",{orderId,error:error instanceof Error?error.message:"erro desconhecido"}));
+  }
+  const [order] = await db.select().from(commerceOrders).where(eq(commerceOrders.id,orderId)).limit(1);
   if (!order) throw new Error("Pedido não foi salvo.");
   return serializeOrder(order);
 }
@@ -380,13 +440,15 @@ export async function approveCommerceOrder(actorUserId: number, orderId: string,
     const courseIds = parseCourseIds(item.courseIdsSnapshotJson);
     if (!courseIds.length) throw new Error("O pedido não possui cursos para liberar.");
     const now = new Date();
+    const lifetime = item.accessDurationDaysSnapshot === 0;
     const durationMs = item.accessDurationDaysSnapshot * 24 * 60 * 60 * 1000;
 
     let expiration: Date | undefined;
     for (const courseId of courseIds) {
       const enrollment = (await tx.select().from(courseEnrollments).where(and(eq(courseEnrollments.userId, order.userId), eq(courseEnrollments.courseId, courseId))).limit(1).for("update"))[0];
+      const existingLifetime = enrollment?.expiresAt.getUTCFullYear() >= 9999;
       const base = enrollment?.status === "active" && enrollment.expiresAt > now ? enrollment.expiresAt : now;
-      const end = new Date(base.getTime() + durationMs);
+      const end = lifetime || existingLifetime ? new Date("9999-12-31T23:59:59.000Z") : new Date(base.getTime() + durationMs);
       if (!expiration || end < expiration) expiration = end;
       if (enrollment && enrollment.status === "active" && enrollment.expiresAt > now) {
         await tx.update(courseEnrollments).set({ expiresAt: end, status: "active", revokedAt: null, sourceOrderId: order.id, sourcePlanId: item.planId }).where(eq(courseEnrollments.id, enrollment.id));

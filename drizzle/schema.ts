@@ -1,4 +1,4 @@
-import { boolean, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { boolean, datetime, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Identidade principal da plataforma. Contas locais usam openId no formato
@@ -194,6 +194,11 @@ export const courses = mysqlTable("courses", {
   courseArea: varchar("courseArea", { length: 80 }).notNull().default("Policial/Militar"),
   stateCode: varchar("stateCode", { length: 32 }).notNull().default("Nacional"),
   description: text("description"),
+  priceCents: int("priceCents").notNull().default(0),
+  promotionalPriceCents: int("promotionalPriceCents"),
+  accessDurationDays: int("accessDurationDays"),
+  isStorePublished: boolean("isStorePublished").notNull().default(false),
+  salesEnabled: boolean("salesEnabled").notNull().default(false),
   coverImageUrl: varchar("coverImageUrl", { length: 1024 }),
   panelLabel: varchar("panelLabel", { length: 80 }),
   panelBadge: varchar("panelBadge", { length: 80 }),
@@ -310,7 +315,7 @@ export const courseEnrollments = mysqlTable("courseEnrollments", {
   userId: int("userId").notNull(),
   courseId: varchar("courseId", { length: 80 }).notNull(),
   startAt: timestamp("startAt").notNull(),
-  expiresAt: timestamp("expiresAt").notNull(),
+  expiresAt: datetime("expiresAt", { mode: "date", fsp: 0 }).notNull(),
   status: mysqlEnum("status", ["active", "revoked"]).notNull().default("active"),
   createdByUserId: int("createdByUserId").notNull(),
   sourceOrderId: varchar("sourceOrderId", { length: 64 }),

@@ -4,7 +4,9 @@ export type PublicStorefrontPlan = {
   description?: string | null;
   coverImageUrls?: string[];
   priceCents: number;
-  accessDurationDays: number;
+  accessDurationDays: number | null;
+  regularPriceCents?: number;
+  promotionalPriceCents?: number | null;
   planType: "single_course" | "subscription" | string;
   courseIds: string[];
   courses?: { id: string; title: string; track: string; courseType?: "concurso" | "tutorial" | string; courseArea?: string; stateCode?: string; description?: string | null; coverImageUrl: string | null }[];
@@ -22,11 +24,11 @@ export function storefrontCourseLabel(courseId: string) {
 }
 
 export function storefrontPlanCta(priceCents: number) {
-  return priceCents === 0 ? "Criar conta para liberar" : "Quero este pacote";
+  return priceCents === 0 ? "Criar conta para liberar" : "Comprar curso";
 }
 
 export function storefrontPlanType(planType: string) {
-  return planType === "subscription" ? "Assinatura" : "Curso avulso";
+  return "Curso individual";
 }
 
 export function formatStorefrontCurrency(cents: number) {

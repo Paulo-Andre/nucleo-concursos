@@ -1,4 +1,4 @@
-import {createCommercePlan,listPublicCommercePlans} from "../server/commerce";
+import {listPublicCommercePlans,updateCourseCommerce} from "../server/commerce";
 import { hashPassword } from "../server/auth/localAuth";
 import { createLocalUser, getUserByUsername, grantCourseEnrollment } from "../server/db";
 
@@ -9,9 +9,9 @@ if (process.env.NODE_ENV !== "test" ||
 const root = await getUserByUsername("paulo");
 if (root?.role !== "admin") throw new Error("Prepare o ambiente de QA primeiro.");
 if(!(await listPublicCommercePlans()).length){
-  await createCommercePlan(root.id,{
-    code:"QA-CATALOGO",title:"Preparação QA",planType:"course_access",priceCents:1000,
-    accessDurationDays:30,isActive:true,isHighlighted:false,courseIds:["pf-agente"],
+  await updateCourseCommerce(root.id,"pf-agente",{
+    priceCents:1000,promotionalPriceCents:null,accessDurationDays:30,
+    isStorePublished:true,salesEnabled:true,
   });
 }
 for(const profile of ["mobile","desktop"]) {

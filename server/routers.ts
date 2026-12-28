@@ -111,16 +111,16 @@ import {
   createCommerceCoupon,
   deleteCommerceCoupon,
   createCommerceOrder,
-  createCommercePlan,
   getCommerceMetrics,
   listManagedCommerceCoupons,
+  listManagedCourseCommerce,
+  updateCourseCommerce,
   listManagedCommerceOrders,
   listManagedCommercePlans,
   listPublicCommercePlans,
   listUserCommerceAccesses,
   listUserCommerceOrders,
   updateCommerceCoupon,
-  updateCommercePlan,
 } from "./commerce";
 import { createMercadoPagoCheckout } from "./mercadoPago";
 import { matchesAccountDeletionConfirmation } from "./accountDeletion";
@@ -508,7 +508,7 @@ export const appRouter = router({
     plans: publicProcedure.query(() => listPublicCommercePlans()),
     myOrders: protectedProcedure.query(({ ctx }) => listUserCommerceOrders(ctx.user.id)),
     myAccesses: protectedProcedure.query(({ ctx }) => listUserCommerceAccesses(ctx.user.id)),
-    createOrder: protectedProcedure.input(z.object({ planId: z.string().uuid(), couponCode: commerceCodeSchema.optional() })).mutation(({ input, ctx }) => createCommerceOrder(ctx.user.id, input.planId, input.couponCode)),
+    createOrder: protectedProcedure.input(z.object({ courseId: courseIdSchema, couponCode: commerceCodeSchema.optional() })).mutation(({ input, ctx }) => createCommerceOrder(ctx.user.id, input.courseId, input.couponCode)),
     checkout: protectedProcedure.input(z.object({ orderId: z.string().uuid() })).mutation(({ input, ctx }) => {
       const origin = requestOrigin(ctx.req);
       return createMercadoPagoCheckout(ctx.user.id, input.orderId, { origin, notificationUrl: `${origin}/api/payments/mercado-pago/webhook` });
@@ -764,16 +764,14 @@ export const appRouter = router({
     commerce: router({
       metrics: adminProcedure.query(() => getCommerceMetrics()),
       plans: adminProcedure.query(() => listManagedCommercePlans()),
-      uploadPlanImage: adminProcedure.input(contentImageSchema).mutation(async ({ input, ctx }) => {
-        const base64 = input.base64.replace(/\s/g, "");
-        if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw new TRPCError({ code: "BAD_REQUEST", message: "A imagem enviada não está em um formato válido." });
-        const bytes = Buffer.from(base64, "base64");
-        if (!bytes.length || bytes.length > 4 * 1024 * 1024) throw new TRPCError({ code: "PAYLOAD_TOO_LARGE", message: "Envie uma imagem JPG, PNG ou WEBP de até 4 MB." });
-        const stored = await storagePut(`plan-covers/${ctx.user.id}/${crypto.randomUUID()}.${imageExtension(input.mimeType)}`, bytes, input.mimeType);
-        return { url: stored.url };
-      }),
-      createPlan: adminProcedure.input(commercePlanSchema).mutation(({ input, ctx }) => createCommercePlan(ctx.user.id, input)),
-      updatePlan: adminProcedure.input(z.object({ id: z.string().uuid(), data: commercePlanSchema })).mutation(({ input, ctx }) => updateCommercePlan(ctx.user.id, input.id, input.data)),
+      products: adminProcedure.query(() => listManagedCourseCommerce()),
+      updateProduct: adminProcedure.input(z.object({
+        courseId: courseIdSchema,
+        priceCents: z.number().int().min(0).max(100_000_000),
+        promotionalPriceCents: z.number().int().min(0).max(100_000_000).nullable(),
+        accessDurationDays: z.number().int().min(1).max(36500).nullable(),
+        isStorePublished: z.boolean(), salesEnabled: z.boolean(),
+      })).mutation(({input,ctx})=>updateCourseCommerce(ctx.user.id,input.courseId,input)),
       coupons: adminProcedure.query(() => listManagedCommerceCoupons()),
       createCoupon: adminProcedure.input(commerceCouponSchema).mutation(({ input, ctx }) => createCommerceCoupon(ctx.user.id, input)),
       updateCoupon: adminProcedure.input(z.object({ id: z.string().uuid(), data: commerceCouponSchema })).mutation(({ input, ctx }) => updateCommerceCoupon(ctx.user.id, input.id, input.data)),

@@ -9,8 +9,6 @@ import {
   commerceCoupons,
   courseEnrollments,
   courses,
-  commercePlans,
-  commercePlanCourses,
 } from "../drizzle/schema";
 import { createLocalUser, deleteManagedUser, getDb } from "./db";
 import {
@@ -18,7 +16,6 @@ import {
   cancelCommerceOrder,
   createCommerceCoupon,
   createCommerceOrder,
-  createCommercePlan,
   listManagedCommerceOrders,
   listUserCommerceAccesses,
 } from "./commerce";
@@ -45,35 +42,19 @@ function webhook(id = "456789") {
 
 describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))("checkout e conciliação sem rede", () => {
   let db: NonNullable<Awaited<ReturnType<typeof getDb>>>;
-  let user: number, plan: string, code: string;
+  let user: number, courseId: string, code: string;
+  let originalCommerce: { priceCents: number; promotionalPriceCents: number | null; accessDurationDays: number | null; isStorePublished: boolean; salesEnabled: boolean };
   beforeEach(async () => {
     vi.stubEnv("MERCADO_PAGO_ACCESS_TOKEN", "TEST-isolated");
     vi.stubEnv("MERCADO_PAGO_WEBHOOK_SECRET", "isolated-only");
     vi.stubEnv("PUBLIC_APP_URL", origin);
     db = (await getDb())!;
     const [course] = await db.select().from(courses).where(eq(courses.isActive, true)).limit(1);
+    courseId = course.id;
+    originalCommerce = { priceCents: course.priceCents, promotionalPriceCents: course.promotionalPriceCents, accessDurationDays: course.accessDurationDays, isStorePublished: course.isStorePublished, salesEnabled: course.salesEnabled };
+    await db.update(courses).set({ priceCents: 19900, promotionalPriceCents: null, accessDurationDays: 30, isStorePublished: true, salesEnabled: true }).where(eq(courses.id, courseId));
     code = "QA-" + crypto.randomUUID().slice(0, 12).toUpperCase();
-    user = (
-      await createLocalUser({
-        name: "QA",
-        username: code,
-        email: code + "@example.invalid",
-        cpf: null,
-        passwordHash: "unused",
-      })
-    ).id;
-    plan = (
-      await createCommercePlan(user, {
-        code,
-        title: "Teste isolado",
-        planType: "course_access",
-        priceCents: 19900,
-        accessDurationDays: 30,
-        courseIds: [course.id],
-        isActive: true,
-        isHighlighted: false,
-      })
-    ).id;
+    user = (await createLocalUser({ name: "QA", username: code, email: code + "@example.invalid", cpf: null, passwordHash: "unused" })).id;
   });
   afterEach(async () => {
     vi.restoreAllMocks();
@@ -87,8 +68,7 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
     }
     await db.delete(courseEnrollments).where(eq(courseEnrollments.userId, user));
     await db.delete(commerceCoupons).where(eq(commerceCoupons.code, code));
-    await db.delete(commercePlanCourses).where(eq(commercePlanCourses.planId, plan));
-    await db.delete(commercePlans).where(eq(commercePlans.id, plan));
+    await db.update(courses).set(originalCommerce).where(eq(courses.id, courseId));
     await deleteManagedUser(user);
   });
   function preference() {
@@ -99,8 +79,8 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
         sandbox_init_point: "https://sandbox.mercadopago.com.br/checkout",
       } as Awaited<ReturnType<Preference["create"]>>);
   }
-  it("restringe titular, assinatura, URL e prazo da preferência", async () => {
-    const order = await createCommerceOrder(user, plan);
+  it("restringe titular, origem e prazo da preferência de curso", async () => {
+    const order = await createCommerceOrder(user, courseId);
     const expiresAt = new Date(Math.floor(Date.now() / 1000) * 1000 + day);
     await db.update(commerceOrders).set({ expiresAt }).where(eq(commerceOrders.id, order.id));
     const create = preference();
@@ -123,7 +103,7 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
     });
   });
   it("bloqueia aprovação vencida e cancelada", async () => {
-    const order = await createCommerceOrder(user, plan);
+    const order = await createCommerceOrder(user, courseId);
     await db
       .update(commerceOrders)
       .set({ expiresAt: new Date(Date.now() - day) })
@@ -131,7 +111,7 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
     await expect(approveCommerceOrder(user, order.id)).rejects.toThrow(/expirou/);
     expect((await listManagedCommerceOrders("expired")).some(o => o.id === order.id)).toBe(true);
     expect((await listManagedCommerceOrders("pending_payment")).some(o => o.id === order.id)).toBe(false);
-    const other = await createCommerceOrder(user, plan);
+    const other = await createCommerceOrder(user, courseId);
     await cancelCommerceOrder(user, other.id);
     await expect(approveCommerceOrder(user, other.id)).rejects.toThrow();
     expect(await listUserCommerceAccesses(user)).toHaveLength(0);
@@ -145,25 +125,25 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
       isActive: true,
     });
     const results = await Promise.allSettled([
-      createCommerceOrder(user, plan, code),
-      createCommerceOrder(user, plan, code),
+      createCommerceOrder(user, courseId, code),
+      createCommerceOrder(user, courseId, code),
     ]);
     const wins = results.filter(r => r.status === "fulfilled");
     expect(wins).toHaveLength(1);
     const order = wins[0].value;
     expect(order.totalCents).toBe(19750);
     await cancelCommerceOrder(user, order.id);
-    const next = await createCommerceOrder(user, plan, code);
+    const next = await createCommerceOrder(user, courseId, code);
     await approveCommerceOrder(user, next.id);
-    await expect(createCommerceOrder(user, plan, code)).rejects.toThrow(/cupom/);
+    await expect(createCommerceOrder(user, courseId, code)).rejects.toThrow(/cupom/);
   });
   it("impede pedidos pagos sem vendedor e confere ambiente e titular do pagamento", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("MERCADO_PAGO_COLLECTOR_ID", "");
-    await expect(createCommerceOrder(user, plan)).rejects.toThrow(/vendedor/);
-    vi.stubEnv("MERCADO_PAGO_COLLECTOR_ID", "321");
-    const order = await createCommerceOrder(user, plan);
+    const order = await createCommerceOrder(user, courseId);
     const create = preference();
+    await expect(createMercadoPagoCheckout(user, order.id, urls)).rejects.toThrow(/vendedor/i);
+    vi.stubEnv("MERCADO_PAGO_COLLECTOR_ID", "321");
     await expect(createMercadoPagoCheckout(user, order.id, urls)).rejects.toThrow(/Vendedor/);
     create.mockResolvedValue({
       collector_id: 321,
@@ -192,7 +172,7 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
     expect(sendPurchaseConfirmation).toHaveBeenCalledTimes(1);
   });
   it("soma renovações concorrentes e usa a vigência efetiva na confirmação", async () => {
-    const orders = await Promise.all([createCommerceOrder(user, plan), createCommerceOrder(user, plan)]);
+    const orders = await Promise.all([createCommerceOrder(user, courseId), createCommerceOrder(user, courseId)]);
     await Promise.all(orders.map(o => approveCommerceOrder(user, o.id)));
     const [access] = await listUserCommerceAccesses(user);
     expect(+access.expiresAt - +access.startAt).toBe(60 * day);
@@ -211,13 +191,32 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
       endsAt: new Date(Date.now() - day),
       isActive: true,
     });
-    await expect(createCommerceOrder(user, plan, code)).rejects.toThrow(/cupom/);
+    await expect(createCommerceOrder(user, courseId, code)).rejects.toThrow(/cupom/);
     const endsAt = new Date(Math.floor(Date.now() / 1000) * 1000 + day);
     await db.update(commerceCoupons).set({ endsAt }).where(eq(commerceCoupons.code, code));
-    expect(await createCommerceOrder(user, plan, code)).toMatchObject({ totalCents: 14925, expiresAt: endsAt });
+    expect(await createCommerceOrder(user, courseId, code)).toMatchObject({ totalCents: 14925, expiresAt: endsAt });
+  });
+  it("calcula cupom sobre o preço promocional vigente e matricula apenas após aprovação", async () => {
+    await db.update(courses).set({ promotionalPriceCents: 14900 }).where(eq(courses.id, courseId));
+    await createCommerceCoupon(user, { code, discountType: "percentage", discountValue: 10, isActive: true });
+    const order = await createCommerceOrder(user, courseId, code);
+    expect(order).toMatchObject({ subtotalCents: 14900, discountCents: 1490, totalCents: 13410, status: "pending_payment" });
+    expect(await listUserCommerceAccesses(user)).toHaveLength(0);
+    await approveCommerceOrder(user, order.id);
+    expect(await listUserCommerceAccesses(user)).toHaveLength(1);
+  });
+  it("libera automaticamente um curso gratuito publicado sem passar pelo provedor", async () => {
+    await db.update(courses).set({ priceCents: 0, promotionalPriceCents: null }).where(eq(courses.id, courseId));
+    const concurrent = await Promise.allSettled([createCommerceOrder(user, courseId), createCommerceOrder(user, courseId)]);
+    const wins = concurrent.filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof createCommerceOrder>>> => result.status === "fulfilled");
+    expect(wins).toHaveLength(1);
+    const order = wins[0].value;
+    expect(order).toMatchObject({ totalCents: 0, status: "paid", provider: "course_free_or_coupon" });
+    expect(await listUserCommerceAccesses(user)).toHaveLength(1);
+    await expect(createCommerceOrder(user, courseId)).rejects.toThrow(/já possui acesso ativo/);
   });
   it("encaminha pagamento tardio à auditoria apenas uma vez sem liberar acesso", async () => {
-    const order = await createCommerceOrder(user, plan);
+    const order = await createCommerceOrder(user, courseId);
     preference();
     await createMercadoPagoCheckout(user, order.id, urls);
     await cancelCommerceOrder(user, order.id);
@@ -229,10 +228,10 @@ describe.skipIf(!process.env.DATABASE_URL?.split("?")[0].endsWith("/nucleo_qa"))
     expect(sendPurchaseConfirmation).not.toHaveBeenCalled();
   });
   it.each(["refunded", "charged_back"])("concilia %s sem apagar matrícula anterior", async status => {
-    const prior = await createCommerceOrder(user, plan);
+    const prior = await createCommerceOrder(user, courseId);
     await approveCommerceOrder(user, prior.id);
     const [first] = await listUserCommerceAccesses(user);
-    const order = await createCommerceOrder(user, plan);
+    const order = await createCommerceOrder(user, courseId);
     preference();
     await createMercadoPagoCheckout(user, order.id, urls);
     const paid = {

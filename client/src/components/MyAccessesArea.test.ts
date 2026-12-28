@@ -18,6 +18,7 @@ vi.mock("@/lib/trpc", () => ({
           refetch: vi.fn(),
         }),
       },
+      myOrders: { useQuery: () => ({ isLoading: false, isError: false, data: [{ id: "order-refunded-qa", totalCents: 14900, status: "refunded", createdAt: new Date("2026-12-01T12:00:00.000Z"), item: { titleSnapshot: "Curso de QA" } }], refetch: vi.fn() }) },
     },
   },
 }));
@@ -32,6 +33,9 @@ describe("MyAccessesArea", () => {
     expect(html).toContain("Acesso agendado");
     expect(html).toContain("Acesso vencido");
     expect(html).toContain("Acesso revogado");
+    expect(html).toContain("Histórico de compras");
+    expect(html).toContain("Reembolsado");
+    expect(html).toContain("Curso de QA");
     expect(html).toContain("sm:grid-cols-2");
     expect(html).toContain("w-full shrink-0 sm:w-auto");
   });

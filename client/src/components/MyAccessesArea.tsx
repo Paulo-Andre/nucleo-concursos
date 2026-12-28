@@ -13,11 +13,17 @@ const statusPresentation: Record<AccessStatus, { label: string; className: strin
 
 function formatDate(value: Date | string | null | undefined) {
   if (!value) return "—";
-  return new Date(value).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const date = new Date(value);
+  if (date.getUTCFullYear() >= 9999) return "Vitalício";
+  return date.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
+
+const orderLabels: Record<string, string> = { pending_payment: "Aguardando pagamento", paid: "Pago", cancelled: "Cancelado", expired: "Expirado", refunded: "Reembolsado" };
+function formatCurrency(cents: number) { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100); }
 
 export function MyAccessesArea({ onBuyMore }: { onBuyMore: () => void }) {
   const accesses = trpc.commerce.myAccesses.useQuery(undefined, { refetchOnWindowFocus: false });
+  const orders = trpc.commerce.myOrders.useQuery(undefined, { refetchOnWindowFocus: false });
 
   return <section className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-7 sm:py-10 lg:px-10">
     <header className="flex flex-col gap-5 rounded-[1.35rem] border border-[#c5dad5] bg-[#fffdf8] p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-7">
@@ -57,5 +63,10 @@ export function MyAccessesArea({ onBuyMore }: { onBuyMore: () => void }) {
               </article>;
             })}</div>}
     </div>
+    <section aria-labelledby="purchase-history-title" className="mt-8 rounded-2xl border border-[#d8e4df] bg-[#fffdf8] p-5 sm:p-6">
+      <h3 id="purchase-history-title" className="font-display text-lg font-bold text-[#173d4a]">Histórico de compras</h3>
+      <p className="mt-1 text-sm text-[#52716f]">Pedidos, pagamentos e reembolsos vinculados à sua conta.</p>
+      {orders.isLoading ? <p role="status" className="mt-4 text-sm text-[#52716f]">Carregando histórico…</p> : orders.isError ? <p role="alert" className="mt-4 text-sm text-[#953e38]">Não foi possível carregar o histórico. <button type="button" onClick={() => void orders.refetch()} className="min-h-11 font-bold underline">Tentar novamente</button></p> : !orders.data?.length ? <p className="mt-4 rounded-xl border border-dashed border-[#cbd9d5] p-4 text-sm text-[#52716f]">Nenhuma compra registrada.</p> : <div className="mt-4 space-y-2">{orders.data.map(order => <article key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3e7e4] bg-white p-3"><div className="min-w-0"><p className="break-words text-sm font-bold text-[#173d4a]">{order.item?.titleSnapshot ?? "Curso"}</p><p className="mt-1 text-xs text-[#52716f]">{formatDate(order.createdAt)} · {order.id.slice(0, 8)}</p></div><div className="flex items-center gap-3"><span className="text-sm font-bold text-[#173d4a]">{formatCurrency(order.totalCents)}</span><span className="rounded-full bg-[#edf7f5] px-2.5 py-1 text-[10px] font-bold text-[#315a5d]">{orderLabels[order.status] ?? order.status}</span></div></article>)}</div>}
+    </section>
   </section>;
 }

@@ -57,7 +57,7 @@ export function CourseMarketplace({ onChoosePlan, onBack, brandName, embedded=fa
         ) : (
           <>
             <p className="mt-6 text-sm font-semibold text-[#52716f]" role="status" aria-live="polite">
-              {visiblePlans.length} pacote{visiblePlans.length === 1 ? " encontrado" : "s encontrados"}
+              {visiblePlans.length} curso{visiblePlans.length === 1 ? " encontrado" : "s encontrados"}
             </p>
             {visiblePlans.length ? (
               <div className="mt-4 grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))]">
@@ -66,10 +66,10 @@ export function CourseMarketplace({ onChoosePlan, onBack, brandName, embedded=fa
                     <PlanCoverCarousel images={plan.coverImageUrls} planTitle={plan.title} />
                     <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1 basis-40">
-                        <p className="text-xs font-semibold text-[#52716f]">{plan.planType === "subscription" ? "Assinatura" : "Pacote de curso"}</p>
+                        <p className="text-xs font-semibold text-[#52716f]">Curso individual</p>
                         <h2 className="font-display mt-1 break-words text-xl font-extrabold">{plan.title}</h2>
                       </div>
-                      <p className="font-display text-xl font-extrabold text-[#0e5a70]">{formatStorefrontCurrency(plan.priceCents)}</p>
+                      <p className="font-display text-right text-xl font-extrabold text-[#0e5a70]">{plan.promotionalPriceCents !== null && plan.promotionalPriceCents !== undefined && <del className="mr-1 block text-xs font-semibold text-[#52716f]">{formatStorefrontCurrency(plan.regularPriceCents ?? plan.priceCents)}</del>}{formatStorefrontCurrency(plan.priceCents)}</p>
                     </div>
                     {plan.description && <p className="mt-3 text-sm leading-6 text-[#52716f]">{plan.description}</p>}
                     <div className="mt-4 space-y-2 border-t border-[#e2dbd0] pt-4">
