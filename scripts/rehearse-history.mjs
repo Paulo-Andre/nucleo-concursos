@@ -94,7 +94,7 @@ async function rehearse(){
   const [[{n}]]=await restored.query("SELECT COUNT(*) n FROM platformGeneralSettings WHERE faviconUrl IS NOT NULL");
   requireCheck(Number(n)===0,"Valor inesperado na nova coluna");
   const [[defaults]]=await restored.query("SELECT COUNT(*) n FROM courses WHERE priceCents<>0 OR promotionalPriceCents IS NOT NULL OR accessDurationDays IS NOT NULL OR isStorePublished<>0 OR salesEnabled<>0");
-  requireCheck(Number(defaults)===0,"Valores comerciais não iniciaram em estado bloqueado e neutro");
+  requireCheck(Number(defaults.n)===0,"Valores comerciais não iniciaram em estado bloqueado e neutro");
   requireCheck(same(await fingerprint(restored,columns),original),"Conteúdo alterado pela migração");
   console.log("Migrações pendentes aplicadas em isolamento.",original.tables,"tabelas e",original.rows,"registros de aplicação preservados.");
 }
