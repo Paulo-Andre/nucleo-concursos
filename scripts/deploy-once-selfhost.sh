@@ -134,8 +134,16 @@ cmp "$snapshot_tmp/final/SHA256SUMS" "$BACKUP/SHA256SUMS"
 [[ "$(git rev-parse HEAD)" == "$NUCLEO_RELEASE_SHA" ]]
 git diff --quiet
 git diff --cached --quiet
-trap 'echo "Transição interrompida. Mantenha o bloqueio de escrita e confira a DDL e o histórico." >&2; exit 1' ERR INT TERM
+trap 'sql -e "SET GLOBAL super_read_only=ON" >/dev/null 2>&1 || true; echo "Transição interrompida. O bloqueio de escrita foi mantido; confira a DDL e o histórico." >&2; exit 1' ERR INT TERM
+[[ "$(sql -e 'SELECT @@global.read_only,@@global.super_read_only')" == $'1\t1' ]]
+# read_only continues to reject normal application accounts. The administrative
+# account needs super_read_only disabled briefly so MySQL can execute reviewed DDL.
+sql -e 'SET GLOBAL super_read_only=OFF'
+[[ "$(sql -e 'SELECT @@global.read_only,@@global.super_read_only')" == $'1\t0' ]]
+docker exec "$app_id" node -e 'const mysql=require("mysql2/promise"),fs=require("node:fs"),u=new URL(process.env.DATABASE_URL);(async()=>{const c=await mysql.createConnection({host:u.hostname,port:Number(u.port),user:decodeURIComponent(u.username),password:decodeURIComponent(u.password),database:u.pathname.slice(1),serverPublicKey:fs.readFileSync(process.env.MYSQL_SERVER_PUBLIC_KEY_FILE,"utf8").replace(/\0$/,""),ssl:false});try{await c.beginTransaction();await c.query("UPDATE platformGeneralSettings SET brandName=brandName WHERE id=1");throw Error("Application write was accepted while read_only=ON")}catch(e){if(!/read.only/i.test(e.message))throw e;console.log("Application account remains read-only during the administrator migration")}finally{await c.rollback().catch(()=>{});await c.end()}})().catch(()=>process.exit(1))'
 release_transition "$BACKUP"
+sql -e 'SET GLOBAL super_read_only=ON'
+[[ "$(sql -e 'SELECT @@global.read_only,@@global.super_read_only')" == $'1\t1' ]]
 trap - ERR INT TERM
 
 source scripts/release-switch.sh
